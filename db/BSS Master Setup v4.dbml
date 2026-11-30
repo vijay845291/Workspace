@@ -1,0 +1,708 @@
+// BSS Master Setup v4 — proposed model (see "BSS Database Review.md").
+// Paste into dbdiagram.io. Tables and relationships are written in flow order: bundle + cohort (quarter) -> offering rule set -> cohort bundle -> bundle plans, life/disability,
+// defaults, NAICS and supplement tables. Everything a bundle offers in a quarter hangs off its cohort bundle.
+
+// Every table has a numeric id as its primary key and every foreign key is a numeric id. A plan code is one benefit_plan (shared by all quarters); offering_benefit_plan is that plan in one cohort (quarter).
+// Everything offered is a bundle: STATIC, CUSTOM or FULL_EXCHANGE (an exchange such as TN-III is a FULL_EXCHANGE bundle).
+// The cohort is the quarter indicator: plans, renewal windows and setups belong to a cohort.
+// Lookup tables where they protect real data: benefit_type, bpl_carrier, state and region (regions are added by the BPL load). NAICS and plan category are checked columns.
+// Dated tables: a new record starts on S (first day of the new plan year); a stopping record ends on S - 1; open end = 9999-12-31.
+
+// =====================================================================================
+// 1. Bundle and cohort (quarter)
+// =====================================================================================
+Enum bundle_type {
+  STATIC [note: 'A fixed set of plans']
+  CUSTOM [note: 'Built for a client or segment']
+  FULL_EXCHANGE [note: 'The whole exchange, e.g. TN-III; replaces a separate exchange table']
+}
+
+Table bundle {
+  id bigint [pk, increment]
+  bundle_type bundle_type [not null, note: 'Existing bundles migrate as FULL_EXCHANGE; STATIC and CUSTOM are for new bundles']
+  code varchar(10) [unique]
+  name varchar(255) [not null]
+  effective_date date [not null]
+  end_date date [not null, default: '9999-12-31', note: 'CHECK end_date >= effective_date']
+  created_by varchar(25) [not null]
+  created_at datetime [not null]
+  updated_by varchar(25)
+  updated_at datetime
+  indexes {
+    (name, effective_date) [unique]
+    bundle_type
+  }
+  Note: 'Everything offered is a bundle: STATIC, CUSTOM or FULL_EXCHANGE'
+}
+
+Table cohort {
+  id bigint [pk, increment]
+  open_enrollment_quarter varchar(8) [not null, unique, note: 'The quarter indicator: AC, SM, SY, Q1..Q4, 8Y, AL. Never shared between exchanges']
+  sequence int [not null, note: 'Order of the quarter within its exchange; the previous quarter has sequence - 1']
+  name varchar(100)
+  created_by varchar(25) [not null]
+  created_at datetime [not null]
+  updated_by varchar(25)
+  updated_at datetime
+  Note: 'Cohort = open enrollment quarter. Its exchange is the FULL_EXCHANGE bundle offered in it (cohort_bundle).'
+}
+
+Table cohort_plan_year {
+  id bigint [pk, increment]
+  cohort_id bigint [not null]
+  start_date date [not null]
+  end_date date [not null]
+  created_by varchar(25) [not null]
+  created_at datetime [not null]
+  updated_by varchar(25)
+  updated_at datetime
+  indexes {
+    (cohort_id, start_date) [unique]
+  }
+}
+
+// =====================================================================================
+// 2. Offering rule set (rules per quarter)
+// =====================================================================================
+Table offering_rule_set {
+  id bigint [pk, increment]
+  cohort_id bigint [not null]
+  name varchar(100) [not null, note: 'e.g. Exchange rules, Custom bundle rules']
+  effective_date date [not null]
+  end_date date [not null, default: '9999-12-31', note: 'CHECK end_date >= effective_date']
+  created_by varchar(25) [not null]
+  created_at datetime [not null]
+  updated_by varchar(25)
+  updated_at datetime
+  indexes {
+    (cohort_id, name, effective_date) [unique]
+    (id, cohort_id) [unique]
+  }
+  Note: 'A quarter can have several rule sets: one for the exchange bundle, another for custom bundles, and so on'
+}
+
+Table offering_rule_flag {
+  id bigint [pk, increment]
+  offering_rule_set_id bigint [not null]
+  rule_key varchar(255) [not null]
+  rule_value boolean [not null, default: false]
+  description varchar(255)
+  effective_date date [not null]
+  end_date date [not null, default: '9999-12-31', note: 'CHECK end_date >= effective_date']
+  created_by varchar(25) [not null]
+  created_at datetime [not null]
+  updated_by varchar(25)
+  updated_at datetime
+  indexes {
+    (offering_rule_set_id, rule_key, effective_date) [unique]
+  }
+}
+
+Table offering_rule_config {
+  id bigint [pk, increment]
+  offering_rule_set_id bigint [not null]
+  config_key varchar(255) [not null]
+  config_value varchar(255)
+  value_type varchar(10) [not null, default: 'STRING', note: 'STRING, NUMBER, BOOLEAN, DATE']
+  description varchar(255)
+  effective_date date [not null]
+  end_date date [not null, default: '9999-12-31', note: 'CHECK end_date >= effective_date']
+  created_by varchar(25) [not null]
+  created_at datetime [not null]
+  updated_by varchar(25)
+  updated_at datetime
+  indexes {
+    (offering_rule_set_id, config_key, effective_date) [unique]
+  }
+}
+
+Table carrier_rule {
+  id bigint [pk, increment]
+  offering_rule_set_id bigint [not null]
+  offering_carrier_id bigint [not null]
+  benefit_type_id bigint [not null]
+  rule varchar(255)
+  restriction varchar(16)
+  is_plan_deselection_available boolean [not null, default: false]
+  is_primary_carrier boolean [not null, default: false, note: 'Marks a primary carrier; not every carrier is primary. carrier_rule_primary may only point to a rule with this flag (RUL-06)']
+  hq_state_id bigint
+  effective_date date [not null]
+  end_date date [not null, default: '9999-12-31', note: 'CHECK end_date >= effective_date']
+  created_by varchar(25) [not null]
+  created_at datetime [not null]
+  updated_by varchar(25)
+  updated_at datetime
+  indexes {
+    (offering_rule_set_id, offering_carrier_id, benefit_type_id, effective_date) [unique]
+  }
+}
+
+Table carrier_rule_primary {
+  id bigint [pk, increment]
+  carrier_rule_id bigint [not null]
+  primary_carrier_rule_id bigint [not null, note: 'A rule flagged is_primary_carrier, in the same rule set as carrier_rule_id (rule RUL-06)']
+  effective_date date [not null]
+  end_date date [not null, default: '9999-12-31', note: 'CHECK end_date >= effective_date']
+  created_by varchar(25) [not null]
+  created_at datetime [not null]
+  updated_by varchar(25)
+  updated_at datetime
+  indexes {
+    (carrier_rule_id, primary_carrier_rule_id, effective_date) [unique]
+  }
+}
+
+// =====================================================================================
+// 3. Cohort bundle (a bundle in a quarter under one rule set)
+// =====================================================================================
+Table cohort_bundle {
+  id bigint [pk, increment]
+  cohort_id bigint [not null, note: 'The quarter the bundle belongs to']
+  bundle_id bigint [not null]
+  offering_rule_set_id bigint [not null, note: 'The rule set applied to this bundle in this quarter; must be a rule set of the same cohort (composite key)']
+  effective_date date [not null]
+  end_date date [not null, default: '9999-12-31', note: 'CHECK end_date >= effective_date']
+  created_by varchar(25) [not null]
+  created_at datetime [not null]
+  updated_by varchar(25)
+  updated_at datetime
+  indexes {
+    (cohort_id, bundle_id, effective_date) [unique]
+  }
+  Note: 'A bundle in a quarter under one rule set. Bundle plans, life and disability, defaults, NAICS and supplement tables hang off this table.'
+}
+
+// =====================================================================================
+// 4. What a cohort bundle offers
+// =====================================================================================
+Table bundle_plan {
+  id bigint [pk, increment]
+  cohort_bundle_id bigint [not null]
+  base_benefit_plan_id bigint [not null, note: 'Carrier and benefit type come from the base plan (columns removed)']
+  effective_date date [not null]
+  end_date date [not null, default: '9999-12-31', note: 'CHECK end_date >= effective_date']
+  created_by varchar(25) [not null]
+  created_at datetime [not null]
+  updated_by varchar(25)
+  updated_at datetime
+  indexes {
+    (cohort_bundle_id, base_benefit_plan_id, effective_date) [unique]
+  }
+}
+
+Table bundle_default_plan {
+  id bigint [pk, increment]
+  cohort_bundle_id bigint [not null]
+  benefit_plan_id bigint [not null, note: 'The plan across quarters, as today; benefit type comes from the plan (column removed)']
+  effective_date date [not null]
+  end_date date [not null, default: '9999-12-31', note: 'CHECK end_date >= effective_date']
+  created_by varchar(25) [not null]
+  created_at datetime [not null]
+  updated_by varchar(25)
+  updated_at datetime
+  indexes {
+    (cohort_bundle_id, benefit_plan_id, effective_date) [unique]
+  }
+  Note: 'Life and disability default plans (was bundle_life_disability_default_plan); one default per cohort bundle and benefit type (rule DIS-04)'
+}
+
+Table bundle_disability_option {
+  id bigint [pk, increment]
+  cohort_bundle_id bigint [not null]
+  disability_option_id bigint [not null]
+  effective_date date [not null]
+  end_date date [not null, default: '9999-12-31', note: 'CHECK end_date >= effective_date']
+  created_by varchar(25) [not null]
+  created_at datetime [not null]
+  updated_by varchar(25)
+  updated_at datetime
+  indexes {
+    (cohort_bundle_id, disability_option_id, effective_date) [unique]
+  }
+}
+
+Table naics_default_bundle {
+  id bigint [pk, increment]
+  cohort_bundle_id bigint [not null]
+  naics_code varchar(6) [not null, note: '2-6 digit NAICS code (rule NAI-02)']
+  effective_date date [not null]
+  end_date date [not null, default: '9999-12-31', note: 'CHECK end_date >= effective_date']
+  created_by varchar(25) [not null]
+  created_at datetime [not null]
+  updated_by varchar(25)
+  updated_at datetime
+  indexes {
+    (cohort_bundle_id, naics_code, effective_date) [unique]
+  }
+}
+
+Table benefit_supplement_excess_option {
+  id bigint [pk, increment]
+  cohort_bundle_id bigint [not null]
+  option_code varchar(20) [not null]
+  excess_option_description varchar(255)
+  effective_date date [not null]
+  end_date date [not null, default: '9999-12-31', note: 'CHECK end_date >= effective_date']
+  created_by varchar(25) [not null]
+  created_at datetime [not null]
+  updated_by varchar(25)
+  updated_at datetime
+  indexes {
+    (cohort_bundle_id, option_code, effective_date) [unique]
+  }
+}
+
+Table benefit_supplement_voluntary_plan_type {
+  id bigint [pk, increment]
+  cohort_bundle_id bigint [not null]
+  benefit_type_id bigint
+  description varchar(255)
+  display_order int [not null]
+  effective_date date [not null]
+  end_date date [not null, default: '9999-12-31', note: 'CHECK end_date >= effective_date']
+  created_by varchar(25) [not null]
+  created_at datetime [not null]
+  updated_by varchar(25)
+  updated_at datetime
+  indexes {
+    (cohort_bundle_id, display_order, effective_date) [unique]
+  }
+}
+
+// =====================================================================================
+// 5. Disability options
+// =====================================================================================
+Table disability_option {
+  id bigint [pk, increment]
+  description varchar(255) [not null]
+  region_id bigint
+  is_standalone boolean [not null, default: false]
+  offered_group_type_code varchar(10)
+  display_order int
+  effective_date date [not null]
+  end_date date [not null, default: '9999-12-31', note: 'CHECK end_date >= effective_date']
+  created_by varchar(25) [not null]
+  created_at datetime [not null]
+  updated_by varchar(25)
+  updated_at datetime
+}
+
+Table disability_option_plan {
+  id bigint [pk, increment]
+  disability_option_id bigint [not null]
+  benefit_plan_id bigint [not null, note: 'The plan across quarters, as today']
+  description varchar(255)
+  short_description varchar(255)
+  is_employee_paid boolean [not null, default: false]
+  is_primary_plan boolean [not null, default: false]
+  is_tax_free boolean [not null, default: false]
+  effective_date date [not null]
+  end_date date [not null, default: '9999-12-31', note: 'CHECK end_date >= effective_date']
+  created_by varchar(25) [not null]
+  created_at datetime [not null]
+  updated_by varchar(25)
+  updated_at datetime
+  indexes {
+    (disability_option_id, benefit_plan_id, effective_date) [unique]
+  }
+  Note: 'Dates added: option plans change per plan year'
+}
+
+// =====================================================================================
+// 6. Plans (base plan -> plan -> plan in a quarter)
+// =====================================================================================
+Table base_benefit_plan {
+  id bigint [pk, increment]
+  base_plan_code varchar(32) [not null]
+  offering_carrier_id bigint [not null]
+  description varchar(255) [note: 'Changed in place when it changes (every few years); the audit log keeps the old value']
+  effective_date date [not null]
+  end_date date [not null, default: '9999-12-31', note: 'Set to S - 1 when the base plan retires']
+  created_by varchar(25) [not null]
+  created_at datetime [not null]
+  updated_by varchar(25)
+  updated_at datetime
+  indexes {
+    (base_plan_code, offering_carrier_id, effective_date) [unique]
+  }
+  Note: 'A base plan is its code plus the carrier; bundles offer base plans. It keeps its id for life (bundle plans point to it); it retires by its end date.'
+}
+
+Table base_benefit_plan_member {
+  id bigint [pk, increment]
+  base_benefit_plan_id bigint [not null]
+  benefit_plan_id bigint [not null, note: 'Across all quarters']
+  effective_date date [not null]
+  end_date date [not null, default: '9999-12-31', note: 'CHECK end_date >= effective_date']
+  created_by varchar(25) [not null]
+  created_at datetime [not null]
+  updated_by varchar(25)
+  updated_at datetime
+  indexes {
+    (base_benefit_plan_id, benefit_plan_id, effective_date) [unique]
+    (benefit_plan_id, effective_date)
+  }
+  Note: 'was offering_base_benefit_plan_mapping; description and carrier copies removed'
+}
+
+Table benefit_plan {
+  id bigint [pk, increment]
+  plan_code varchar(24) [not null, unique, note: 'Legacy plan ID sent by BPL']
+  created_by varchar(25) [not null]
+  created_at datetime [not null]
+  updated_by varchar(25)
+  updated_at datetime
+  Note: 'The plan across all quarters. Regions, base plan membership, bundle defaults and disability option plans belong here, so they are shared by every quarter that offers the plan.'
+}
+
+Table offering_benefit_plan {
+  id bigint [pk, increment]
+  benefit_plan_id bigint [not null]
+  cohort_id bigint [not null, note: 'The quarter of the plan']
+  name varchar(255) [not null, note: 'Latest name; the name history with dates is in offering_benefit_plan_name (kept in step by the service)']
+  benefit_type_id bigint [not null]
+  plan_category_code varchar(10) [note: 'CHECK: HMO, PPO, EPO, POS, HSA, DPPO, DHMO ... (HSA is a category)']
+  offering_carrier_id bigint [note: 'Empty until a carrier is assigned']
+  situs_state_id bigint [not null]
+  associated_plan_id bigint [note: 'Dependent or HSA partner, same cohort']
+  is_widely_available boolean [not null, default: false]
+  is_bundle_exclusive boolean [not null, default: false]
+  setup_request_id bigint [note: 'Set on plans created by a setup; active once the setup is activated']
+  effective_date date [not null]
+  end_date date [not null, default: '9999-12-31', note: 'CHECK end_date >= effective_date']
+  created_by varchar(25) [not null]
+  created_at datetime [not null]
+  updated_by varchar(25)
+  updated_at datetime
+  indexes {
+    (benefit_plan_id, cohort_id) [unique]
+    (cohort_id, effective_date, end_date)
+  }
+  Note: 'name is the latest name; offering_benefit_plan_name holds every name with its dates. For the name on a given date, read the history.'
+}
+
+Table offering_benefit_plan_name {
+  id bigint [pk, increment]
+  offering_benefit_plan_id bigint [not null]
+  name varchar(255) [not null]
+  effective_date date [not null]
+  end_date date [not null, default: '9999-12-31', note: 'CHECK end_date >= effective_date']
+  created_by varchar(25) [not null]
+  created_at datetime [not null]
+  updated_by varchar(25)
+  updated_at datetime
+  indexes {
+    (offering_benefit_plan_id, effective_date) [unique]
+  }
+  Note: 'end_date added, like every other history table'
+}
+
+Table offering_benefit_plan_region {
+  id bigint [pk, increment]
+  benefit_plan_id bigint [not null, note: 'Across all quarters']
+  region_id bigint [not null, note: 'A region or sub-region (from BPL)']
+  is_mandatory boolean [not null, default: false]
+  effective_date date [not null]
+  end_date date [not null, default: '9999-12-31', note: 'CHECK end_date >= effective_date']
+  created_by varchar(25) [not null]
+  created_at datetime [not null]
+  updated_by varchar(25)
+  updated_at datetime
+  indexes {
+    (benefit_plan_id, region_id, effective_date) [unique]
+  }
+  Note: 'was offering_benefit_plan_regions (keyed by plan code only)'
+}
+
+// =====================================================================================
+// 7. Carriers
+// =====================================================================================
+Table bpl_carrier {
+  id bigint [pk, increment]
+  name varchar(255) [not null, unique, note: 'Company-level carrier in BPL, e.g. Kaiser Permanente']
+  created_by varchar(25) [not null]
+  created_at datetime [not null]
+  updated_by varchar(25)
+  updated_at datetime
+}
+
+Table offering_carrier {
+  id bigint [pk, increment, note: 'The legacy portfolio id, kept as is; new carriers get ids above the highest legacy id']
+  bpl_carrier_id bigint [not null]
+  name varchar(255) [not null, note: 'Latest name; the name history with dates is in offering_carrier_name (kept in step by the service)']
+  excl_med_plan varchar(4)
+  created_by varchar(25) [not null]
+  created_at datetime [not null]
+  updated_by varchar(25)
+  updated_at datetime
+  Note: 'name is the latest name; offering_carrier_name holds every name with its dates'
+}
+
+Table offering_carrier_name {
+  id bigint [pk, increment]
+  offering_carrier_id bigint [not null]
+  name varchar(255) [not null]
+  effective_date date [not null]
+  end_date date [not null, default: '9999-12-31', note: 'CHECK end_date >= effective_date']
+  created_by varchar(25) [not null]
+  created_at datetime [not null]
+  updated_by varchar(25)
+  updated_at datetime
+  indexes {
+    (offering_carrier_id, effective_date) [unique]
+  }
+}
+
+Table offering_carrier_availability {
+  id bigint [pk, increment]
+  offering_carrier_id bigint [not null]
+  state_id bigint [not null]
+  county varchar(50)
+  postal_code varchar(10)
+  effective_date date [not null]
+  end_date date [not null, default: '9999-12-31', note: 'CHECK end_date >= effective_date']
+  created_by varchar(25) [not null]
+  created_at datetime [not null]
+  updated_by varchar(25)
+  updated_at datetime
+  indexes {
+    (offering_carrier_id, state_id, postal_code, county, effective_date) [unique]
+  }
+}
+
+// =====================================================================================
+// 8. Reference
+// =====================================================================================
+Table benefit_type {
+  id bigint [pk, increment]
+  code varchar(10) [not null, unique, note: 'Plan type: MED, DEN, VIS, LIFE, STD, LTD, DEP (dependent is a plan type) ...']
+  name varchar(100) [not null]
+  display_order int
+  mapped_benefit_type_id bigint [note: 'BPL type -> BSS type when they differ (BR-08)']
+  created_by varchar(25) [not null]
+  created_at datetime [not null]
+  updated_by varchar(25)
+  updated_at datetime
+}
+
+Table state {
+  id bigint [pk, increment]
+  code char(2) [not null, unique, note: '2-letter state code, e.g. CA']
+  name varchar(60) [not null]
+  created_by varchar(25) [not null]
+  created_at datetime [not null]
+  updated_by varchar(25)
+  updated_at datetime
+  Note: 'Loaded once (50 states, DC and territories); used for plan situs, carrier rule HQ state and carrier availability'
+}
+
+Table region {
+  id bigint [pk, increment]
+  state_id bigint [not null]
+  parent_region_id bigint [note: 'Set for a sub-region: the region it belongs to']
+  code varchar(10) [not null, note: 'From BPL, e.g. CA-N; a sub-region such as SF has CA-N as parent']
+  name varchar(100)
+  created_by varchar(25) [not null]
+  created_at datetime [not null]
+  updated_by varchar(25)
+  updated_at datetime
+  indexes {
+    (state_id, code) [unique]
+  }
+  Note: 'BPL is the source: the BPL load adds any region it has not seen before, like new benefit types'
+}
+
+// =====================================================================================
+// 9. Setup workflow
+// =====================================================================================
+Table renewal_window {
+  id bigint [pk, increment]
+  exchange_bundle_id bigint [not null, note: 'The FULL_EXCHANGE bundle']
+  cohort_id bigint [not null, note: 'The quarter']
+  plan_year smallint [not null]
+  open_date date [not null]
+  close_date date [not null]
+  created_by varchar(25) [not null]
+  created_at datetime [not null]
+  updated_by varchar(25)
+  updated_at datetime
+  indexes {
+    (exchange_bundle_id, cohort_id, plan_year) [unique]
+  }
+}
+
+Table setup_request {
+  id bigint [pk, increment]
+  renewal_window_id bigint [not null]
+  exchange_bundle_id bigint [not null, note: 'The FULL_EXCHANGE bundle']
+  cohort_id bigint [not null, note: 'The quarter']
+  plan_year smallint [not null]
+  plan_year_start_date date [not null, note: 'S']
+  plan_year_end_date date [not null]
+  status varchar(20) [not null, default: 'PENDING']
+  current_phase varchar(3) [not null, default: 'P01']
+  returned_to_phase varchar(3)
+  return_reason varchar(1000)
+  failure_cause varchar(1000)
+  attempt_no int [not null, default: 1]
+  bpl_pulled_at datetime
+  bpl_payload_sha256 char(64)
+  bpl_payload_location varchar(500)
+  going_away_plans json
+  load_summary json
+  approved_by varchar(25)
+  approved_at datetime
+  approved_fingerprint char(64)
+  activated_at datetime
+  completed_at datetime
+  validation_report json
+  reconciliation_report json
+  open_key varchar(40) [unique]
+  created_by varchar(25) [not null]
+  created_at datetime [not null]
+  updated_by varchar(25)
+  updated_at datetime
+}
+
+Table audit_log {
+  id bigint [pk, increment]
+  setup_request_id bigint
+  entity_table varchar(64) [not null]
+  entity_key varchar(255) [not null]
+  action varchar(12) [not null]
+  old_value json
+  new_value json
+  actor varchar(25) [not null]
+  actor_role varchar(20) [not null]
+  acted_at datetime [not null]
+  indexes {
+    (entity_table, entity_key)
+    (setup_request_id, acted_at)
+  }
+}
+
+Table validation_rule {
+  id bigint [pk, increment]
+  rule_id varchar(10) [not null]
+  version int [not null]
+  area varchar(20) [not null]
+  title varchar(255) [not null]
+  fix_hint varchar(500)
+  severity varchar(10) [not null, note: 'BLOCKING, WARNING, INFO']
+  stages varchar(80) [not null]
+  kind varchar(10) [not null, note: 'SQL, BUILT_IN']
+  sql_text text
+  owner varchar(60)
+  status varchar(10) [not null, note: 'DRAFT, APPROVED, RETIRED']
+  created_by varchar(25) [not null]
+  created_at datetime [not null]
+  approved_by varchar(25)
+  approved_at datetime
+  indexes {
+    (rule_id, version) [unique]
+  }
+}
+
+Table validation_run {
+  id bigint [pk, increment]
+  setup_request_id bigint
+  trigger_type varchar(12) [not null]
+  stage varchar(8) [not null]
+  area varchar(20)
+  started_by varchar(25) [not null]
+  started_at datetime [not null]
+  finished_at datetime
+  outcome varchar(8)
+  blocking_failures int [not null, default: 0]
+  warnings int [not null, default: 0]
+  passed int [not null, default: 0]
+}
+
+Table validation_result {
+  id bigint [pk, increment]
+  run_id bigint [not null]
+  validation_rule_id bigint [not null, note: 'The exact rule version that ran']
+  severity varchar(10) [not null]
+  result varchar(8) [not null]
+  row_count int [not null, default: 0]
+  sample_rows json
+  message varchar(1000)
+  duration_ms int
+}
+
+// =====================================================================================
+// Relationships (same flow order)
+// =====================================================================================
+
+// 1. Bundle and cohort (quarter)
+Ref: cohort_plan_year.cohort_id > cohort.id
+
+// 2. Offering rule set (rules per quarter)
+Ref: offering_rule_set.cohort_id > cohort.id
+Ref: offering_rule_flag.offering_rule_set_id > offering_rule_set.id
+Ref: offering_rule_config.offering_rule_set_id > offering_rule_set.id
+Ref: carrier_rule.offering_rule_set_id > offering_rule_set.id
+Ref: carrier_rule.offering_carrier_id > offering_carrier.id
+Ref: carrier_rule.benefit_type_id > benefit_type.id
+Ref: carrier_rule.hq_state_id > state.id
+Ref: carrier_rule_primary.carrier_rule_id > carrier_rule.id
+Ref: carrier_rule_primary.primary_carrier_rule_id > carrier_rule.id
+
+// 3. Cohort bundle (a bundle in a quarter under one rule set)
+Ref: cohort_bundle.cohort_id > cohort.id
+Ref: cohort_bundle.bundle_id > bundle.id
+Ref: cohort_bundle.(offering_rule_set_id, cohort_id) > offering_rule_set.(id, cohort_id)
+
+// 4. What a cohort bundle offers
+Ref: bundle_plan.cohort_bundle_id > cohort_bundle.id
+Ref: bundle_plan.base_benefit_plan_id > base_benefit_plan.id
+Ref: naics_default_bundle.cohort_bundle_id > cohort_bundle.id
+Ref: bundle_default_plan.cohort_bundle_id > cohort_bundle.id
+Ref: bundle_default_plan.benefit_plan_id > benefit_plan.id
+Ref: bundle_disability_option.cohort_bundle_id > cohort_bundle.id
+Ref: bundle_disability_option.disability_option_id > disability_option.id
+Ref: benefit_supplement_excess_option.cohort_bundle_id > cohort_bundle.id
+Ref: benefit_supplement_voluntary_plan_type.cohort_bundle_id > cohort_bundle.id
+Ref: benefit_supplement_voluntary_plan_type.benefit_type_id > benefit_type.id
+
+// 5. Disability options
+Ref: disability_option.region_id > region.id
+Ref: disability_option_plan.disability_option_id > disability_option.id
+Ref: disability_option_plan.benefit_plan_id > benefit_plan.id
+
+// 6. Plans (base plan -> plan -> plan in a quarter)
+Ref: offering_benefit_plan.benefit_plan_id > benefit_plan.id
+Ref: offering_benefit_plan.cohort_id > cohort.id
+Ref: offering_benefit_plan.benefit_type_id > benefit_type.id
+Ref: offering_benefit_plan.offering_carrier_id > offering_carrier.id
+Ref: offering_benefit_plan.associated_plan_id > offering_benefit_plan.id
+Ref: offering_benefit_plan.setup_request_id > setup_request.id
+Ref: offering_benefit_plan.situs_state_id > state.id
+Ref: offering_benefit_plan_name.offering_benefit_plan_id > offering_benefit_plan.id
+Ref: offering_benefit_plan_region.benefit_plan_id > benefit_plan.id
+Ref: offering_benefit_plan_region.region_id > region.id
+Ref: base_benefit_plan.offering_carrier_id > offering_carrier.id
+Ref: base_benefit_plan_member.base_benefit_plan_id > base_benefit_plan.id
+Ref: base_benefit_plan_member.benefit_plan_id > benefit_plan.id
+
+// 7. Carriers
+Ref: offering_carrier.bpl_carrier_id > bpl_carrier.id
+Ref: offering_carrier_name.offering_carrier_id > offering_carrier.id
+Ref: offering_carrier_availability.offering_carrier_id > offering_carrier.id
+Ref: offering_carrier_availability.state_id > state.id
+
+// 8. Reference
+Ref: region.state_id > state.id
+Ref: region.parent_region_id > region.id
+Ref: benefit_type.mapped_benefit_type_id > benefit_type.id
+
+// 9. Setup workflow
+Ref: renewal_window.exchange_bundle_id > bundle.id
+Ref: renewal_window.cohort_id > cohort.id
+Ref: setup_request.renewal_window_id > renewal_window.id
+Ref: setup_request.exchange_bundle_id > bundle.id
+Ref: setup_request.cohort_id > cohort.id
+Ref: audit_log.setup_request_id > setup_request.id
+Ref: validation_run.setup_request_id > setup_request.id
+Ref: validation_result.run_id > validation_run.id
+Ref: validation_result.validation_rule_id > validation_rule.id

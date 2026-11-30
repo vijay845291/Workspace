@@ -1,0 +1,93 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1560" height="1194" viewBox="0 0 1560 1194">
+<defs><marker id="a" markerWidth="10" markerHeight="8" refX="9" refY="4" orient="auto"><path d="M0,0 L10,4 L0,8 z" fill="#1E3A8A"/></marker></defs>
+<rect width="100%" height="100%" fill="white"/>
+<text x="780" y="38" font-family="Helvetica, Arial, sans-serif" font-size="20" font-weight="bold" text-anchor="middle" fill="#111827">Sequence 2 — Approve, activate and reconcile (Phases 05–06)</text>
+<rect x="1350" y="70" width="180" height="54" rx="8" fill="#F1F5F9" stroke="#64748B" stroke-width="1.2"/>
+<text x="1440" y="93" font-family="Helvetica, Arial, sans-serif" font-size="13" font-weight="bold" text-anchor="middle" fill="#111827">Request status</text>
+<text x="1440" y="111" font-family="Helvetica, Arial, sans-serif" font-size="11" text-anchor="middle" fill="#334155">after the step</text>
+<line x1="1340" y1="70" x2="1340" y2="1178" stroke="#CBD5E1" stroke-width="1"/>
+<rect x="355.5" y="549" width="14" height="522" fill="#FDBA74" stroke="#EA580C" stroke-width="1"/>
+<text x="350.5" y="563" font-family="Helvetica, Arial, sans-serif" font-size="10.5" font-weight="bold" text-anchor="end" fill="#C2410C">run lock</text>
+<line x1="147.5" y1="124" x2="147.5" y2="1178" stroke="#94A3B8" stroke-width="1" stroke-dasharray="4,4"/>
+<rect x="52" y="70" width="191" height="54" rx="8" fill="#EEF2FF" stroke="#2F6FED" stroke-width="1.2"/>
+<text x="147.5" y="93" font-family="Helvetica, Arial, sans-serif" font-size="13" font-weight="bold" text-anchor="middle" fill="#111827">Reviewer</text>
+<text x="147.5" y="111" font-family="Helvetica, Arial, sans-serif" font-size="11" text-anchor="middle" fill="#334155">CDM / Business ≠ creator</text>
+<line x1="362.5" y1="124" x2="362.5" y2="1178" stroke="#94A3B8" stroke-width="1" stroke-dasharray="4,4"/>
+<rect x="267" y="70" width="191" height="54" rx="8" fill="#DBEAFE" stroke="#2F6FED" stroke-width="1.2"/>
+<text x="362.5" y="93" font-family="Helvetica, Arial, sans-serif" font-size="13" font-weight="bold" text-anchor="middle" fill="#111827">api-bs-hw-bss-datasetup</text>
+<text x="362.5" y="111" font-family="Helvetica, Arial, sans-serif" font-size="11" text-anchor="middle" fill="#334155">REST + scheduler</text>
+<line x1="577.5" y1="124" x2="577.5" y2="1178" stroke="#94A3B8" stroke-width="1" stroke-dasharray="4,4"/>
+<rect x="482" y="70" width="191" height="54" rx="8" fill="#DCFCE7" stroke="#2F6FED" stroke-width="1.2"/>
+<text x="577.5" y="93" font-family="Helvetica, Arial, sans-serif" font-size="13" font-weight="bold" text-anchor="middle" fill="#111827">api-bs-hw-benplanlib-plan</text>
+<text x="577.5" y="111" font-family="Helvetica, Arial, sans-serif" font-size="11" text-anchor="middle" fill="#334155">BPL · read only</text>
+<line x1="792.5" y1="124" x2="792.5" y2="1178" stroke="#94A3B8" stroke-width="1" stroke-dasharray="4,4"/>
+<rect x="697" y="70" width="191" height="54" rx="8" fill="#E0F2FE" stroke="#2F6FED" stroke-width="1.2"/>
+<text x="792.5" y="93" font-family="Helvetica, Arial, sans-serif" font-size="13" font-weight="bold" text-anchor="middle" fill="#111827">Aurora MySQL</text>
+<text x="792.5" y="111" font-family="Helvetica, Arial, sans-serif" font-size="11" text-anchor="middle" fill="#334155">BSS setup schema</text>
+<line x1="1007.5" y1="124" x2="1007.5" y2="1178" stroke="#94A3B8" stroke-width="1" stroke-dasharray="4,4"/>
+<rect x="912" y="70" width="191" height="54" rx="8" fill="#FEF3C7" stroke="#2F6FED" stroke-width="1.2"/>
+<text x="1007.5" y="93" font-family="Helvetica, Arial, sans-serif" font-size="13" font-weight="bold" text-anchor="middle" fill="#111827">MSK</text>
+<text x="1007.5" y="111" font-family="Helvetica, Arial, sans-serif" font-size="11" text-anchor="middle" fill="#334155">hw-bss-setup-*</text>
+<line x1="1222.5" y1="124" x2="1222.5" y2="1178" stroke="#94A3B8" stroke-width="1" stroke-dasharray="4,4"/>
+<rect x="1127" y="70" width="191" height="54" rx="8" fill="#F5F3FF" stroke="#2F6FED" stroke-width="1.2"/>
+<text x="1222.5" y="93" font-family="Helvetica, Arial, sans-serif" font-size="13" font-weight="bold" text-anchor="middle" fill="#111827">Consumers</text>
+<text x="1222.5" y="111" font-family="Helvetica, Arial, sans-serif" font-size="11" text-anchor="middle" fill="#334155">mapping · bundles · core</text>
+<rect x="18" y="785" width="1524" height="106" rx="6" fill="none" stroke="#DC2626" stroke-width="1.3" stroke-dasharray="6,4"/><rect x="18" y="785" width="384" height="20" rx="4" fill="#DC2626"/><text x="28" y="799" font-family="Helvetica, Arial, sans-serif" font-size="11.5" font-weight="bold" fill="white">alt · fingerprint mismatch or transaction error (E4)</text>
+<rect x="18" y="589" width="1524" height="174" rx="6" fill="none" stroke="#2F6FED" stroke-width="1.3" stroke-dasharray="6,4"/><rect x="18" y="589" width="307" height="20" rx="4" fill="#2F6FED"/><text x="28" y="603" font-family="Helvetica, Arial, sans-serif" font-size="11.5" font-weight="bold" fill="white">one database transaction — all or nothing</text>
+<rect x="18" y="142" width="1524" height="352" rx="6" fill="none" stroke="#4338CA" stroke-width="1.3" stroke-dasharray="6,4"/><rect x="18" y="142" width="174" height="20" rx="4" fill="#4338CA"/><text x="28" y="156" font-family="Helvetica, Arial, sans-serif" font-size="11.5" font-weight="bold" fill="white">approval — synchronous</text>
+<rect x="18" y="330" width="1524" height="72" rx="6" fill="none" stroke="#CA8A04" stroke-width="1.3" stroke-dasharray="6,4"/><rect x="18" y="330" width="244" height="20" rx="4" fill="#CA8A04"/><text x="28" y="344" font-family="Helvetica, Arial, sans-serif" font-size="11.5" font-weight="bold" fill="white">alt · BPL changed since the pull</text>
+<line x1="147.5" y1="186" x2="359.5" y2="186" stroke="#1E3A8A" stroke-width="1.4"  marker-end="url(#a)"/>
+<text x="255" y="180" font-family="Helvetica, Arial, sans-serif" font-size="12" text-anchor="middle" fill="#111827">1. POST /setup-requests/{id}/approve</text>
+<path d="M362.5 220 h40 v18 h-36" fill="none" stroke="#1E3A8A" stroke-width="1.4"  marker-end="url(#a)"/>
+<text x="408.5" y="233" font-family="Helvetica, Arial, sans-serif" font-size="12" fill="#111827">2. check role · approver ≠ created_by · status = AWAITING_APPROVAL</text>
+<line x1="362.5" y1="262" x2="574.5" y2="262" stroke="#1E3A8A" stroke-width="1.4"  marker-end="url(#a)"/>
+<text x="470" y="256" font-family="Helvetica, Arial, sans-serif" font-size="12" text-anchor="middle" fill="#111827">3. GET payload fingerprint for exchange + quarter</text>
+<path d="M362.5 296 h40 v18 h-36" fill="none" stroke="#1E3A8A" stroke-width="1.4"  marker-end="url(#a)"/>
+<text x="408.5" y="309" font-family="Helvetica, Arial, sans-serif" font-size="12" fill="#111827">4. compare with setup_request.bpl_payload_sha256</text>
+<rect x="1360" y="357" width="160" height="22" rx="11" fill="#D97706"/>
+<text x="1440" y="372" font-family="Helvetica, Arial, sans-serif" font-size="11.5" font-weight="bold" text-anchor="middle" fill="white">AWAITING_APPROVAL</text>
+<line x1="362.5" y1="374" x2="150.5" y2="374" stroke="#1E3A8A" stroke-width="1.4" stroke-dasharray="5,4" marker-end="url(#a)"/>
+<text x="255" y="368" font-family="Helvetica, Arial, sans-serif" font-size="12" text-anchor="middle" fill="#111827">5. 409 bpl-changed — run a delta re-pull</text>
+<rect x="1360" y="415" width="160" height="22" rx="11" fill="#EA580C"/>
+<text x="1440" y="430" font-family="Helvetica, Arial, sans-serif" font-size="11.5" font-weight="bold" text-anchor="middle" fill="white">ACTIVATING</text>
+<line x1="362.5" y1="432" x2="789.5" y2="432" stroke="#1E3A8A" stroke-width="1.4"  marker-end="url(#a)"/>
+<text x="577.5" y="426" font-family="Helvetica, Arial, sans-serif" font-size="12" text-anchor="middle" fill="#111827">6. UPDATE setup_request: approved_by, approved_at, approved_fingerprint</text>
+<line x1="362.5" y1="466" x2="150.5" y2="466" stroke="#1E3A8A" stroke-width="1.4" stroke-dasharray="5,4" marker-end="url(#a)"/>
+<text x="255" y="460" font-family="Helvetica, Arial, sans-serif" font-size="12" text-anchor="middle" fill="#111827">7. 202 Accepted</text>
+<rect x="269" y="520" width="617" height="25" rx="5" fill="#FEF9C3" stroke="#CA8A04" stroke-width="1"/>
+<text x="577.5" y="536" font-family="Helvetica, Arial, sans-serif" font-size="12" text-anchor="middle" fill="#1F2937">Scheduler picks ACTIVATING requests · skips if another node holds the lock</text>
+<line x1="362.5" y1="563" x2="789.5" y2="563" stroke="#1E3A8A" stroke-width="1.4"  marker-end="url(#a)"/>
+<text x="577.5" y="557" font-family="Helvetica, Arial, sans-serif" font-size="12" text-anchor="middle" fill="#111827">8. recompute fingerprint of the setup data → must equal approved_fingerprint</text>
+<line x1="362.5" y1="633" x2="789.5" y2="633" stroke="#1E3A8A" stroke-width="1.4"  marker-end="url(#a)"/>
+<text x="577.5" y="627" font-family="Helvetica, Arial, sans-serif" font-size="12" text-anchor="middle" fill="#111827">9. UPDATE offering_benefit_plan SET end_date = S − 1  (CONFIRMED going-away)</text>
+<line x1="362.5" y1="667" x2="789.5" y2="667" stroke="#1E3A8A" stroke-width="1.4"  marker-end="url(#a)"/>
+<text x="577.5" y="661" font-family="Helvetica, Arial, sans-serif" font-size="12" text-anchor="middle" fill="#111827">10. UPDATE offering_benefit_plan SET name = name effective S  (renamed)</text>
+<rect x="1360" y="684" width="160" height="22" rx="11" fill="#16A34A"/>
+<text x="1440" y="699" font-family="Helvetica, Arial, sans-serif" font-size="11.5" font-weight="bold" text-anchor="middle" fill="white">plans ACTIVE</text>
+<line x1="362.5" y1="701" x2="789.5" y2="701" stroke="#1E3A8A" stroke-width="1.4"  marker-end="url(#a)"/>
+<text x="577.5" y="695" font-family="Helvetica, Arial, sans-serif" font-size="12" text-anchor="middle" fill="#111827">11. UPDATE setup_request SET activated_at = now()  ← THE GATE</text>
+<line x1="362.5" y1="735" x2="789.5" y2="735" stroke="#1E3A8A" stroke-width="1.4"  marker-end="url(#a)"/>
+<text x="577.5" y="729" font-family="Helvetica, Arial, sans-serif" font-size="12" text-anchor="middle" fill="#111827">12. INSERT audit_log (activation, counts)</text>
+<rect x="1360" y="812" width="160" height="22" rx="11" fill="#DC2626"/>
+<text x="1440" y="827" font-family="Helvetica, Arial, sans-serif" font-size="11.5" font-weight="bold" text-anchor="middle" fill="white">FAILED (E4)</text>
+<line x1="362.5" y1="829" x2="789.5" y2="829" stroke="#1E3A8A" stroke-width="1.4"  marker-end="url(#a)"/>
+<text x="577.5" y="823" font-family="Helvetica, Arial, sans-serif" font-size="12" text-anchor="middle" fill="#111827">13. ROLLBACK · UPDATE status = FAILED, failure_cause</text>
+<line x1="362.5" y1="863" x2="1004.5" y2="863" stroke="#1E3A8A" stroke-width="1.4"  marker-end="url(#a)"/>
+<text x="685" y="857" font-family="Helvetica, Arial, sans-serif" font-size="12" text-anchor="middle" fill="#111827">14. publish hw-bss-setup-failed  (Admin retries activation only)</text>
+<line x1="362.5" y1="921" x2="1004.5" y2="921" stroke="#1E3A8A" stroke-width="1.4"  marker-end="url(#a)"/>
+<text x="685" y="915" font-family="Helvetica, Arial, sans-serif" font-size="12" text-anchor="middle" fill="#111827">15. publish hw-bss-setup-activated  (retried until acknowledged)</text>
+<line x1="1007.5" y1="955" x2="1219.5" y2="955" stroke="#1E3A8A" stroke-width="1.4"  marker-end="url(#a)"/>
+<text x="1115" y="949" font-family="Helvetica, Arial, sans-serif" font-size="12" text-anchor="middle" fill="#111827">16. setup activated {setupRequestId, counts}</text>
+<line x1="1222.5" y1="989" x2="795.5" y2="989" stroke="#1E3A8A" stroke-width="1.4" stroke-dasharray="5,4" marker-end="url(#a)"/>
+<text x="1007.5" y="983" font-family="Helvetica, Arial, sans-serif" font-size="12" text-anchor="middle" fill="#111827">17. SELECT … FROM v_offering_benefit_plan_active</text>
+<line x1="362.5" y1="1023" x2="789.5" y2="1023" stroke="#1E3A8A" stroke-width="1.4"  marker-end="url(#a)"/>
+<text x="577.5" y="1017" font-family="Helvetica, Arial, sans-serif" font-size="12" text-anchor="middle" fill="#111827">18. run REC-01..06 + CMP comparison (must equal approved) · store results</text>
+<rect x="1360" y="1040" width="160" height="22" rx="11" fill="#15803D"/>
+<text x="1440" y="1055" font-family="Helvetica, Arial, sans-serif" font-size="11.5" font-weight="bold" text-anchor="middle" fill="white">COMPLETED</text>
+<line x1="362.5" y1="1057" x2="789.5" y2="1057" stroke="#1E3A8A" stroke-width="1.4"  marker-end="url(#a)"/>
+<text x="577.5" y="1051" font-family="Helvetica, Arial, sans-serif" font-size="12" text-anchor="middle" fill="#111827">19. UPDATE status = COMPLETED, completed_at</text>
+<line x1="362.5" y1="1091" x2="1004.5" y2="1091" stroke="#1E3A8A" stroke-width="1.4"  marker-end="url(#a)"/>
+<text x="685" y="1085" font-family="Helvetica, Arial, sans-serif" font-size="12" text-anchor="middle" fill="#111827">20. publish hw-bss-setup-completed</text>
+<rect x="269" y="1121" width="1047" height="25" rx="5" fill="#DCFCE7" stroke="#CA8A04" stroke-width="1"/>
+<text x="792.5" y="1137" font-family="Helvetica, Arial, sans-serif" font-size="12" text-anchor="middle" fill="#1F2937">Result: every new plan of the setup became visible at the same instant; nothing was copied or staged</text>
+</svg>

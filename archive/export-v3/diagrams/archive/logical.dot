@@ -1,0 +1,40 @@
+// BSS Data Setup - Logical / component view (the "how")
+digraph Logical {
+  graph [rankdir=LR, fontname="Helvetica", nodesep=0.3, ranksep=0.55, pad=0.3, compound=true,
+         labelloc=t, label=<<FONT POINT-SIZE="18"><B>BSS Data Setup — Logical Solution</B></FONT><BR/> >];
+  node [shape=box, style="rounded,filled", fontname="Helvetica", fontsize=10, margin="0.12,0.06", fillcolor="white", color="#2F6FED"];
+  edge [fontname="Helvetica", fontsize=8.5, color="#475569"];
+
+  user [fillcolor="#EEF2FF", color="#6366F1", label=<<B>Admin · CDM · Business</B><BR/><FONT POINT-SIZE="8.5">Browser (SSO)</FONT>>];
+
+  subgraph cluster_k8s {
+    label=<<B>DCP · K8s (H&amp;W)</B>>; style="rounded,dashed"; color="#94A3B8"; fontname="Helvetica";
+    ui  [fillcolor="#DBEAFE", label=<<B>ui-hw-bss-datasetup</B><BR/><FONT POINT-SIZE="8.5">Angular 17 · Design system</FONT>>];
+    api [fillcolor="#DBEAFE", label=<<TABLE BORDER="0" CELLSPACING="1"><TR><TD><B>api-bs-hw-bss-datasetup</B></TD></TR><TR><TD><FONT POINT-SIZE="8.5">Spring Boot 3 · Corretto 17</FONT></TD></TR><TR><TD ALIGN="LEFT"><FONT POINT-SIZE="8.5">• Request &amp; phase workflow</FONT></TD></TR><TR><TD ALIGN="LEFT"><FONT POINT-SIZE="8.5">• Scheduler (load / activate)</FONT></TD></TR><TR><TD ALIGN="LEFT"><FONT POINT-SIZE="8.5">• Mapping &amp; config APIs</FONT></TD></TR><TR><TD ALIGN="LEFT"><FONT POINT-SIZE="8.5">• Validation &amp; reconciliation</FONT></TD></TR><TR><TD ALIGN="LEFT"><FONT POINT-SIZE="8.5">• Audit · CSV upload</FONT></TD></TR></TABLE>>];
+  }
+  plat [fillcolor="#F1F5F9", color="#64748B", label=<<B>DCP platform services</B><BR/><FONT POINT-SIZE="8.5">AuthN / AuthZ · Secrets Manager<BR/>AppDynamics · Sentry · OpenSearch</FONT>>];
+  subgraph cluster_data {
+    label=<<B>AWS (H&amp;W)</B>>; style="rounded,dashed"; color="#94A3B8"; fontname="Helvetica";
+    db  [shape=cylinder, fillcolor="#E0F2FE", label=<<B>Aurora MySQL</B><BR/><FONT POINT-SIZE="8.5">BSS setup schema<BR/>+ v_offering_benefit_plan_active</FONT>>];
+    s3  [shape=folder, fillcolor="#E0F2FE", label=<<B>S3</B><BR/><FONT POINT-SIZE="8.5">BPL snapshots · CSV files</FONT>>];
+    msk [shape=cds, fillcolor="#FEF3C7", color="#D97706", label=<<B>MSK event bus</B><BR/><FONT POINT-SIZE="8.5">hw-bss-setup-*</FONT>>];
+  }
+  bpl  [fillcolor="#DCFCE7", color="#16A34A", label=<<B>api-bs-hw-benplanlib-plan</B><BR/><FONT POINT-SIZE="8.5">BPL Plan API · APM0002359<BR/>read-only REST</FONT>>];
+  ps   [fillcolor="#F1F5F9", color="#64748B", label=<<B>PeopleSoft read facade</B><BR/><FONT POINT-SIZE="8.5">plan-to-employee (C-05)</FONT>>];
+  map  [fillcolor="#F5F3FF", color="#7C3AED", label=<<B>api-bs-hw-benplanlib-mapping</B><BR/><FONT POINT-SIZE="8.5">Plan mapping</FONT>>];
+  bun  [fillcolor="#F5F3FF", color="#7C3AED", label=<<B>api-bs-hw-bss-benbundle</B><BR/><FONT POINT-SIZE="8.5">Bundle mgmt / propensity</FONT>>];
+  core [fillcolor="#F5F3FF", color="#7C3AED", label=<<B>api-bs-hw-bss-core</B><BR/><FONT POINT-SIZE="8.5">BSS Next Gen</FONT>>];
+  leg  [fillcolor="#FEE2E2", color="#DC2626", label=<<B>api-bss (legacy, PEO)</B><BR/><FONT POINT-SIZE="8.5">Setup APIs · generator<BR/><I>strangled</I></FONT>>];
+
+  user -> ui [label=" HTTPS"];
+  ui -> api [label=" REST"];
+  api -> db;
+  api -> s3;
+  api -> bpl [label=" REST GET"];
+  api -> msk [label=" publish"];
+  api -> ps [style=dashed, label=" REST GET"];
+  msk -> map; msk -> bun; msk -> core;
+  map -> db [style=dashed, label=" active-plan view"];
+  leg -> api [style=dashed, color="#DC2626", fontcolor="#DC2626", xlabel="migrated to"];
+  { rank=same; user; leg; plat; }
+}

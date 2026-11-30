@@ -1,0 +1,207 @@
+{
+  "exchange": "TN-I",
+  "quarter": "AC",
+  "benefitTypes": [
+    {
+      "code": "MED",
+      "name": "Medical"
+    },
+    {
+      "code": "DEN",
+      "name": "Dental"
+    },
+    {
+      "code": "VIS",
+      "name": "Vision"
+    }
+  ],
+  "carriers": [
+    {
+      "name": "Blue Shield of California"
+    },
+    {
+      "name": "Kaiser Permanente"
+    },
+    {
+      "name": "Delta Dental"
+    },
+    {
+      "name": "VSP"
+    }
+  ],
+  "plans": [
+    {
+      "planId": "BS-1101",
+      "planName": "Blue Shield Gold PPO",
+      "benefitTypeCode": "MED",
+      "carrierName": "Blue Shield of California",
+      "situs": "CA",
+      "planCategoryCode": "PPO",
+      "widelyAvailable": true,
+      "bundleExclusive": false,
+      "basePlanCode": "B-BS-1101",
+      "basePlanDescription": "Blue Shield Gold PPO",
+      "regions": [
+        {
+          "region": "CA-N",
+          "subRegion": null,
+          "mandatory": true
+        },
+        {
+          "region": "CA-S",
+          "subRegion": null,
+          "mandatory": true
+        }
+      ]
+    },
+    {
+      "planId": "BS-1102",
+      "planName": "Blue Shield Silver HMO",
+      "benefitTypeCode": "MED",
+      "carrierName": "Blue Shield of California",
+      "situs": "CA",
+      "planCategoryCode": "HMO",
+      "widelyAvailable": true,
+      "bundleExclusive": false,
+      "basePlanCode": "B-BS-1102",
+      "basePlanDescription": "Blue Shield Silver HMO",
+      "regions": [
+        {
+          "region": "CA-S",
+          "subRegion": null,
+          "mandatory": true
+        }
+      ]
+    },
+    {
+      "planId": "BS-1103",
+      "planName": "Blue Shield HSA 3000",
+      "benefitTypeCode": "MED",
+      "carrierName": "Blue Shield of California",
+      "situs": "CA",
+      "planCategoryCode": "HSA",
+      "widelyAvailable": true,
+      "bundleExclusive": false,
+      "basePlanCode": "B-BS-1103",
+      "basePlanDescription": "Blue Shield HSA 3000",
+      "regions": [
+        {
+          "region": "CA-N",
+          "subRegion": null,
+          "mandatory": true
+        },
+        {
+          "region": "CA-S",
+          "subRegion": null,
+          "mandatory": true
+        }
+      ]
+    },
+    {
+      "planId": "BS-1104",
+      "planName": "Blue Shield HSA 3000 Dependent",
+      "benefitTypeCode": "MED",
+      "carrierName": "Blue Shield of California",
+      "situs": "CA",
+      "planCategoryCode": "DEP",
+      "widelyAvailable": true,
+      "bundleExclusive": false,
+      "associatedPlanId": "BS-1103",
+      "basePlanCode": "B-BS-1104",
+      "basePlanDescription": "Blue Shield HSA 3000 Dependent",
+      "regions": [
+        {
+          "region": "CA-N",
+          "subRegion": null,
+          "mandatory": true
+        }
+      ]
+    },
+    {
+      "planId": "KP-5001",
+      "planName": "Kaiser Gold HMO 2027",
+      "benefitTypeCode": "MED",
+      "carrierName": "Kaiser Permanente",
+      "situs": "CA",
+      "planCategoryCode": "HMO",
+      "widelyAvailable": true,
+      "bundleExclusive": false,
+      "basePlanCode": "B-KP-1001",
+      "basePlanDescription": "Kaiser Gold HMO 2027",
+      "regions": [
+        {
+          "region": "CA-N",
+          "subRegion": null,
+          "mandatory": true
+        }
+      ]
+    },
+    {
+      "planId": "KP-5101",
+      "planName": "Kaiser HMO Platinum",
+      "benefitTypeCode": "MED",
+      "carrierName": "Kaiser Permanente",
+      "situs": "CA",
+      "planCategoryCode": "HMO",
+      "widelyAvailable": true,
+      "bundleExclusive": false,
+      "basePlanCode": "B-KP-1101",
+      "basePlanDescription": "Kaiser HMO Platinum",
+      "regions": [
+        {
+          "region": "CA-N",
+          "subRegion": "SF",
+          "mandatory": true
+        }
+      ]
+    },
+    {
+      "planId": "DD-4101",
+      "planName": "Delta Dental California PPO",
+      "benefitTypeCode": "DEN",
+      "carrierName": "Delta Dental",
+      "situs": "CA",
+      "planCategoryCode": "DPPO",
+      "widelyAvailable": true,
+      "bundleExclusive": false,
+      "basePlanCode": "B-DD-4101",
+      "basePlanDescription": "Delta Dental California PPO",
+      "regions": [
+        {
+          "region": "CA-N",
+          "subRegion": null,
+          "mandatory": true
+        },
+        {
+          "region": "CA-S",
+          "subRegion": null,
+          "mandatory": true
+        }
+      ]
+    },
+    {
+      "planId": "VS-5201",
+      "planName": "VSP Choice California",
+      "benefitTypeCode": "VIS",
+      "carrierName": "VSP",
+      "situs": "CA",
+      "planCategoryCode": "VIS",
+      "widelyAvailable": true,
+      "bundleExclusive": false,
+      "basePlanCode": "B-VS-5201",
+      "basePlanDescription": "VSP Choice California",
+      "regions": [
+        {
+          "region": "CA-N",
+          "subRegion": null,
+          "mandatory": true
+        },
+        {
+          "region": "CA-S",
+          "subRegion": null,
+          "mandatory": true
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,37 @@
+// Setup request state machine (TDD 8.1.2)
+digraph States {
+  graph [rankdir=LR, fontname="Helvetica", nodesep=0.45, ranksep=0.55, pad=0.3,
+         labelloc=t, label=<<FONT POINT-SIZE="18"><B>Setup request — state machine</B></FONT><BR/> >];
+  node [shape=box, style="rounded,filled", fontname="Helvetica", fontsize=11, margin="0.14,0.07", fillcolor="#DBEAFE", color="#2F6FED"];
+  edge [fontname="Helvetica", fontsize=9, color="#334155"];
+
+  start [shape=circle, label="", width=0.22, fillcolor="#111827", color="#111827"];
+  P  [label=<<B>PENDING</B><BR/><FONT POINT-SIZE="9">P01</FONT>>];
+  IP [label=<<B>IN_PROGRESS</B><BR/><FONT POINT-SIZE="9">P01 · lock held</FONT>>, fillcolor="#FFEDD5", color="#EA580C"];
+  M  [label=<<B>MAPPING</B><BR/><FONT POINT-SIZE="9">P02 · P03</FONT>>, fillcolor="#EDE9FE", color="#7C3AED"];
+  C  [label=<<B>CONFIGURING</B><BR/><FONT POINT-SIZE="9">P04</FONT>>, fillcolor="#CCFBF1", color="#0D9488"];
+  AA [label=<<B>AWAITING_APPROVAL</B><BR/><FONT POINT-SIZE="9">P05 · edits locked</FONT>>, fillcolor="#FEF3C7", color="#D97706"];
+  AC [label=<<B>ACTIVATING</B><BR/><FONT POINT-SIZE="9">P06 · lock held</FONT>>, fillcolor="#FFEDD5", color="#EA580C"];
+  DONE [label=<<B>COMPLETED</B>>, fillcolor="#DCFCE7", color="#16A34A"];
+  R  [label=<<B>RETURNED</B><BR/><FONT POINT-SIZE="9">to P02 / P03 / P04</FONT>>, fillcolor="#FEF9C3", color="#CA8A04"];
+  F  [label=<<B>FAILED</B><BR/><FONT POINT-SIZE="9">Admin retry:<BR/>after E1 → PENDING (re-read BPL)<BR/>after E4 → ACTIVATING</FONT>>, fillcolor="#FEE2E2", color="#DC2626"];
+  X  [label=<<B>CANCELLED</B><BR/><FONT POINT-SIZE="9">Admin cancel from any state<BR/>before ACTIVATING · plans removed</FONT>>, fillcolor="#F1F5F9", color="#64748B"];
+
+  start -> P [label="create\n(window open)"];
+  P -> IP [label="scheduler"];
+  IP -> M [label="load ok"];
+  M -> M [label="complete P02"];
+  M -> C [label="complete P03"];
+  C -> AA [label="complete P04\n+ full validation"];
+  AA -> AC [label="approve\n(≠ creator)"];
+  AC -> DONE [label="activated +\nreconciled"];
+  AA -> R [label="return (E3)", color="#CA8A04", fontcolor="#A16207"];
+  R -> M [label="complete P02/P03", style=dashed, color="#CA8A04"];
+  R -> C [label="complete P04", style=dashed, color="#CA8A04"];
+  IP -> F [label="E1", color="#DC2626", fontcolor="#DC2626"];
+  AC -> F [label="E4", color="#DC2626", fontcolor="#DC2626"];
+  M -> M [label="delta re-pull", style=dashed, color="#7C3AED", fontcolor="#6D28D9", headport=s, tailport=s];
+  { rank=same; IP; F; }
+  { rank=same; DONE; X; }
+  IP -> X [style=invis];
+}

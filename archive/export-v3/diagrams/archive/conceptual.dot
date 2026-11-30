@@ -1,0 +1,35 @@
+// BSS Data Setup - Conceptual solution (solution-agnostic "what")
+digraph Conceptual {
+  graph [rankdir=LR, fontname="Helvetica", nodesep=0.35, ranksep=0.6, pad=0.3,
+         labelloc=t, label=<<FONT POINT-SIZE="18"><B>BSS Data Setup — Conceptual Solution</B></FONT><BR/> >];
+  node [shape=box, style="rounded,filled", fontname="Helvetica", fontsize=11, margin="0.15,0.08", fillcolor="white", color="#2F6FED"];
+  edge [fontname="Helvetica", fontsize=9, color="#475569"];
+
+  users [shape=box, style="rounded,filled", fillcolor="#EEF2FF", color="#6366F1", label=<<B>Setup users</B><BR/><FONT POINT-SIZE="9">Admin · CDM · Business</FONT>>];
+
+  subgraph cluster_dcp {
+    label=<<B>Customer Platform (DCP)</B>>; style="rounded,dashed"; color="#94A3B8"; fontname="Helvetica";
+    ui   [fillcolor="#DBEAFE", label=<<B>Setup workflow UI</B><BR/><FONT POINT-SIZE="9">Guided six-phase setup</FONT>>];
+    svc  [fillcolor="#DBEAFE", label=<<B>Setup service</B><BR/><FONT POINT-SIZE="9">Workflow · scheduler · load<BR/>validation · activation · audit</FONT>>];
+    store[shape=cylinder, fillcolor="#E0F2FE", label=<<B>Setup data store</B><BR/><FONT POINT-SIZE="9">Plans, carriers, bundles, rules<BR/>requests, audit</FONT>>];
+    files[shape=folder, fillcolor="#E0F2FE", label=<<B>File store</B><BR/><FONT POINT-SIZE="9">Source snapshots, CSV</FONT>>];
+    bus  [shape=cds, fillcolor="#FEF3C7", color="#D97706", label=<<B>Event bus</B>>];
+    auth [fillcolor="#F1F5F9", color="#64748B", label=<<B>Identity &amp; access</B>>];
+  }
+  bpl  [fillcolor="#DCFCE7", color="#16A34A", label=<<B>Benefit plan library</B><BR/><FONT POINT-SIZE="9">Source of plans, carriers,<BR/>benefit types (read-only)</FONT>>];
+  down [fillcolor="#F5F3FF", color="#7C3AED", label=<<B>Downstream consumers</B><BR/><FONT POINT-SIZE="9">Plan mapping · bundles ·<BR/>quoting · enrollment</FONT>>];
+  hr   [fillcolor="#F1F5F9", color="#64748B", label=<<B>HR system of record</B><BR/><FONT POINT-SIZE="9">Plan-to-employee (read-only)</FONT>>];
+  legacy [fillcolor="#FEE2E2", color="#DC2626", label=<<B>Legacy setup tooling</B><BR/><FONT POINT-SIZE="9">Workbooks · generator · SQL scripts<BR/><I>retired</I></FONT>>];
+
+  users -> ui [label=" configure, review, approve"];
+  ui -> svc;
+  svc -> store [label=" read / write"];
+  svc -> files;
+  svc -> bpl [label=" read only"];
+  svc -> bus [label=" setup activated"];
+  bus -> down;
+  down -> store [style=dashed, label=" active plans"];
+  svc -> hr [style=dashed, label=" compare"];
+  ui -> auth [style=dotted, arrowhead=none];
+  legacy -> svc [style=dashed, color="#DC2626", fontcolor="#DC2626", label=" replaced by"];
+}

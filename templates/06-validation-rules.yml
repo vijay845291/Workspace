@@ -1,0 +1,15 @@
+# Validation rule library: <project-name>
+# One entry per rule. SQL rules return the rows that FAIL the rule (zero rows = pass).
+# Stages are the process phases where the rule runs (from the E2E), plus LOAD and NIGHTLY.
+
+rules:
+  - id: AREA-01
+    area: <area>
+    title: <what must be true, in plain wording>
+    severity: BLOCKING        # BLOCKING | WARNING | INFO
+    stages: [LOAD]
+    kind: SQL                 # SQL | BUILT_IN
+    source: BR-01             # BR / FR / LR it enforces
+    fix_hint: <what the user should do when it fails>
+    sql: |
+      SELECT ...

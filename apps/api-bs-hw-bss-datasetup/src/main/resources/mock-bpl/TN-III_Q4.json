@@ -1,0 +1,222 @@
+{
+  "exchange": "TN-III",
+  "quarter": "Q4",
+  "benefitTypes": [
+    {
+      "code": "MED",
+      "name": "Medical"
+    },
+    {
+      "code": "DEN",
+      "name": "Dental"
+    },
+    {
+      "code": "VIS",
+      "name": "Vision"
+    },
+    {
+      "code": "LIFE",
+      "name": "Basic Life"
+    },
+    {
+      "code": "STD",
+      "name": "Short-Term Disability"
+    }
+  ],
+  "carriers": [
+    {
+      "name": "Kaiser Permanente"
+    },
+    {
+      "name": "Aetna"
+    },
+    {
+      "name": "Delta Dental"
+    },
+    {
+      "name": "VSP"
+    },
+    {
+      "name": "MetLife"
+    }
+  ],
+  "plans": [
+    {
+      "planId": "KP-4001",
+      "planName": "Kaiser Gold HMO 2027",
+      "benefitTypeCode": "MED",
+      "carrierName": "Kaiser Permanente",
+      "situs": "CA",
+      "planCategoryCode": "HMO",
+      "widelyAvailable": true,
+      "bundleExclusive": false,
+      "basePlanCode": "B-KP-1001",
+      "basePlanDescription": "Kaiser Gold HMO 2027",
+      "regions": [
+        {
+          "region": "CA-N",
+          "subRegion": null,
+          "mandatory": true
+        }
+      ]
+    },
+    {
+      "planId": "KP-4002",
+      "planName": "Kaiser HMO Silver",
+      "benefitTypeCode": "MED",
+      "carrierName": "Kaiser Permanente",
+      "situs": "CA",
+      "planCategoryCode": "HMO",
+      "widelyAvailable": true,
+      "bundleExclusive": false,
+      "basePlanCode": "B-KP-1002",
+      "basePlanDescription": "Kaiser HMO Silver",
+      "regions": [
+        {
+          "region": "CA-N",
+          "subRegion": null,
+          "mandatory": true
+        },
+        {
+          "region": "CA-S",
+          "subRegion": null,
+          "mandatory": true
+        }
+      ]
+    },
+    {
+      "planId": "AE-4001",
+      "planName": "Aetna PPO 100",
+      "benefitTypeCode": "MED",
+      "carrierName": "Aetna",
+      "situs": "TX",
+      "planCategoryCode": "PPO",
+      "widelyAvailable": true,
+      "bundleExclusive": false,
+      "basePlanCode": "B-AE-3001",
+      "basePlanDescription": "Aetna PPO 100",
+      "regions": [
+        {
+          "region": "TX",
+          "subRegion": null,
+          "mandatory": true
+        }
+      ]
+    },
+    {
+      "planId": "AE-4101",
+      "planName": "Aetna PPO 250",
+      "benefitTypeCode": "MED",
+      "carrierName": "Aetna",
+      "situs": "TX",
+      "planCategoryCode": "PPO",
+      "widelyAvailable": true,
+      "bundleExclusive": false,
+      "basePlanCode": "B-AE-3101",
+      "basePlanDescription": "Aetna PPO 250",
+      "regions": [
+        {
+          "region": "TX",
+          "subRegion": null,
+          "mandatory": true
+        }
+      ]
+    },
+    {
+      "planId": "AE-4102",
+      "planName": "Aetna PPO 250 Dependent",
+      "benefitTypeCode": "MED",
+      "carrierName": "Aetna",
+      "situs": "TX",
+      "planCategoryCode": "DEP",
+      "widelyAvailable": true,
+      "bundleExclusive": false,
+      "associatedPlanId": "AE-4101",
+      "basePlanCode": "B-AE-3102",
+      "basePlanDescription": "Aetna PPO 250 Dependent",
+      "regions": [
+        {
+          "region": "TX",
+          "subRegion": null,
+          "mandatory": true
+        }
+      ]
+    },
+    {
+      "planId": "DD-4002",
+      "planName": "Delta Dental PPO Plus",
+      "benefitTypeCode": "DEN",
+      "carrierName": "Delta Dental",
+      "situs": "TX",
+      "planCategoryCode": "DPPO",
+      "widelyAvailable": true,
+      "bundleExclusive": false,
+      "basePlanCode": "B-DD-4002",
+      "basePlanDescription": "Delta Dental PPO Plus",
+      "regions": [
+        {
+          "region": "TX",
+          "subRegion": null,
+          "mandatory": true
+        }
+      ]
+    },
+    {
+      "planId": "VS-4001",
+      "planName": "VSP Vision Basic",
+      "benefitTypeCode": "VIS",
+      "carrierName": "VSP",
+      "situs": "TX",
+      "planCategoryCode": "VIS",
+      "widelyAvailable": true,
+      "bundleExclusive": false,
+      "basePlanCode": "B-VS-5001",
+      "basePlanDescription": "VSP Vision Basic",
+      "regions": [
+        {
+          "region": "TX",
+          "subRegion": null,
+          "mandatory": true
+        }
+      ]
+    },
+    {
+      "planId": "ML-9001",
+      "planName": "MetLife Basic Life 1x Salary",
+      "benefitTypeCode": "LIFE",
+      "carrierName": "MetLife",
+      "situs": "NY",
+      "planCategoryCode": "LIFE",
+      "widelyAvailable": false,
+      "bundleExclusive": true,
+      "basePlanCode": "B-ML-9001",
+      "basePlanDescription": "MetLife Basic Life 1x Salary",
+      "regions": [
+        {
+          "region": "NY",
+          "subRegion": null,
+          "mandatory": true
+        }
+      ]
+    },
+    {
+      "planId": "ML-9101",
+      "planName": "MetLife Short-Term Disability 60%",
+      "benefitTypeCode": "STD",
+      "carrierName": "MetLife",
+      "situs": "NY",
+      "planCategoryCode": "STD",
+      "widelyAvailable": false,
+      "bundleExclusive": false,
+      "basePlanCode": "B-ML-9101",
+      "basePlanDescription": "MetLife Short-Term Disability 60%",
+      "regions": [
+        {
+          "region": "NY",
+          "subRegion": null,
+          "mandatory": true
+        }
+      ]
+    }
+  ]
+}

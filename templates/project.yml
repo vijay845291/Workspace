@@ -1,0 +1,82 @@
+# Project context: the one input file every agent reads.
+# Agents work without it (they then ask for what they need), but with it they find everything themselves.
+# /new-project fills in the first block; review the rest.
+
+name: <project-name>
+description: <one line: what the application does>
+
+legacy:                    # leave out for a new build
+  code_path: <absolute path to the legacy code base, or "none">
+  database: <e.g. Oracle 19c, MySQL 8, SQL Server; or "unknown">
+  schema_source: <path to DDL / DBML / ERD export, if any>
+
+stack:
+  backend:
+    language: Java 17
+    framework: Spring Boot 3.5
+    build: Maven (./mvnw)
+    libraries: [Lombok, JdbcTemplate, Liquibase, ShedLock]
+    package: <base Java package>
+    repo_name: api-<project-name>
+  frontend:
+    framework: Angular 20
+    style: signals, standalone components
+    repo_name: ui-<project-name>
+  database:
+    target: MySQL 8
+    local: H2 (MySQL mode)
+
+ui:
+  style: light, calm, elegant  # palette and tone for mocks and screens
+
+testing:
+  unit_tests: false            # true: build tasks also write unit tests
+  integration_tests: false
+  e2e_check: true              # verification drives the UI against the running backend
+
+# Coding standards every code task follows. Requirements and design come only from the documents in `paths`.
+standards: coding-standards.md # relative to the workspace root
+
+# Document pattern for the E2E and TDD: generic (templates/03-E2E.md, 05-TDD.md) or a house pattern
+# with its own templates in templates/<doc_style>/ (e.g. trinet) and examples under paths.house_style_examples.
+doc_style: generic
+
+# Where every input and output lives, relative to the project folder.
+# Agents look up an input by its key (for example `prd`); a missing key means the skill's default location.
+paths:
+  brief: input/brief.md
+  reference: input/reference
+  house_style_examples: input/reference/team-docs   # finished E2E/TDD of other projects; needed when doc_style is not generic
+  diagrams: docs/diagrams
+  docs_text: docs/text               # generated Markdown of Word files
+  legacy_analysis: docs/01-legacy-analysis.md
+  prd: docs/02-PRD.md
+  e2e: docs/03-E2E.md
+  db_legacy: db/<project-name>-legacy.dbml
+  db_model: db/<project-name>-v1.dbml
+  db_sql: db/<project-name>-v1.sql
+  db_review: docs/04-database-review.md
+  tdd: docs/05-TDD.md
+  openapi: docs/api/openapi.yaml
+  validation_rules: docs/06-validation-rules.yml
+  ui_mock: docs/ui-mock/index.html
+  backend: apps/api-<project-name>
+  frontend: apps/ui-<project-name>
+  verification: verification
+  reviews: docs
+  work_orders: work-orders
+  # process tracking, used only by /migrate (the tech lead)
+  status: STATUS.md
+  questions: questions.md
+  decisions: decisions.md
+
+run:
+  java_home: <path, if not on PATH>
+  backend: ./mvnw -q spring-boot:run -Dspring-boot.run.profiles=local   # port 8080
+  frontend: npx ng serve --port 4200
+
+integrations: []               # e.g. - name: BPL, kind: REST, spec: <path or "unknown">
+
+approvers:
+  business: <SME name/role>
+  technical: <architect/lead>

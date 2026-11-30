@@ -1,0 +1,7 @@
+node_modules/
+target/
+dist/
+.angular/
+*.log
+.env
+.claude/settings.local.json

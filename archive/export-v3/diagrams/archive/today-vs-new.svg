@@ -1,0 +1,76 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1500" height="900" viewBox="0 0 1500 900"><defs><marker id="ar" markerWidth="10" markerHeight="8" refX="9" refY="4" orient="auto"><path d="M0,0 L10,4 L0,8 z" fill="#334155"/></marker></defs><rect width="100%" height="100%" fill="white"/>
+<text x="750" y="38" font-family="Helvetica, Arial, sans-serif" font-size="22" font-weight="bold"  fill="#111827" text-anchor="middle">Yearly setup — today versus the new process</text>
+<text x="750" y="62" font-family="Helvetica, Arial, sans-serif" font-size="13" font-weight="normal"  fill="#475569" text-anchor="middle">Repeated for 5 exchanges and every OE quarter</text>
+<rect x="30" y="84" width="660" height="34" rx="6" fill="#DC2626" stroke="#DC2626" stroke-width="1.4" />
+<text x="360" y="107" font-family="Helvetica, Arial, sans-serif" font-size="15" font-weight="bold"  fill="white" text-anchor="middle">TODAY — engineer-run, file-driven</text>
+<rect x="30" y="132" width="660" height="68" rx="8" fill="#FEF2F2" stroke="#FCA5A5" stroke-width="1.2" />
+<text x="46" y="156" font-family="Helvetica, Arial, sans-serif" font-size="14" font-weight="bold"  fill="#111827" text-anchor="start">1. Collect inputs</text>
+<rect x="470" y="141" width="187.6" height="20" rx="10" fill="#64748B" stroke="#64748B" stroke-width="0" /><text x="563.8" y="155" font-family="Helvetica, Arial, sans-serif" font-size="10.5" font-weight="bold"  fill="white" text-anchor="middle">Ins. Services + PeopleSoft</text>
+<text x="46" y="182" font-family="Helvetica, Arial, sans-serif" font-size="12" font-weight="normal"  fill="#991B1B" text-anchor="start">✗ Workbooks and extracts drift; no record of which version was used</text>
+<rect x="30" y="212" width="660" height="68" rx="8" fill="#FEF2F2" stroke="#FCA5A5" stroke-width="1.2" />
+<text x="46" y="236" font-family="Helvetica, Arial, sans-serif" font-size="14" font-weight="bold"  fill="#111827" text-anchor="start">2. Prepare configuration</text>
+<rect x="470" y="221" width="68.8" height="20" rx="10" fill="#B91C1C" stroke="#B91C1C" stroke-width="0" /><text x="504.4" y="235" font-family="Helvetica, Arial, sans-serif" font-size="10.5" font-weight="bold"  fill="white" text-anchor="middle">Engineer</text>
+<text x="46" y="262" font-family="Helvetica, Arial, sans-serif" font-size="12" font-weight="normal"  fill="#991B1B" text-anchor="start">✗ Values typed by hand, no review — one typo affects all output</text>
+<rect x="30" y="292" width="660" height="68" rx="8" fill="#FEF2F2" stroke="#FCA5A5" stroke-width="1.2" />
+<text x="46" y="316" font-family="Helvetica, Arial, sans-serif" font-size="14" font-weight="bold"  fill="#111827" text-anchor="start">3. Clean inputs</text>
+<rect x="470" y="301" width="68.8" height="20" rx="10" fill="#B91C1C" stroke="#B91C1C" stroke-width="0" /><text x="504.4" y="315" font-family="Helvetica, Arial, sans-serif" font-size="10.5" font-weight="bold"  fill="white" text-anchor="middle">Engineer</text>
+<text x="46" y="342" font-family="Helvetica, Arial, sans-serif" font-size="12" font-weight="normal"  fill="#991B1B" text-anchor="start">✗ Duplicate headers renamed manually; a miss maps data wrongly</text>
+<rect x="30" y="372" width="660" height="68" rx="8" fill="#FEF2F2" stroke="#FCA5A5" stroke-width="1.2" />
+<text x="46" y="396" font-family="Helvetica, Arial, sans-serif" font-size="14" font-weight="bold"  fill="#111827" text-anchor="start">4. Generate SQL / Liquibase</text>
+<rect x="470" y="381" width="68.8" height="20" rx="10" fill="#B91C1C" stroke="#B91C1C" stroke-width="0" /><text x="504.4" y="395" font-family="Helvetica, Arial, sans-serif" font-size="10.5" font-weight="bold"  fill="white" text-anchor="middle">Engineer</text>
+<text x="46" y="422" font-family="Helvetica, Arial, sans-serif" font-size="12" font-weight="normal"  fill="#991B1B" text-anchor="start">✗ Bad input flows into every generated file</text>
+<rect x="30" y="452" width="660" height="68" rx="8" fill="#FEF2F2" stroke="#FCA5A5" stroke-width="1.2" />
+<text x="46" y="476" font-family="Helvetica, Arial, sans-serif" font-size="14" font-weight="bold"  fill="#111827" text-anchor="start">5. Compare with last year</text>
+<rect x="470" y="461" width="128.2" height="20" rx="10" fill="#B91C1C" stroke="#B91C1C" stroke-width="0" /><text x="534.1" y="475" font-family="Helvetica, Arial, sans-serif" font-size="10.5" font-weight="bold"  fill="white" text-anchor="middle">Engineer + expert</text>
+<text x="46" y="502" font-family="Helvetica, Arial, sans-serif" font-size="12" font-weight="normal"  fill="#991B1B" text-anchor="start">✗ Diffs reviewed by email; decisions not recorded</text>
+<rect x="30" y="532" width="660" height="68" rx="8" fill="#FEF2F2" stroke="#FCA5A5" stroke-width="1.2" />
+<text x="46" y="556" font-family="Helvetica, Arial, sans-serif" font-size="14" font-weight="bold"  fill="#111827" text-anchor="start">6. Deploy and validate</text>
+<rect x="470" y="541" width="68.8" height="20" rx="10" fill="#B91C1C" stroke="#B91C1C" stroke-width="0" /><text x="504.4" y="555" font-family="Helvetica, Arial, sans-serif" font-size="10.5" font-weight="bold"  fill="white" text-anchor="middle">Engineer</text>
+<text x="46" y="582" font-family="Helvetica, Arial, sans-serif" font-size="12" font-weight="normal"  fill="#991B1B" text-anchor="start">✗ Hand-edited SQL script can check the wrong year — false pass</text>
+<rect x="30" y="612" width="660" height="68" rx="8" fill="#FEF2F2" stroke="#FCA5A5" stroke-width="1.2" />
+<text x="46" y="636" font-family="Helvetica, Arial, sans-serif" font-size="14" font-weight="bold"  fill="#111827" text-anchor="start">7. Repeat</text>
+<rect x="470" y="621" width="68.8" height="20" rx="10" fill="#B91C1C" stroke="#B91C1C" stroke-width="0" /><text x="504.4" y="635" font-family="Helvetica, Arial, sans-serif" font-size="10.5" font-weight="bold"  fill="white" text-anchor="middle">Engineer</text>
+<text x="46" y="662" font-family="Helvetica, Arial, sans-serif" font-size="12" font-weight="normal"  fill="#991B1B" text-anchor="start">✗ Whole process × 5 exchanges × each quarter, by a few people</text>
+<path d="M705 440 L775 440" stroke="#334155" stroke-width="4" marker-end="url(#ar)"/>
+<rect x="800" y="84" width="670" height="34" rx="6" fill="#16A34A" stroke="#16A34A" stroke-width="1.4" />
+<text x="1135" y="107" font-family="Helvetica, Arial, sans-serif" font-size="15" font-weight="bold"  fill="white" text-anchor="middle">NEW — business-run, guided, approved</text>
+<rect x="800" y="132" width="670" height="80" rx="8" fill="#F0FDF4" stroke="#86EFAC" stroke-width="1.2" />
+<text x="816" y="158" font-family="Helvetica, Arial, sans-serif" font-size="14" font-weight="bold"  fill="#111827" text-anchor="start">01 Pull &amp; load</text>
+<rect x="1300" y="142" width="55.599999999999994" height="20" rx="10" fill="#2F6FED" stroke="#2F6FED" stroke-width="0" /><text x="1327.8" y="156" font-family="Helvetica, Arial, sans-serif" font-size="10.5" font-weight="bold"  fill="white" text-anchor="middle">System</text>
+<text x="816" y="182" font-family="Helvetica, Arial, sans-serif" font-size="12" font-weight="normal"  fill="#166534" text-anchor="start">✓ BPL read, validated and classified automatically (new / continuing / renamed /</text>
+<text x="830" y="198" font-family="Helvetica, Arial, sans-serif" font-size="12" font-weight="normal"  fill="#166534" text-anchor="start">going away)</text>
+<rect x="800" y="225" width="670" height="80" rx="8" fill="#F0FDF4" stroke="#86EFAC" stroke-width="1.2" />
+<text x="816" y="251" font-family="Helvetica, Arial, sans-serif" font-size="14" font-weight="bold"  fill="#111827" text-anchor="start">02 Foundation setup</text>
+<rect x="1300" y="235" width="68.8" height="20" rx="10" fill="#7C3AED" stroke="#7C3AED" stroke-width="0" /><text x="1334.4" y="249" font-family="Helvetica, Arial, sans-serif" font-size="10.5" font-weight="bold"  fill="white" text-anchor="middle">Business</text>
+<text x="816" y="275" font-family="Helvetica, Arial, sans-serif" font-size="12" font-weight="normal"  fill="#166534" text-anchor="start">✓ Only new benefit types and carriers need attention; last year’s mappings are</text>
+<text x="830" y="291" font-family="Helvetica, Arial, sans-serif" font-size="12" font-weight="normal"  fill="#166534" text-anchor="start">reused</text>
+<rect x="800" y="318" width="670" height="80" rx="8" fill="#F0FDF4" stroke="#86EFAC" stroke-width="1.2" />
+<text x="816" y="344" font-family="Helvetica, Arial, sans-serif" font-size="14" font-weight="bold"  fill="#111827" text-anchor="start">03 Plan mapping</text>
+<rect x="1300" y="328" width="68.8" height="20" rx="10" fill="#7C3AED" stroke="#7C3AED" stroke-width="0" /><text x="1334.4" y="342" font-family="Helvetica, Arial, sans-serif" font-size="10.5" font-weight="bold"  fill="white" text-anchor="middle">Business</text>
+<text x="816" y="368" font-family="Helvetica, Arial, sans-serif" font-size="12" font-weight="normal"  fill="#166534" text-anchor="start">✓ Carriers suggested for new plans; going-away plans proposed for a decision</text>
+<rect x="800" y="411" width="670" height="80" rx="8" fill="#F0FDF4" stroke="#86EFAC" stroke-width="1.2" />
+<text x="816" y="437" font-family="Helvetica, Arial, sans-serif" font-size="14" font-weight="bold"  fill="#111827" text-anchor="start">04 Plan-year setup</text>
+<rect x="1300" y="421" width="68.8" height="20" rx="10" fill="#7C3AED" stroke="#7C3AED" stroke-width="0" /><text x="1334.4" y="435" font-family="Helvetica, Arial, sans-serif" font-size="10.5" font-weight="bold"  fill="white" text-anchor="middle">Business</text>
+<text x="816" y="461" font-family="Helvetica, Arial, sans-serif" font-size="12" font-weight="normal"  fill="#166534" text-anchor="start">✓ Last year’s configuration simply continues — enter only what is different</text>
+<rect x="800" y="504" width="670" height="80" rx="8" fill="#F0FDF4" stroke="#86EFAC" stroke-width="1.2" />
+<text x="816" y="530" font-family="Helvetica, Arial, sans-serif" font-size="14" font-weight="bold"  fill="#111827" text-anchor="start">05 Review &amp; approve</text>
+<rect x="1300" y="514" width="128.2" height="20" rx="10" fill="#D97706" stroke="#D97706" stroke-width="0" /><text x="1364.1" y="528" font-family="Helvetica, Arial, sans-serif" font-size="10.5" font-weight="bold"  fill="white" text-anchor="middle">System + Reviewer</text>
+<text x="816" y="554" font-family="Helvetica, Arial, sans-serif" font-size="12" font-weight="normal"  fill="#166534" text-anchor="start">✓ Full validation and prior-year comparison; an independent reviewer approves</text>
+<rect x="800" y="597" width="670" height="80" rx="8" fill="#F0FDF4" stroke="#86EFAC" stroke-width="1.2" />
+<text x="816" y="623" font-family="Helvetica, Arial, sans-serif" font-size="14" font-weight="bold"  fill="#111827" text-anchor="start">06 Activate &amp; reconcile</text>
+<rect x="1300" y="607" width="55.599999999999994" height="20" rx="10" fill="#2F6FED" stroke="#2F6FED" stroke-width="0" /><text x="1327.8" y="621" font-family="Helvetica, Arial, sans-serif" font-size="10.5" font-weight="bold"  fill="white" text-anchor="middle">System</text>
+<text x="816" y="647" font-family="Helvetica, Arial, sans-serif" font-size="12" font-weight="normal"  fill="#166534" text-anchor="start">✓ All plans go live together; reconciliation report stored with the setup</text>
+<rect x="30" y="712" width="350" height="92" rx="8" fill="#F8FAFC" stroke="#94A3B8" stroke-width="1.4" />
+<text x="205" y="744" font-family="Helvetica, Arial, sans-serif" font-size="13" font-weight="normal"  fill="#475569" text-anchor="middle">Engineer-run steps</text>
+<text x="205" y="780" font-family="Helvetica, Arial, sans-serif" font-size="20" font-weight="bold"  fill="#0F172A" text-anchor="middle">6 → 0</text>
+<rect x="392" y="712" width="350" height="92" rx="8" fill="#F8FAFC" stroke="#94A3B8" stroke-width="1.4" />
+<text x="567" y="744" font-family="Helvetica, Arial, sans-serif" font-size="13" font-weight="normal"  fill="#475569" text-anchor="middle">Manual SQL per run</text>
+<text x="567" y="780" font-family="Helvetica, Arial, sans-serif" font-size="20" font-weight="bold"  fill="#0F172A" text-anchor="middle">script → none</text>
+<rect x="754" y="712" width="350" height="92" rx="8" fill="#F8FAFC" stroke="#94A3B8" stroke-width="1.4" />
+<text x="929" y="744" font-family="Helvetica, Arial, sans-serif" font-size="13" font-weight="normal"  fill="#475569" text-anchor="middle">Approval and audit</text>
+<text x="929" y="780" font-family="Helvetica, Arial, sans-serif" font-size="20" font-weight="bold"  fill="#0F172A" text-anchor="middle">email → recorded</text>
+<rect x="1116" y="712" width="350" height="92" rx="8" fill="#F8FAFC" stroke="#94A3B8" stroke-width="1.4" />
+<text x="1291" y="744" font-family="Helvetica, Arial, sans-serif" font-size="13" font-weight="normal"  fill="#475569" text-anchor="middle">Prior-year carry-over</text>
+<text x="1291" y="780" font-family="Helvetica, Arial, sans-serif" font-size="20" font-weight="bold"  fill="#0F172A" text-anchor="middle">copy &amp; compare → automatic</text>
+<text x="750" y="840" font-family="Helvetica, Arial, sans-serif" font-size="13" font-weight="normal"  fill="#334155" text-anchor="middle">Nothing reaches clients until the setup is approved and activated; every change is recorded with who, when and the old and new value.</text>
+</svg>

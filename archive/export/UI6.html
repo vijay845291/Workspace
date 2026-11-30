@@ -1,0 +1,1628 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>BSS Setup | Process, Scheduler and Table Screens</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;font-family:"Segoe UI",Roboto,sans-serif}
+body{background:#f1f4f1;color:#1d2824;font-size:13px}
+code{font-family:Consolas,monospace;font-size:11px;background:#eef2f0;padding:1px 4px;border-radius:3px}
+.shell{display:grid;grid-template-columns:260px 1fr;min-height:100vh}
+.side{background:#20312c;color:#e7eee9;padding:18px 12px;position:sticky;top:0;height:100vh;overflow:auto}
+.brand{font-weight:700;font-size:15px;padding:4px 10px 16px;border-bottom:1px solid #ffffff22;margin-bottom:6px}
+.brand small{display:block;color:#a7b6af;font-weight:400;font-size:11px;margin-top:3px}
+.grp{margin-top:14px;padding:0 10px 6px;color:#a7b6af;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.5px}
+.side a{display:block;padding:6px 10px;border-radius:5px;color:#e7eee9;text-decoration:none;font-size:12px}
+.side a:hover{background:#2a4038}
+.side a.on{background:#315248;box-shadow:inset 3px 0 #9ad5b9;color:#fff}
+.main{min-width:0}
+.top{height:52px;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:0 24px;background:#fff;border-bottom:1px solid #dce3de;position:sticky;top:0;z-index:5}
+.crumb{color:#64716b;font-size:12px}
+.top-r{display:flex;align-items:center;gap:8px}
+.top-r label{font-size:11px;font-weight:700;color:#35423c}
+.top-r select{padding:5px 8px;border:1px solid #c6d1ca;border-radius:4px;font-size:12px;background:#fff}
+.content{padding:24px 28px 60px;max-width:1320px}
+.eyebrow{color:#14765e;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.6px}
+h1{font-size:22px;margin:4px 0 6px}
+.sub{color:#64716b;line-height:1.5;max-width:860px;margin-bottom:16px}
+.card{background:#fff;border:1px solid #dce3de;border-radius:8px;padding:18px;margin-bottom:18px}
+.card h3{font-size:14px;margin-bottom:12px}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 16px}
+.grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px 16px}
+fieldset{border:0;min-width:0}
+fieldset[disabled]{opacity:.55}
+.fld label{display:block;font-size:11px;font-weight:700;color:#35423c;margin-bottom:4px}
+.fld input,.fld select,.fld textarea{width:100%;padding:7px 9px;border:1px solid #c6d1ca;border-radius:4px;font-size:12px;background:#fff;font-family:inherit}
+.help{font-size:10px;color:#64716b;margin-top:3px;line-height:1.4}
+.btn{display:inline-block;padding:7px 13px;border-radius:4px;border:1px solid transparent;font-size:12px;font-weight:600;cursor:pointer;color:#1d2824;background:#fff}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.btn-p{background:#14765e;color:#fff}
+.btn-s{border-color:#c6d1ca}
+.btn-d{border-color:#edc8c3;color:#a83e3e}
+.btn-q{background:none;border:0;color:#14765e;font-weight:600;cursor:pointer;padding:3px 5px;font-size:12px}
+.btn-q.del{color:#a83e3e}
+.actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:8px}
+.callout{padding:10px 12px;border-radius:5px;border:1px solid #ead9b9;background:#fff9ef;color:#73521f;font-size:12px;line-height:1.5;margin-bottom:14px}
+.callout.ok{border-color:#d5e5dc;background:#f4faf6;color:#2f5d4b}
+.callout.info{border-color:#c9dbea;background:#f3f8fc;color:#2d5f86}
+.callout a{color:inherit;font-weight:700}
+table{width:100%;border-collapse:collapse;background:#fff}
+th{background:#f6f8f6;text-align:left;font-size:10px;text-transform:uppercase;color:#59665f;padding:8px 10px;border-bottom:1px solid #dce3de;white-space:nowrap}
+td{padding:9px 10px;border-bottom:1px solid #eef2ef;font-size:12px;vertical-align:middle}
+td a{color:#14765e;font-weight:600;text-decoration:none}
+.wrap{overflow-x:auto;border:1px solid #dce3de;border-radius:6px}
+.pill{display:inline-block;padding:3px 8px;border-radius:12px;font-size:10px;font-weight:700;white-space:nowrap}
+.p-done,.p-ready,.p-ok,.p-open,.p-active{background:#e4f2ec;color:#246a51}
+.p-block,.p-chg,.p-review,.p-wait{background:#fff3dc;color:#8b5a16}
+.p-pend,.p-same,.p-skip,.p-na{background:#edf1ee;color:#59665f}
+.p-new{background:#eaf2f8;color:#2d5f86}
+.p-gone,.p-missing,.p-fail,.p-closed{background:#fae9e7;color:#9c3838}
+.muted{color:#64716b}
+.empty{padding:18px;text-align:center;color:#64716b}
+.cards{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-bottom:18px}
+.metric{background:#fff;border:1px solid #dce3de;border-radius:6px;padding:12px}
+.metric span{color:#64716b;font-size:10px;font-weight:700;text-transform:uppercase}
+.metric b{display:block;font-size:22px;margin-top:4px}
+ol.steps{padding-left:20px;line-height:1.7}
+ol.steps b{color:#14765e}
+.lock{display:inline-block;padding:4px 10px;border-radius:4px;font-size:11px;font-weight:700}
+.lock.free{background:#e4f2ec;color:#246a51}
+.lock.held{background:#fff3dc;color:#8b5a16}
+.toasts{position:fixed;right:16px;bottom:16px;display:grid;gap:6px;z-index:50}
+.toast{background:#fff;border:1px solid #dce3de;border-left:3px solid #14765e;padding:9px 12px;border-radius:5px;font-size:12px;box-shadow:0 8px 20px #0001;max-width:380px}
+.toast.err{border-left-color:#a83e3e}
+.chk{display:flex;gap:8px;align-items:center;font-size:12px}
+.chk input{width:auto}
+@media(max-width:900px){.shell{grid-template-columns:1fr}.side{position:static;height:auto}.grid2,.grid3,.cards{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="shell">
+  <aside class="side">
+    <div class="brand">BSS Setup<small>Process, scheduler and table screens</small></div>
+    <nav id="nav"></nav>
+  </aside>
+  <div class="main">
+    <header class="top">
+      <span class="crumb" id="crumb">BSS Setup /</span>
+      <div class="top-r">
+        <label for="roleSel">Acting as</label>
+        <select id="roleSel"></select>
+        <button class="btn btn-s" data-act="reset">Reset prototype data</button>
+      </div>
+    </header>
+    <main class="content" id="content"></main>
+  </div>
+</div>
+<div class="toasts" id="toasts"></div>
+
+<script>
+(() => {
+"use strict";
+
+const KEY = "bss-ui6-prototype-v1";
+const END = "2099-12-31";
+const PY = new Date().getFullYear() + 1;
+const DEMO_OEQ = `${PY}-Q1`;
+const EXCHANGES = ["TN-I", "TN-II", "TN-III", "TN-IV", "TN-XI"];
+const QUARTERS = ["Q1", "Q2", "Q3", "Q4"];
+const BUNDLE_TYPES = ["Full exchange plan", "Custom bundle", "Static bundle"];
+const THRESHOLD_MS = 24 * 60 * 60 * 1000;
+
+// Roles and permissions follow PRD 6.8 and AC-38. Open items are listed on the Roles screen.
+const ROLES = {
+  admin: { label: "Admin", who: "Admin user" },
+  business: { label: "Business user", who: "Business user" },
+  cdm: { label: "CDM reviewer", who: "CDM reviewer" },
+  viewer: { label: "View only", who: "Viewer" }
+};
+const PERMS = {
+  window: { roles: ["admin"], label: "Renewal window: configure and change dates" },
+  create: { roles: ["admin"], label: "Create setup request" },
+  retry: { roles: ["admin"], label: "Retry a Failed setup" },
+  config: { roles: ["admin", "business"], label: "Reference, carrier, rule and bundle configuration" },
+  approve: { roles: ["business", "cdm"], label: "Approve or reject a preview" }
+};
+const allowed = p => PERMS[p].roles.includes(app.role);
+const actor = () => ROLES[app.role].who;
+
+const SAMPLE_BT = [
+  { benefit_type_code: "MED", name: "Medical", display_sequence: 1 },
+  { benefit_type_code: "DEN", name: "Dental", display_sequence: 2 },
+  { benefit_type_code: "VIS", name: "Vision", display_sequence: 3 }
+];
+const SAMPLE_CARRIERS = [
+  { name: "Kaiser California", bpl_carrier: "Kaiser Permanente", excl_med_plan: "" },
+  { name: "Kaiser Northern California", bpl_carrier: "Kaiser Permanente", excl_med_plan: "" },
+  { name: "Kaiser Colorado", bpl_carrier: "Kaiser Permanente", excl_med_plan: "" },
+  { name: "Aetna Texas", bpl_carrier: "Aetna", excl_med_plan: "" },
+  { name: "Delta Dental Texas", bpl_carrier: "Delta Dental", excl_med_plan: "" },
+  { name: "VSP Texas", bpl_carrier: "VSP", excl_med_plan: "" }
+];
+const BPL_CARRIERS = ["Kaiser Permanente", "Aetna", "Delta Dental", "VSP"];
+// Stand-in for the BPL read-only response. Real integration replaces this with the BPL call.
+const SAMPLE_BPL = [
+  { code: "KP-HMO-SLV", name: "Kaiser HMO Silver", bpl_carrier: "Kaiser Permanente", bt: "MED" },
+  { code: "KP-HMO-GLD", name: "Kaiser HMO Gold", bpl_carrier: "Kaiser Permanente", bt: "MED" },
+  { code: "KP-HMO-PLT", name: "Kaiser HMO Platinum", bpl_carrier: "Kaiser Permanente", bt: "MED" },
+  { code: "AET-PPO-100", name: "Aetna PPO 100", bpl_carrier: "Aetna", bt: "MED" },
+  { code: "DD-DEN-SEL", name: "Delta Dental Select", bpl_carrier: "Delta Dental", bt: "DEN" },
+  { code: "VSP-VIS-BAS", name: "VSP Vision Basic", bpl_carrier: "VSP", bt: "VIS" }
+];
+// Reference tables that must have rows before a setup request can be created.
+const RUN_REQS = [];
+const ACTIVE_STATES = ["Pending", "In progress", "Awaiting approval", "Completed"];
+
+const F = (n, l, t, o = {}) => ({ n, l, t, ...o });
+const fk = (n, l, ref, o = {}) => F(n, l, "fk", { ref, ...o });
+const txt = (n, l, o = {}) => F(n, l, "text", o);
+const dt = (n, l, o = {}) => F(n, l, "date", o);
+const num = (n, l, o = {}) => F(n, l, "num", o);
+const bool = (n, l, o = {}) => F(n, l, "bool", o);
+const sel = (n, l, opts, o = {}) => F(n, l, "sel", { opts, ...o });
+const VER = [dt("effective_date", "Effective date", { req: 1, def: "today" }), dt("end_date", "End date", { def: END })];
+const sid = r => "#" + String(r._id).slice(-6);
+
+// Each entry maps to one table in BSS Master Setup Final.sql, or to a prototype control where the model has no table.
+const ENT = {
+  renewals: {
+    title: "Renewal window", table: "Prototype control (not in DB model)", needs: [], pk: ["exchange", "quarter", "year"], perm: "window",
+    desc: "Admin-set open and close dates per exchange, OE quarter and plan year. Create Setup is enabled only while today falls inside the window. Changes are audited with old and new values.",
+    label: r => `${r.exchange} · ${r.quarter} · ${r.year}`,
+    status: r => pill(...windowPill(windowState(r))),
+    fields: [sel("exchange", "Exchange", EXCHANGES, { req: 1 }), sel("quarter", "Quarter", QUARTERS, { req: 1 }), num("year", "Plan year", { req: 1, def: "year" }), dt("open_date", "Window opens", { req: 1, reqMsg: "Open date is required." }), dt("close_date", "Window closes", { req: 1, reqMsg: "Close date is required." })]
+  },
+  benefitTypes: {
+    title: "Benefit types", table: "benefit_type", vf: "benefit_type_code", needs: [], pk: ["benefit_type_code"],
+    desc: "Benefit type codes and display order. Loaded first, because plans, rules and bundle plans all reference them.",
+    label: r => `${r.benefit_type_code} · ${r.name}`,
+    fields: [txt("benefit_type_code", "Benefit type code", { req: 1 }), txt("name", "Name", { req: 1 }), num("display_sequence", "Display sequence")]
+  },
+  carriers: {
+    title: "Offering carriers", table: "offering_carrier", needs: [], uniq: ["name"],
+    desc: "Region-level offering carriers (for example, Kaiser California). Each one belongs to a company-level BPL carrier, so one BPL carrier maps to several offering carriers. The BPL carrier identity is read-only and comes from BPL. Zip availability is optional and is uploaded by CSV at the bottom of this page.",
+    label: r => r.name,
+    fields: [txt("name", "Offering carrier name", { req: 1 }), sel("bpl_carrier", "BPL carrier (read-only from BPL)", BPL_CARRIERS, { req: 1, help: "Pick from the BPL carrier list. Free text is not allowed." }), txt("excl_med_plan", "Excludes medical plan", { help: "Legacy flag, up to 4 characters." })]
+  },
+  carrierNames: {
+    title: "Carrier name history", table: "offering_carrier_name", needs: ["carriers"],
+    desc: "Dated carrier names, so renamed carriers keep their history.",
+    label: r => r.name,
+    fields: [fk("offering_carrier_id", "Offering carrier", "carriers", { req: 1 }), txt("name", "Name", { req: 1 }), ...VER]
+  },
+  availability: {
+    title: "Zip availability", table: "offering_carrier_availability", needs: ["carriers"],
+    desc: "Postal code, county and state where an offering carrier is offered. Add one zip at a time here, or upload a CSV below. Adds only: rows already present are skipped.",
+    label: r => `${r.postal_code} · ${r.county || "—"}`,
+    fields: [fk("offering_carrier_id", "Offering carrier", "carriers", { req: 1 }), txt("postal_code", "Postal code", { req: 1, help: "5 digits." }), txt("county", "County"), txt("state_code", "State code"), ...VER]
+  },
+  offeringPlans: {
+    title: "Offering benefit plans", table: "offering_benefit_plan", needs: ["carriers", "benefitTypes"], pk: ["offering_benefit_plan_code", "open_enrollment_quarter"],
+    desc: "Plans for an open-enrollment quarter. The scheduler creates New plans after approval. Manual rows here are for correction only.",
+    label: r => `${r.offering_benefit_plan_code} · ${r.open_enrollment_quarter}`,
+    fields: [txt("offering_benefit_plan_code", "Plan code", { req: 1 }), txt("open_enrollment_quarter", "Open-enrollment quarter", { req: 1, help: "Example: 2027-Q1" }), txt("name", "Plan name", { req: 1 }), fk("benefit_type_code", "Benefit type", "benefitTypes", { req: 1 }), fk("offering_carrier_id", "Offering carrier", "carriers", { help: "Empty until assigned." }), txt("associated_offering_benefit_plan_code", "Associated plan code"), txt("situs", "Situs"), txt("plan_category_code", "Plan category code"), bool("is_widely_available", "Widely available"), bool("is_bundle_exclusive", "Bundle exclusive"), ...VER]
+  },
+  planRegions: {
+    title: "Plan regions", table: "offering_benefit_plan_regions", needs: ["offeringPlans"],
+    desc: "Regions and sub-regions where a plan is offered, with a flag for mandatory regions.",
+    label: r => r.region,
+    fields: [fk("offering_benefit_plan_code", "Offering plan", "offeringPlans", { req: 1 }), txt("region", "Region", { req: 1 }), bool("is_mandatory", "Mandatory", { req: 1 }), txt("sub_region", "Sub-region"), ...VER]
+  },
+  planNames: {
+    title: "Plan name history", table: "offering_benefit_plan_name", needs: ["offeringPlans"],
+    desc: "Dated plan names. A BPL name change is not applied automatically; PRD 7.6 keeps continuing plans untouched.",
+    label: r => r.name,
+    fields: [fk("offering_benefit_plan_code", "Offering plan", "offeringPlans", { req: 1 }), dt("effective_date", "Effective date", { req: 1, def: "today" }), txt("name", "Name", { req: 1 })]
+  },
+  baseMap: {
+    title: "Base plan mapping", table: "offering_base_benefit_plan_mapping", needs: ["offeringPlans", "carriers"],
+    desc: "Maps each BPL base plan to its offering plan and offering carrier for the quarter. Created by activation for each New plan.",
+    label: r => r.base_benefit_plan_code,
+    fields: [txt("base_benefit_plan_code", "Base plan code (BPL)", { req: 1 }), fk("offering_carrier_id", "Offering carrier", "carriers"), fk("offering_benefit_plan_code", "Offering plan", "offeringPlans", { req: 1 }), txt("base_plan_description", "BPL description"), txt("offering_plan_description", "Offering description"), ...VER]
+  },
+  cohorts: {
+    title: "Cohorts", table: "cohort", needs: ["baseMap"],
+    desc: "One cohort per open-enrollment quarter. Requires plans and base plan mappings to exist.",
+    label: r => `Cohort ${r.open_enrollment_quarter}`,
+    fields: [txt("open_enrollment_quarter", "Open-enrollment quarter", { req: 1, help: "Example: 2027-Q1" })]
+  },
+  planYears: {
+    title: "Cohort plan years", table: "cohort_plan_year", needs: ["cohorts"],
+    desc: "Start and end dates of the plan year for each cohort. The scheduler uses the start date for New plans and the end date for Going-away plans.",
+    label: r => `${r.start_date} to ${r.end_date}`,
+    fields: [fk("cohort_id", "Cohort", "cohorts", { req: 1 }), dt("start_date", "Start date", { req: 1 }), dt("end_date", "End date", { req: 1 })]
+  },
+  ruleSets: {
+    title: "Offering rule sets", table: "offering_rule_set", needs: ["cohorts"],
+    desc: "Rule set per cohort. Flags, configs, supplement options, carrier rules and cohort bundles hang off a rule set.",
+    label: r => `Rule set ${sid(r)}`,
+    fields: [fk("cohort_id", "Cohort", "cohorts", { req: 1 }), ...VER]
+  },
+  ruleFlags: {
+    title: "Rule flags", table: "offering_rule_flag", needs: ["ruleSets"],
+    desc: "On/off rules within a rule set (rule_key and rule_value).",
+    label: r => r.rule_key,
+    fields: [fk("offering_rule_set_id", "Rule set", "ruleSets", { req: 1 }), txt("rule_key", "Rule key", { req: 1 }), bool("rule_value", "Rule value"), txt("description", "Description"), ...VER]
+  },
+  ruleConfigs: {
+    title: "Rule configs", table: "offering_rule_config", needs: ["ruleSets"],
+    desc: "Key/value configuration within a rule set.",
+    label: r => r.config_key,
+    fields: [fk("offering_rule_set_id", "Rule set", "ruleSets", { req: 1 }), txt("config_key", "Config key", { req: 1 }), txt("config_value", "Config value"), txt("description", "Description"), ...VER]
+  },
+  excessOpts: {
+    title: "Excess options", table: "benefit_supplement_excess_option", needs: ["ruleSets"],
+    desc: "Supplement excess options allowed for a rule set.",
+    label: r => r.option_code || "Excess option",
+    fields: [fk("offering_rule_set_id", "Rule set", "ruleSets", { req: 1 }), txt("option_code", "Option code"), txt("excess_option_description", "Description"), ...VER]
+  },
+  volTypes: {
+    title: "Voluntary plan types", table: "benefit_supplement_voluntary_plan_type", needs: ["ruleSets", "benefitTypes"],
+    desc: "Voluntary (supplement) plan types offered under a rule set, in display order.",
+    label: r => r.description || `Voluntary type ${r.display_order}`,
+    fields: [fk("offering_rule_set_id", "Rule set", "ruleSets", { req: 1 }), fk("benefit_type_code", "Benefit type", "benefitTypes"), txt("description", "Description"), num("display_order", "Display order", { req: 1 }), ...VER]
+  },
+  carrierRules: {
+    title: "Carrier rules", table: "carrier_rule", needs: ["ruleSets", "carriers", "benefitTypes"],
+    desc: "Rules per offering carrier and benefit type within a rule set. The primary-carrier flag and the restriction apply here.",
+    label: r => r.rule || `Carrier rule ${sid(r)}`,
+    fields: [fk("offering_rule_set_id", "Rule set", "ruleSets", { req: 1 }), fk("offering_carrier_id", "Offering carrier", "carriers", { req: 1 }), fk("benefit_type_code", "Benefit type", "benefitTypes", { req: 1 }), txt("rule", "Rule"), txt("restriction", "Restriction", { help: "Up to 16 characters." }), bool("is_plan_deselection_available", "Plan deselection available"), bool("is_primary_carrier", "Primary carrier"), txt("hq_state_code", "HQ state code"), ...VER]
+  },
+  carrierPrimaries: {
+    title: "Primary carrier links", table: "carrier_rule_primary", needs: ["carrierRules"],
+    desc: "Links a carrier rule to its primary carrier rule.",
+    label: r => sid(r),
+    fields: [fk("carrier_rule_id", "Carrier rule", "carrierRules", { req: 1 }), fk("primary_carrier_rule_id", "Primary carrier rule", "carrierRules", { req: 1 }), ...VER]
+  },
+  bundles: {
+    title: "Bundles", table: "bundle", needs: [], uniq: ["name"],
+    desc: "The container for full exchange plans, custom bundle plans and static bundle plans. Each type can carry different rules within a quarter. Bundle names must be unique.",
+    label: r => r.name,
+    fields: [txt("name", "Bundle name", { req: 1 }), sel("bundle_type", "Bundle type", BUNDLE_TYPES, { req: 1 }), txt("description", "Description"), ...VER]
+  },
+  bundlePlans: {
+    title: "Bundle plans (table)", table: "bundle_plan", needs: ["bundles", "carriers", "benefitTypes"],
+    desc: "Table view for correcting bundle plan rows. Day-to-day assignment, with search and CSV, is on Bundle plan assignment.",
+    label: r => r.base_benefit_plan_code,
+    fields: [fk("bundle_id", "Bundle", "bundles", { req: 1 }), fk("offering_carrier_id", "Offering carrier", "carriers", { req: 1 }), txt("base_benefit_plan_code", "Base plan code", { req: 1 }), fk("benefit_type_code", "Benefit type", "benefitTypes", { req: 1 }), ...VER]
+  },
+  lifeDefaults: {
+    title: "Life and disability default plans", table: "bundle_life_disability_default_plan", needs: ["bundles", "benefitTypes", "offeringPlans"],
+    desc: "Default offering plan per bundle and benefit type for life and disability.",
+    label: r => sid(r),
+    fields: [fk("bundle_id", "Bundle", "bundles", { req: 1 }), fk("benefit_type_code", "Benefit type", "benefitTypes", { req: 1 }), fk("offering_benefit_plan_code", "Default offering plan", "offeringPlans", { req: 1 }), ...VER]
+  },
+  disOptions: {
+    title: "Disability options", table: "disability_option", needs: [],
+    desc: "Disability options with region, standalone flag and display order.",
+    label: r => r.description,
+    fields: [txt("description", "Description", { req: 1 }), txt("region", "Region"), bool("is_standalone", "Standalone"), txt("offered_group_type_code", "Offered group type code"), num("display_sequence", "Display sequence"), ...VER]
+  },
+  disPlans: {
+    title: "Disability option plans", table: "disability_option_plan", needs: ["disOptions", "benefitTypes", "offeringPlans"],
+    desc: "Offering plans that make up each disability option. This table has no effective dates in the model.",
+    label: r => r.description || sid(r),
+    fields: [fk("disability_option_id", "Disability option", "disOptions", { req: 1 }), fk("benefit_type_code", "Benefit type", "benefitTypes", { req: 1 }), fk("offering_benefit_plan_code", "Offering plan", "offeringPlans", { req: 1 }), txt("description", "Description"), txt("short_description", "Short description"), bool("is_employee_paid", "Employee paid"), bool("is_primary_plan", "Primary plan"), bool("is_tax_free", "Tax free")]
+  },
+  bundleDis: {
+    title: "Bundle disability options", table: "bundle_disability_option", needs: ["bundles", "disOptions"],
+    desc: "Which disability options a bundle offers.",
+    label: r => sid(r),
+    fields: [fk("bundle_id", "Bundle", "bundles", { req: 1 }), fk("disability_option_id", "Disability option", "disOptions", { req: 1 }), ...VER]
+  },
+  cohortBundles: {
+    title: "Cohort bundles", table: "cohort_bundle", needs: ["cohorts", "ruleSets", "bundles"],
+    desc: "Ties a cohort, its rule set and a bundle together. Prior-year cohort bundles can be carried forward to the new cohort below.",
+    label: r => sid(r),
+    fields: [fk("cohort_id", "Cohort", "cohorts", { req: 1 }), fk("offering_rule_set_id", "Rule set", "ruleSets", { req: 1 }), fk("bundle_id", "Bundle", "bundles", { req: 1 }), ...VER]
+  },
+  naics: {
+    title: "NAICS default bundles", table: "naics_default_bundle", needs: ["cohortBundles"],
+    desc: "Default cohort bundle for each NAICS code.",
+    label: r => r.naics_code,
+    fields: [fk("cohort_bundle_id", "Cohort bundle", "cohortBundles", { req: 1 }), txt("naics_code", "NAICS code", { req: 1 }), ...VER]
+  }
+};
+
+// Groups follow the PRD process order (section 5). Screen keys are unchanged so existing links keep working.
+const NAV = [
+  { g: "Start here", items: [["flow", "Process flow"], ["access", "Roles and access"]] },
+  { g: "Step 0 · Before BPL call", items: [["renewals", "0.1 Renewal window"], ["runs", "0.2 Create setup request"], ["scheduler", "0.3 BPL pull and staging"]] },
+  { g: "Step 1 · Benefit types after BPL", items: [["benefitTypes", "1.1 Benefit types"]] },
+  { g: "Step 2 · Carriers", items: [["carriers", "Offering carriers"], ["carrierMap", "BPL carriers to offering carriers"]] },
+  { g: "Step 3 · Plans", items: [["offeringPlans", "Offering benefit plans"], ["planMap", "BPL plans to offering carriers"]] },
+  { g: "Step 4 · Base plan mapping", items: [["baseMap", "Base to regional plan mapping"]] },
+  { g: "Step 6 · Cohorts and rules", items: [["cohorts", "Cohorts and plan years"], ["rules", "Rules"], ["carrierRules", "Carrier rules"]] },
+  { g: "Step 7 · Bundles", items: [["bundles", "Bundles"], ["cohortBundles", "Cohort bundles"], ["bundleAssign", "Bundle plan assignment"], ["naics", "NAICS default bundles"]] },
+  { g: "Step 8 · Life and disability", items: [["disOptions", "Disability options and option plans"], ["bundleDis", "Bundle disability options"], ["lifeDefaults", "Life and disability defaults"]] },
+  { g: "Step 9 · Excess options and voluntary types", items: [["excessOpts", "Excess options"], ["volTypes", "Voluntary plan types"]] },
+  { g: "Step 10 · Staging review", items: [["classify", "Categorise: New, Continuing, Going away, Unchanged"], ["preview", "Preview and approval"], ["validation", "Automated validation"]] },
+  { g: "Step 11 · Draft and activation", items: [["activation", "Draft and activation"]] },
+  { g: "Step 12 · Load and reconcile", items: [["reconcile", "Data load and reconciliation"], ["failures", "Failures and retry queue"]] },
+];
+const TITLE = {}, GROUP = {};
+NAV.forEach(group => group.items.forEach(([key, title]) => { TITLE[key] = title; GROUP[key] = group.g; }));
+TITLE.availability = ENT.availability.title;
+TITLE.planRegions = ENT.planRegions.title;
+TITLE.planNames = ENT.planNames.title;
+TITLE.disPlans = ENT.disPlans.title;
+const MOVED = { availability: "carriers", planRegions: "offeringPlans", disPlans: "disOptions" };
+
+const DEFAULTS = () => ({
+  role: "admin", data: {}, requests: [], staged: [], lock: null, focus: null, failMode: "none",
+  carrierMap: {}, audit: [], selWin: "", bpage: 1, bq: "", bInBundleOnly: false, bundleSel: "",
+  lastUpload: null, lastZip: null, integrityPct: 20
+});
+function load() {
+  try {
+    const d = JSON.parse(localStorage.getItem(KEY) || "null");
+    if (d) return { ...DEFAULTS(), ...d };
+  } catch { /* fall through to empty state */ }
+  return DEFAULTS();
+}
+let app = load();
+let editing = {};
+const save = () => localStorage.setItem(KEY, JSON.stringify(app));
+const rows = k => (app.data[k] ||= []);
+const byId = (k, id) => rows(k).find(r => String(r._id) === String(id));
+const refVal = (k, r) => r[ENT[k].vf || "_id"];
+const refRow = (k, v) => rows(k).find(r => String(refVal(k, r)) === String(v));
+const label = (k, r) => (r && ENT[k] ? ENT[k].label(r) : "—");
+const fkLabel = (f, v) => label(f.ref, refRow(f.ref, v));
+const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const now = () => new Date().toISOString();
+const today = () => new Date().toLocaleDateString("en-CA");
+const addDays = n => new Date(Date.now() + n * 86400000).toLocaleDateString("en-CA");
+const makeId = () => "r" + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+const pill = (cls, text) => `<span class="pill ${cls}">${esc(text)}</span>`;
+const reqLabel = r => `${r.exchange} · ${r.oeq}`;
+const planYear = r => ({ start: `${r.year}-01-01`, end: `${r.year}-12-31` });
+const prevQuarter = r => (r.quarter === "Q1" ? null : `${r.year}-Q${Number(r.quarter.slice(1)) - 1}`);
+
+function toast(message, err = false) {
+  const d = document.createElement("div");
+  d.className = "toast" + (err ? " err" : "");
+  d.textContent = message;
+  document.getElementById("toasts").appendChild(d);
+  setTimeout(() => d.remove(), 3600);
+}
+function commit(action, record, details = "") {
+  app.audit.unshift({ _id: makeId(), at: now(), actor: `${actor()} (${ROLES[app.role].label})`, action, record: String(record ?? "—"), details });
+  save();
+  render();
+}
+function requireCan(p) {
+  if (allowed(p)) return true;
+  toast(`Your role (${ROLES[app.role].label}) cannot do this. Switch role at the top right.`, true);
+  return false;
+}
+
+// Window state is evaluated on the browser date. The agreed business timezone is an open item.
+function windowState(w) {
+  const t = today();
+  if (t < w.open_date) return "upcoming";
+  if (t > w.close_date) return "closed";
+  return "open";
+}
+const windowPill = st => st === "open" ? ["p-open", "Open"] : st === "upcoming" ? ["p-wait", "Opens later"] : ["p-closed", "Closed"];
+const activeRequestFor = w => app.requests.find(r => r.exchange === w.exchange && r.quarter === w.quarter && r.year === w.year && ACTIVE_STATES.includes(r.status));
+const focusReq = () => app.requests.find(r => r._id === app.focus) || app.requests.find(r => r.status === "Awaiting approval" || r.status === "In progress") || app.requests[0] || null;
+
+function missingKeys(key) {
+  if (ENT[key]) return ENT[key].needs.filter(k => !rows(k).length);
+  if (key === "planMap") return ["carriers"].filter(k => !rows(k).length);
+  return [];
+}
+const needsCallout = keys => keys.length
+  ? `<div class="callout">Complete these first: ${keys.map(k => `<a href="#${k}">${esc(TITLE[k])}</a>`).join(", ")}.</div>`
+  : "";
+const head = (key, desc, table) => `<div class="eyebrow">${esc(GROUP[key] || "")}</div><h1>${esc(TITLE[key])}</h1><p class="sub">${esc(desc)}${table ? ` <span class="muted">Table: <code>${esc(table)}</code></span>` : ""}</p>`;
+const lockPill = () => app.lock
+  ? `<span class="lock held">Scheduler lock held by ${esc(reqLabel(byId("requests", app.lock) || app.requests.find(r => r._id === app.lock) || { exchange: "—", oeq: "—" }))}</span>`
+  : `<span class="lock free">Scheduler lock free</span>`;
+
+function cell(f, v) {
+  if (v === null || v === undefined || v === "") return '<span class="muted">—</span>';
+  if (v === END) return '<span class="muted">Open-ended</span>';
+  if (f.t === "fk") return esc(fkLabel(f, v));
+  if (f.t === "bool") return v ? "Yes" : "No";
+  return esc(v);
+}
+
+function fieldHtml(f, v) {
+  const dflt = f.def === "today" ? today() : f.def === "year" ? String(PY) : (f.def ?? "");
+  const val = v === undefined ? dflt : (v ?? "");
+  let input;
+  if (f.t === "fk") {
+    input = `<select name="${f.n}"><option value="">Select…</option>${rows(f.ref).map(r => {
+      const rv = refVal(f.ref, r);
+      return `<option value="${esc(rv)}" ${String(rv) === String(val) ? "selected" : ""}>${esc(label(f.ref, r))}</option>`;
+    }).join("")}</select>`;
+  } else if (f.t === "sel") {
+    input = `<select name="${f.n}"><option value="">Select…</option>${f.opts.map(o => `<option value="${esc(o)}" ${o === String(val) ? "selected" : ""}>${esc(o)}</option>`).join("")}</select>`;
+  } else if (f.t === "bool") {
+    input = `<select name="${f.n}"><option value="">—</option><option value="true" ${String(val) === "true" ? "selected" : ""}>Yes</option><option value="false" ${String(val) === "false" ? "selected" : ""}>No</option></select>`;
+  } else {
+    const type = f.t === "date" ? "date" : f.t === "num" ? "number" : "text";
+    input = `<input type="${type}" name="${f.n}" value="${esc(val)}">`;
+  }
+  return `<div class="fld"><label>${esc(f.l)}${f.req ? " *" : ""}</label>${input}${f.help ? `<div class="help">${esc(f.help)}</div>` : ""}</div>`;
+}
+
+function readRecord(k, form) {
+  const e = ENT[k], out = {}, errs = [];
+  for (const f of e.fields) {
+    const raw = (form.elements[f.n]?.value ?? "").trim();
+    if (f.req && raw === "") { errs.push(f.reqMsg || `${f.l} is required.`); continue; }
+    if (f.t === "date" && raw && !/^\d{4}-\d{2}-\d{2}$/.test(raw)) { errs.push(`Enter a valid date for ${f.l.toLowerCase()}.`); continue; }
+    out[f.n] = raw === "" ? null : f.t === "num" ? Number(raw) : f.t === "bool" ? raw === "true" : raw;
+  }
+  if (out.open_date && out.close_date && out.close_date < out.open_date) errs.push("Close date must be on or after the open date.");
+  if (out.start_date && out.end_date && out.end_date < out.start_date) errs.push("End date must be on or after start date.");
+  if (out.effective_date && out.end_date && out.end_date < out.effective_date) errs.push("End date must be on or after effective date.");
+  if (e.pk && e.pk.every(p => out[p] !== null && out[p] !== undefined)) {
+    const key = e.pk.map(p => out[p]).join("|");
+    if (rows(k).some(r => r._id !== editing[k] && e.pk.map(p => r[p]).join("|") === key)) {
+      errs.push(`A record with ${e.pk.join(" + ")} = ${e.pk.map(p => out[p]).join(" + ")} already exists.`);
+    }
+  }
+  for (const u of e.uniq || []) {
+    if (out[u] && rows(k).some(r => r._id !== editing[k] && String(r[u] ?? "").toLowerCase() === String(out[u]).toLowerCase())) {
+      errs.push(`${e.title} "${out[u]}" already exists. Names must be unique.`);
+    }
+  }
+  if (k === "availability" && out.postal_code && !/^\d{5}$/.test(out.postal_code)) errs.push("Postal code must be 5 digits.");
+  return { out, errs };
+}
+
+function saveRecord(k, form) {
+  if (!requireCan(ENT[k].perm || "config")) return;
+  const { out, errs } = readRecord(k, form);
+  if (errs.length) return toast(errs[0], true);
+  const existing = editing[k] ? byId(k, editing[k]) : null;
+  editing[k] = null;
+  if (existing) {
+    const diff = Object.keys(out).filter(f => String(existing[f] ?? "") !== String(out[f] ?? ""))
+      .map(f => `${f}: ${existing[f] ?? "—"} → ${out[f] ?? "—"}`);
+    Object.assign(existing, out, { updated_by: actor(), updated_at: now() });
+    return commit(`Updated ${ENT[k].title}`, ENT[k].label(existing), diff.join("; ") || "No field changes");
+  }
+  const row = { _id: makeId(), ...out, created_by: actor(), created_at: now() };
+  rows(k).push(row);
+  commit(`Created ${ENT[k].title}`, ENT[k].label(row));
+}
+
+function deleteRecord(k, id) {
+  if (!requireCan(ENT[k].perm || "config")) return;
+  const target = byId(k, id);
+  if (!target) return;
+  const v = refVal(k, target);
+  const inUse = Object.entries(ENT).flatMap(([ok, oe]) => oe.fields
+    .filter(f => f.t === "fk" && f.ref === k && rows(ok).some(r => String(r[f.n]) === String(v)))
+    .map(() => ENT[ok].title));
+  if (inUse.length) return toast(`Cannot delete: in use by ${[...new Set(inUse)].join(", ")}.`, true);
+  if (!window.confirm(`Delete ${ENT[k].title}: ${ENT[k].label(target)}?`)) return;
+  app.data[k] = rows(k).filter(r => r._id !== id);
+  commit(`Deleted ${ENT[k].title}`, ENT[k].label(target));
+}
+
+function renderEntity(k) {
+  const e = ENT[k], miss = missingKeys(k);
+  const extra = k === "carriers" ? zipSection() : k === "disOptions" ? disPlansSection() : "";
+  const main = k === "carriers" ? carrierFormBlock() : k === "offeringPlans" ? planFormBlock() : entityBlock(k);
+  return head(k, e.desc, e.table) + needsCallout(miss) + main + (k === "cohortBundles" ? carryCard() : "") + extra;
+}
+
+const COHORT_FORM = [
+  txt("open_enrollment_quarter", "Open-enrollment quarter", { req: 1, help: "Example: 2027-Q1" }),
+  dt("start_date", "Start date", { req: 1 }),
+  dt("end_date", "End date", { req: 1 })
+];
+
+function cohortPlanForm() {
+  const ed = editing.planYears ? byId("planYears", editing.planYears) : null;
+  const cohort = ed ? byId("cohorts", ed.cohort_id) : null;
+  const vals = { open_enrollment_quarter: cohort?.open_enrollment_quarter ?? "", start_date: ed?.start_date ?? "", end_date: ed?.end_date ?? "" };
+  if (!allowed("config")) return `<div class="callout">Configuration is not available to your role (${esc(ROLES[app.role].label)}). Switch role at the top right to change records.</div>`;
+  const miss = missingKeys("cohorts");
+  return `<div class="card"><h3>${ed ? "Edit cohort and plan year" : "New cohort and plan year"}</h3>
+    <form data-form="cohortPlan"><fieldset ${miss.length ? "disabled" : ""}><div class="grid2">${COHORT_FORM.map(f => fieldHtml(f, vals[f.n])).join("")}</div>
+    <div class="actions"><button class="btn btn-p" type="submit">${ed ? "Save changes" : "Add cohort and plan year"}</button>${ed ? `<button class="btn btn-s" type="button" data-act="cancel" data-k="planYears">Cancel</button>` : ""}</div></fieldset></form></div>`;
+}
+
+function cohortPlanList() {
+  const can = allowed("config");
+  const body = rows("planYears").map(p => {
+    const c = byId("cohorts", p.cohort_id);
+    return `<tr><td>${esc(c ? c.open_enrollment_quarter : "—")}</td><td>${esc(p.start_date)}</td><td>${esc(p.end_date)}</td><td class="actions">${can ? `<button class="btn-q" data-act="edit" data-k="planYears" data-id="${esc(p._id)}">Edit</button><button class="btn-q del" data-act="del" data-k="planYears" data-id="${esc(p._id)}">Delete</button>` : '<span class="muted">View only</span>'}</td></tr>`;
+  }).join("");
+  return `<div class="card"><h3>Cohorts and plan years (${rows("planYears").length})</h3><div class="wrap"><table><thead><tr><th>Open-enrollment quarter</th><th>Start date</th><th>End date</th><th>Actions</th></tr></thead>
+    <tbody>${body || '<tr><td class="empty" colspan="4">No records yet.</td></tr>'}</tbody></table></div></div>`;
+}
+
+const SECTION_NOUN = { ruleSets: "offering rule set", ruleFlags: "rule flag", ruleConfigs: "rule config", carrierRules: "carrier rule", carrierPrimaries: "primary carrier link" };
+
+function sectionsHtml(keys) {
+  return keys.map(k => `<div class="card"><h3>${esc(ENT[k].title)} <span class="muted">Table: <code>${esc(ENT[k].table)}</code></span></h3>
+    <p class="sub">${esc(ENT[k].desc)}</p></div>${needsCallout(missingKeys(k))}${entityBlock(k, SECTION_NOUN[k])}`).join("");
+}
+
+function cohortsPage() {
+  return head("cohorts", "Create the cohort for each open-enrollment quarter and its plan year dates in one step. The cohort and plan year are stored in two tables. Requires plans and base plan mappings to exist.", null)
+    + needsCallout(missingKeys("cohorts"))
+    + cohortPlanForm()
+    + cohortPlanList();
+}
+
+function rulesPage() {
+  return head("rules", "Offering rule sets for the quarter. Each rule set can be created together with one optional rule flag and one optional rule config. Rule sets need a cohort.", null)
+    + needsCallout(missingKeys("ruleSets"))
+    + ruleSetFormBlock()
+    + entityBlock("ruleSets", null, true)
+    + entityBlock("ruleFlags", null, true)
+    + entityBlock("ruleConfigs", null, true);
+}
+
+function ruleSetFormBlock() {
+  if (!allowed("config")) return entityBlock("ruleSets");
+  const ed = editing.ruleSets ? byId("ruleSets", editing.ruleSets) : null;
+  const miss = missingKeys("ruleSets");
+  const flagFields = [txt("flag_key", "Rule key"), bool("flag_value", "Rule value"), txt("flag_description", "Description")];
+  const configFields = [txt("config_key", "Config key"), txt("config_value", "Config value"), txt("config_description", "Description")];
+  return `<div class="card"><h3>${ed ? "Edit offering rule set" : "New offering rule set"}</h3>
+    <form data-form="ruleSets"><fieldset ${miss.length ? "disabled" : ""}>
+    <h3 style="margin-top:16px">Rule set</h3>
+    <div class="grid2">${ENT.ruleSets.fields.map(f => fieldHtml(f, ed ? (ed[f.n] ?? "") : undefined)).join("")}</div>
+    <h3 style="margin-top:16px">Rule flag (optional)</h3>
+    <p class="sub">Adds one rule flag to this rule set. Leave the key blank to skip.</p>
+    <div class="grid3">${flagFields.map(f => fieldHtml(f, "")).join("")}</div>
+    <h3 style="margin-top:16px">Rule config (optional)</h3>
+    <p class="sub">Adds one rule config to this rule set. Leave the key blank to skip.</p>
+    <div class="grid3">${configFields.map(f => fieldHtml(f, "")).join("")}</div>
+    <div class="actions"><button class="btn btn-p" type="submit">${ed ? "Save changes" : "Add offering rule set"}</button>${ed ? `<button class="btn btn-s" type="button" data-act="cancel" data-k="ruleSets">Cancel</button>` : ""}</div></fieldset></form></div>`;
+}
+
+function saveRuleSetWithChildren(form) {
+  if (!requireCan("config")) return;
+  const { errs } = readRecord("ruleSets", form);
+  if (errs.length) return toast(errs[0], true);
+  const val = n => (form.elements[n]?.value ?? "").trim();
+  const flag = { key: val("flag_key"), value: val("flag_value"), description: val("flag_description") };
+  const config = { key: val("config_key"), value: val("config_value"), description: val("config_description") };
+  if (!flag.key && (flag.value || flag.description)) return toast("Enter a rule key to add the rule flag.", true);
+  if (!config.key && (config.value || config.description)) return toast("Enter a config key to add the rule config.", true);
+  const editId = editing.ruleSets;
+  if (editId && flag.key && rows("ruleFlags").some(f => f.offering_rule_set_id === editId && f.rule_key === flag.key)) return toast(`Rule flag "${flag.key}" already exists in this rule set.`, true);
+  if (editId && config.key && rows("ruleConfigs").some(c => c.offering_rule_set_id === editId && c.config_key === config.key)) return toast(`Config "${config.key}" already exists in this rule set.`, true);
+  saveRecord("ruleSets", form);
+  const setId = editId || rows("ruleSets").at(-1)._id;
+  if (flag.key) rows("ruleFlags").push({ _id: makeId(), offering_rule_set_id: setId, rule_key: flag.key, rule_value: flag.value === "" ? null : flag.value === "true", description: flag.description || null, created_by: actor(), created_at: now() });
+  if (config.key) rows("ruleConfigs").push({ _id: makeId(), offering_rule_set_id: setId, config_key: config.key, config_value: config.value || null, description: config.description || null, created_by: actor(), created_at: now() });
+  if (flag.key) commit("Created Rule flag", ENT.ruleSets.label(byId("ruleSets", setId)), flag.key);
+  if (config.key) commit("Created Rule config", ENT.ruleSets.label(byId("ruleSets", setId)), config.key);
+}
+
+function carrierRulesPage() {
+  return head("carrierRules", "Carrier rules for each offering carrier and benefit type, and the primary carrier rule links between them. Needs rule sets, carriers and benefit types.", null)
+    + sectionsHtml(["carrierRules", "carrierPrimaries"]);
+}
+
+function saveCohortPlan(form) {
+  if (!requireCan("config")) return;
+  const get = n => (form.elements[n]?.value ?? "").trim();
+  const q = get("open_enrollment_quarter"), s = get("start_date"), e = get("end_date");
+  if (!q) return toast("Open-enrollment quarter is required.", true);
+  if (!/^\d{4}-Q[1-4]$/i.test(q)) return toast("Enter the quarter as YYYY-Q1 to YYYY-Q4, for example 2027-Q1.", true);
+  if (!s) return toast("Start date is required.", true);
+  if (!e) return toast("End date is required.", true);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(s) || !/^\d{4}-\d{2}-\d{2}$/.test(e)) return toast("Enter valid dates.", true);
+  if (e < s) return toast("End date must be on or after start date.", true);
+  const existingPY = editing.planYears ? byId("planYears", editing.planYears) : null;
+  let cohort = rows("cohorts").find(c => String(c.open_enrollment_quarter).toLowerCase() === q.toLowerCase());
+  if (cohort && rows("planYears").some(p => p.cohort_id === cohort._id && p !== existingPY)) {
+    return toast(`A plan year already exists for ${cohort.open_enrollment_quarter}. Edit it instead.`, true);
+  }
+  editing.planYears = null;
+  if (!cohort) {
+    cohort = { _id: makeId(), open_enrollment_quarter: q, created_by: actor(), created_at: now() };
+    rows("cohorts").push(cohort);
+  }
+  const detail = `${cohort.open_enrollment_quarter}: ${s} to ${e}`;
+  if (existingPY) {
+    Object.assign(existingPY, { cohort_id: cohort._id, start_date: s, end_date: e, updated_by: actor(), updated_at: now() });
+    return commit("Updated Cohort and plan year", detail);
+  }
+  rows("planYears").push({ _id: makeId(), cohort_id: cohort._id, start_date: s, end_date: e, created_by: actor(), created_at: now() });
+  commit("Created Cohort and plan year", detail);
+}
+
+function planFormBlock() {
+  if (!allowed("config")) return entityBlock("offeringPlans");
+  const ed = editing.offeringPlans ? byId("offeringPlans", editing.offeringPlans) : null;
+  const miss = missingKeys("offeringPlans");
+  const regionFields = [txt("region", "Region"), bool("is_mandatory", "Mandatory"), txt("sub_region", "Sub-region")];
+  return `<div class="card"><h3>${ed ? "Edit offering benefit plan" : "New offering benefit plan"}</h3>
+    <form data-form="offeringPlans"><fieldset ${miss.length ? "disabled" : ""}><div class="grid2">${ENT.offeringPlans.fields.map(f => fieldHtml(f, ed ? (ed[f.n] ?? "") : undefined)).join("")}</div>
+    <h3 style="margin-top:16px">Plan region (optional)</h3>
+    <p class="sub">Region where this plan is offered. Leave blank to skip. Regions already on the list below are changed there.</p>
+    <div class="grid3">${regionFields.map(f => fieldHtml(f, "")).join("")}</div>
+    <div class="actions"><button class="btn btn-p" type="submit">${ed ? "Save changes" : "Add offering benefit plan"}</button>${ed ? `<button class="btn btn-s" type="button" data-act="cancel" data-k="offeringPlans">Cancel</button>` : ""}</div></fieldset></form></div>`
+    + entityBlock("offeringPlans", null, true) + entityBlock("planRegions", null, true);
+}
+
+function saveOfferingPlanWithRegion(form) {
+  if (!requireCan("config")) return;
+  const { errs } = readRecord("offeringPlans", form);
+  if (errs.length) return toast(errs[0], true);
+  const region = (form.elements.region?.value ?? "").trim();
+  const mandatory = form.elements.is_mandatory?.value ?? "";
+  const subRegion = (form.elements.sub_region?.value ?? "").trim();
+  if (region && mandatory === "") return toast("Choose Yes or No for Mandatory.", true);
+  const editId = editing.offeringPlans;
+  saveRecord("offeringPlans", form);
+  const planId = editId || rows("offeringPlans").at(-1)._id;
+  if (!region) return;
+  const plan = byId("offeringPlans", planId);
+  rows("planRegions").push({ _id: makeId(), offering_benefit_plan_code: planId, region, is_mandatory: mandatory === "true", sub_region: subRegion || null, created_by: actor(), created_at: now() });
+  commit("Created Plan region", ENT.offeringPlans.label(plan), `${region}${mandatory === "true" ? " (mandatory)" : ""}`);
+}
+
+function disPlansSection() {
+  return `<div class="card"><h3>Disability option plans</h3>
+    <p class="sub">Offering plans that make up each disability option above. Needs at least one disability option and offering plan. The model has no effective dates for this table.</p></div>`
+    + entityBlock("disPlans");
+}
+
+function zipSection() {
+  return `<div class="card"><h3>Zip availability</h3>
+    <p class="sub">Upload zip codes for offering carriers with a CSV below. Adds only: rows already present are skipped.</p></div>`
+    + zipCard();
+}
+
+function carrierFormBlock() {
+  if (!allowed("config")) return entityBlock("carriers");
+  const ed = editing.carriers ? byId("carriers", editing.carriers) : null;
+  const miss = missingKeys("carriers");
+  return `<div class="card"><h3>${ed ? "Edit offering carrier" : "New offering carrier"}</h3>
+    <form data-form="carriers"><fieldset ${miss.length ? "disabled" : ""}><div class="grid2">${ENT.carriers.fields.map(f => fieldHtml(f, ed ? (ed[f.n] ?? "") : undefined)).join("")}</div>
+    <div class="actions"><button class="btn btn-p" type="submit">${ed ? "Save changes" : "Add offering carrier"}</button>${ed ? `<button class="btn btn-s" type="button" data-act="cancel" data-k="carriers">Cancel</button>` : ""}</div></fieldset></form></div>`
+    + entityBlock("carriers", null, true);
+}
+
+
+function entityBlock(k, noun, listOnly) {
+  const e = ENT[k], perm = e.perm || "config", miss = missingKeys(k), ed = editing[k] ? byId(k, editing[k]) : null;
+  const formTitle = noun ? `${ed ? "Edit" : "New"} ${esc(noun)}` : (ed ? "Edit record" : "New record");
+  const listTitle = noun || listOnly ? `${esc(e.title)}` : "Records";
+  const can = allowed(perm);
+  const cols = e.fields.map(f => `<th>${esc(f.l)}</th>`).join("") + (e.status ? "<th>Window</th>" : "");
+  const body = rows(k).map(r => `<tr>${e.fields.map(f => `<td>${cell(f, r[f.n])}</td>`).join("")}${e.status ? `<td>${e.status(r)}</td>` : ""}<td class="actions">${can ? `${listOnly && ["planRegions", "ruleFlags", "ruleConfigs"].includes(k) ? "" : `<button class="btn-q" data-act="edit" data-k="${k}" data-id="${esc(r._id)}">Edit</button>`}<button class="btn-q del" data-act="del" data-k="${k}" data-id="${esc(r._id)}">Delete</button>` : '<span class="muted">View only</span>'}</td></tr>`).join("");
+  const colspan = e.fields.length + 1 + (e.status ? 1 : 0);
+  const form = listOnly ? "" : can ? `<div class="card"><h3>${formTitle}</h3>
+    <form data-form="${k}"><fieldset ${miss.length ? "disabled" : ""}><div class="grid2">${e.fields.map(f => fieldHtml(f, ed ? (ed[f.n] ?? "") : undefined)).join("")}</div>
+    <div class="actions"><button class="btn btn-p" type="submit">${ed ? "Save changes" : "Add record"}</button>${ed ? `<button class="btn btn-s" type="button" data-act="cancel" data-k="${k}">Cancel</button>` : ""}</div></fieldset></form></div>`
+    : `<div class="callout">${esc(PERMS[perm].label)} is not available to your role (${esc(ROLES[app.role].label)}). Switch role at the top right to change records.</div>`;
+  const list = `<div class="card"><h3>${listTitle} (${rows(k).length})</h3><div class="wrap"><table><thead><tr>${cols}<th>Actions</th></tr></thead>
+    <tbody>${body || `<tr><td class="empty" colspan="${colspan}">No records yet.</td></tr>`}</tbody></table></div></div>`;
+  return form + list;
+}
+
+// ---------- Renewal window and setup request lifecycle ----------
+
+function createRequest() {
+  if (!requireCan("create")) return;
+  const w = byId("renewals", document.getElementById("winSel")?.value);
+  if (!w) return toast("Select a renewal window.", true);
+  if (windowState(w) !== "open") return toast("Submit is enabled only inside the renewal window.", true);
+  if (activeRequestFor(w)) return toast("A Pending, In progress, Awaiting approval or Completed request already exists for this exchange, quarter and plan year.", true);
+  if (!document.getElementById("confirmFields")?.checked) return toast("Confirm the setup fields before submitting.", true);
+  const req = {
+    _id: makeId(), window_id: w._id, exchange: w.exchange, quarter: w.quarter, year: w.year, oeq: `${w.year}-${w.quarter}`,
+    status: "Pending", created_by: actor(), created_at: now(), effective_date: document.getElementById("effDate")?.value || today(),
+    scope: document.getElementById("scopeSel")?.value || "All plans", step: null, payload: null, fingerprint: null,
+    checks: [], validation: null, cause: null, history: [{ at: now(), from: "—", to: "Pending", by: actor(), note: "Create Setup saved" }]
+  };
+  app.requests.unshift(req);
+  app.focus = req._id;
+  commit("Created setup request", reqLabel(req), "Status Pending; scheduler picks it up next");
+}
+
+function setStatus(req, to, note = "") {
+  const from = req.status;
+  req.status = to;
+  req.history.push({ at: now(), from, to, by: actor(), note });
+  commit(`Status ${from} → ${to}`, reqLabel(req), note);
+}
+function purgeDrafts(req) {
+  app.staged = app.staged.filter(s => s.request_id !== req._id);
+}
+function fail(req, cause, loop = "") {
+  purgeDrafts(req);
+  req.cause = cause;
+  req.payload = null;
+  if (app.lock === req._id) app.lock = null;
+  setStatus(req, "Failed", `${loop ? loop + ": " : ""}${cause}`);
+}
+
+function pickup() {
+  if (app.lock) return toast("Scheduler lock is held by another run.", true);
+  const next = app.requests.filter(r => r.status === "Pending").sort((a, b) => a.created_at.localeCompare(b.created_at))[0];
+  if (!next) return toast("No Pending request to pick up.", true);
+  app.focus = next._id;
+  app.lock = next._id;
+  next.started_at = now();
+  next.step = "picked";
+  setStatus(next, "In progress", "Scheduler picked up the oldest Pending request and took the lock before any BPL call");
+}
+
+// Validates the whole response before classification (PRD 6.2 and AC-15).
+function bplResponse(mode) {
+  if (mode === "timeout") return { ok: false, cause: "BPL connection timed out after 30 seconds" };
+  if (mode === "error") return { ok: false, cause: "BPL returned HTTP 503 Service Unavailable" };
+  const plans = SAMPLE_BPL.map(p => ({ ...p }));
+  if (mode === "schema") plans[1].bt = "";
+  if (mode === "duplicate") plans.push({ ...plans[0] });
+  const seen = new Set();
+  for (const p of plans) {
+    if (!p.code || !p.name || !p.bpl_carrier || !p.bt) return { ok: false, cause: `Schema check failed: required field missing on plan ${p.code || "(no ID)"}` };
+    if (seen.has(p.code)) return { ok: false, cause: `Duplicate plan ID ${p.code} in BPL response` };
+    seen.add(p.code);
+  }
+  return { ok: true, plans, fingerprint: fingerprintOf(plans) };
+}
+function fingerprintOf(plans) {
+  let h = 5381;
+  for (const ch of JSON.stringify(plans)) h = ((h << 5) + h + ch.charCodeAt(0)) >>> 0;
+  return h.toString(16).padStart(8, "0");
+}
+
+function callBpl() {
+  const req = focusReq();
+  if (!req || req.status !== "In progress" || app.lock !== req._id || req.step !== "picked") return toast("Pick up a request first.", true);
+  const res = bplResponse(app.failMode);
+  if (!res.ok) return fail(req, res.cause, "Loop A");
+  req.payload = res.plans;
+  req.fingerprint = res.fingerprint;
+  req.step = "bpl";
+  commit("BPL response validated (read-only)", reqLabel(req), `${res.plans.length} plans, fingerprint ${res.fingerprint}. Setup never writes to BPL.`);
+}
+
+// Classification and Draft staging (PRD 6.3, AC-17 to AC-19, AC-24).
+function stageDraft() {
+  const req = focusReq();
+  if (!req || req.status !== "In progress" || app.lock !== req._id || req.step !== "bpl") return toast("Call and validate BPL first.", true);
+  purgeDrafts(req);
+  const py = planYear(req);
+  const active = rows("offeringPlans").filter(p => p.open_enrollment_quarter === req.oeq && p.end_date === END);
+  const bplCodes = new Set(req.payload.map(p => p.code));
+  const base = (x, extra) => ({ _id: makeId(), request_id: req._id, ...x, ...extra });
+  req.payload.forEach(p => {
+    const cur = active.find(a => a.offering_benefit_plan_code === p.code);
+    app.staged.push(cur
+      ? base({ plan_code: p.code, name: p.name, bpl_carrier: p.bpl_carrier, benefit_type_code: p.bt }, { classification: "Continuing", status: "Skipped", plan_id: cur._id, start_date: cur.effective_date, end_date: cur.end_date, offering_carrier_id: cur.offering_carrier_id })
+      : base({ plan_code: p.code, name: p.name, bpl_carrier: p.bpl_carrier, benefit_type_code: p.bt }, { classification: "New", status: "Draft", plan_id: null, offering_carrier_id: app.carrierMap[p.code] || null, start_date: py.start, end_date: END }));
+  });
+  active.filter(a => !bplCodes.has(a.offering_benefit_plan_code)).forEach(a => {
+    const c = refRow("carriers", a.offering_carrier_id);
+    app.staged.push(base({ plan_code: a.offering_benefit_plan_code, name: a.name, bpl_carrier: c ? c.bpl_carrier : "", benefit_type_code: a.benefit_type_code }, { classification: "Going away", status: "Draft", plan_id: a._id, start_date: a.effective_date, end_date: py.end, offering_carrier_id: a.offering_carrier_id }));
+  });
+  req.step = "staged";
+  const n = app.staged.filter(s => s.request_id === req._id && s.status === "Draft").length;
+  commit("Classified and saved Draft records", reqLabel(req), `${n} Draft records. Continuing plans skipped with zero writes.`);
+}
+
+function draftChecks(req) {
+  const s = app.staged.filter(x => x.request_id === req._id);
+  s.filter(x => x.classification === "New").forEach(x => { x.offering_carrier_id = app.carrierMap[x.plan_code] || null; });
+  const news = s.filter(x => x.classification === "New");
+  const check = (name, bad) => ({ name, ok: !bad.length, detail: bad.length ? `Failing: ${bad.join(", ")}` : "Pass" });
+  return [
+    check("Every New plan has an offering carrier", news.filter(x => !x.offering_carrier_id).map(x => x.plan_code)),
+    check("Offering carrier belongs to the plan's BPL carrier", news.filter(x => { const c = refRow("carriers", x.offering_carrier_id); return c && c.bpl_carrier !== x.bpl_carrier; }).map(x => x.plan_code)),
+    check("Benefit type exists for every plan", s.filter(x => !refRow("benefitTypes", x.benefit_type_code)).map(x => x.plan_code)),
+    check("Going-away plans reference an existing offering plan", s.filter(x => x.classification === "Going away" && !byId("offeringPlans", x.plan_id)).map(x => x.plan_code))
+  ];
+}
+
+// Automated Draft checks (step 8). A failure is loop B: the run stays In progress until the data is fixed and the checks are rerun.
+function runChecks() {
+  const req = focusReq();
+  if (!req || req.status !== "In progress" || app.lock !== req._id || req.step !== "staged") return toast("Stage Draft records first.", true);
+  req.checks = draftChecks(req);
+  const failed = req.checks.filter(c => !c.ok);
+  if (failed.length) {
+    return commit("Draft checks failed (loop B)", reqLabel(req), failed.map(c => `${c.name}: ${c.detail}`).join(" | "));
+  }
+  req.step = "checked";
+  app.lock = null;
+  setStatus(req, "Awaiting approval", "Draft checks passed; preview ready; scheduler lock released");
+}
+
+function fullValidation(req) {
+  const s = app.staged.filter(x => x.request_id === req._id);
+  const news = s.filter(x => x.classification === "New");
+  const dupes = news.filter(x => rows("offeringPlans").some(p => p.open_enrollment_quarter === req.oeq && p.offering_benefit_plan_code === x.plan_code)).map(x => x.plan_code);
+  const unmapped = news.filter(x => !x.offering_carrier_id).map(x => x.plan_code);
+  return [
+    { name: "No New plan code already exists for this quarter", ok: !dupes.length, detail: dupes.length ? `Already exists: ${dupes.join(", ")}` : "Pass" },
+    { name: "Base-to-offering mapping can be created for every New plan", ok: !unmapped.length, detail: unmapped.length ? `No carrier: ${unmapped.join(", ")}` : "Pass" },
+    { name: "Bundles configured for the setup", ok: rows("bundles").length > 0, detail: rows("bundles").length ? "Pass" : "No bundles yet. Configure bundles and default plans, then approve again." }
+  ];
+}
+
+// Approval, full validation, activation and automated validation (PRD 6.4, 6.7, AC-21 to AC-25).
+function approve() {
+  if (!requireCan("approve")) return;
+  const req = focusReq();
+  if (!req || req.status !== "Awaiting approval") return toast("No preview is awaiting approval.", true);
+  if (app.lock) return toast("Scheduler lock is held by another run.", true);
+  req.approved_by = actor();
+  req.approved_at = now();
+  req.preview_version = `v${req.checks.length}-${req.fingerprint}`;
+  app.lock = req._id;
+  req.step = "approved";
+  const fv = fullValidation(req);
+  req.fullChecks = fv;
+  if (fv.some(c => !c.ok)) {
+    return fail(req, `Full validation failed: ${fv.filter(c => !c.ok).map(c => c.name).join("; ")}`, "Loop D");
+  }
+  const py = planYear(req);
+  const s = app.staged.filter(x => x.request_id === req._id);
+  s.filter(x => x.classification === "New" && x.status === "Draft").forEach(x => {
+    const plan = { _id: makeId(), offering_benefit_plan_code: x.plan_code, open_enrollment_quarter: req.oeq, name: x.name, benefit_type_code: x.benefit_type_code, offering_carrier_id: x.offering_carrier_id, effective_date: x.start_date, end_date: END, created_by: actor(), created_at: now() };
+    rows("offeringPlans").push(plan);
+    rows("baseMap").push({ _id: makeId(), base_benefit_plan_code: x.plan_code, offering_carrier_id: x.offering_carrier_id, offering_benefit_plan_code: plan._id, base_plan_description: x.name, offering_plan_description: x.name, effective_date: x.start_date, end_date: END, created_by: actor(), created_at: now() });
+    x.status = "Active";
+    x.plan_id = plan._id;
+  });
+  s.filter(x => x.classification === "Going away" && x.status === "Draft").forEach(x => {
+    const p = byId("offeringPlans", x.plan_id);
+    if (p) p.end_date = py.end;
+    x.status = "Active";
+  });
+  req.completed_at = now();
+  req.validation = runValidation(req);
+  app.lock = null;
+  setStatus(req, "Completed", `Approved by ${actor()}; Draft plans set Active; going-away end dates set to ${py.end}; automated validation stored`);
+}
+
+function reject() {
+  if (!requireCan("approve")) return;
+  const req = focusReq();
+  if (!req || req.status !== "Awaiting approval") return toast("No preview is awaiting approval.", true);
+  const reason = document.getElementById("rejReason")?.value.trim();
+  if (!reason) return toast("A rejection reason is required.", true);
+  req.reviewed_by = actor();
+  req.reject_reason = reason;
+  fail(req, `Rejected by ${actor()}: ${reason}`, "Loop C");
+}
+
+// Automated validation after activation (PRD 6.7, AC-40 to AC-43). DRT and employee-mapping checks are not yet sourced.
+function runValidation(req) {
+  const s = app.staged.filter(x => x.request_id === req._id);
+  const py = planYear(req);
+  const news = s.filter(x => x.classification === "New");
+  const going = s.filter(x => x.classification === "Going away");
+  const added = news.filter(x => x.status === "Active").length;
+  const removed = going.filter(x => x.status === "Active").length;
+  const unchanged = s.filter(x => x.classification === "Continuing").length;
+  const countQ = oeq => rows("offeringPlans").filter(p => p.open_enrollment_quarter === oeq).length;
+  const prior = countQ(`${req.year - 1}-${req.quarter}`);
+  const pq = prevQuarter(req);
+  const prevQCount = pq ? countQ(pq) : null;
+  const notInserted = news.filter(x => !rows("offeringPlans").some(p => p.open_enrollment_quarter === req.oeq && p.offering_benefit_plan_code === x.plan_code));
+  const noMap = news.filter(x => !rows("baseMap").some(m => m.base_benefit_plan_code === x.plan_code && m.offering_benefit_plan_code === x.plan_id));
+  const badEnd = going.filter(x => (byId("offeringPlans", x.plan_id) || {}).end_date !== py.end);
+  return {
+    at: now(), added, removed, unchanged, prior, prevQCount,
+    checks: [
+      { name: "Every approved New plan was inserted", ok: !notInserted.length, detail: notInserted.length ? `Missing: ${notInserted.map(x => x.plan_code).join(", ")}` : `${added} inserted` },
+      { name: "No base-to-offering mapping missed", ok: !noMap.length, detail: noMap.length ? `Missing: ${noMap.map(x => x.plan_code).join(", ")}` : "Pass" },
+      { name: "Going-away plans end-dated to plan-year end", ok: !badEnd.length, detail: badEnd.length ? `Not updated: ${badEnd.map(x => x.plan_code).join(", ")}` : `${removed} end-dated to ${py.end}` },
+      { name: "Compare with prior year and previous quarter", ok: true, detail: `Plans in ${req.year - 1}-${req.quarter}: ${prior}. ${pq ? `Plans in ${pq}: ${prevQCount}.` : "No previous quarter in this plan year."} Added ${added}, removed ${removed}, unchanged ${unchanged}.` },
+      { name: "Plan-to-employee mapping changes", ok: null, detail: "Not run: employee-mapping source is not defined yet." },
+      { name: "DRT workbook comparison", ok: null, detail: "Not run: DRT source and format are open (OI-10)." }
+    ]
+  };
+}
+
+function simulateStop() {
+  const req = focusReq();
+  if (!req || req.status !== "In progress") return toast("Only an In progress run can be stopped.", true);
+  req.retry_after = new Date(Date.now() + THRESHOLD_MS).toISOString();
+  app.lock = null;
+  fail(req, "Service stopped during run; uncommitted changes rolled back (AC-13)", "AC-13");
+}
+
+function retry(id) {
+  if (!requireCan("retry")) return;
+  const req = app.requests.find(r => r._id === id);
+  if (!req || req.status !== "Failed") return toast("Only Failed setups can be retried.", true);
+  if (req.retry_after && now() < req.retry_after) return toast(`Retry is available after ${new Date(req.retry_after).toLocaleString()} (one-day threshold).`, true);
+  purgeDrafts(req);
+  req.retry_count = (req.retry_count || 0) + 1;
+  Object.assign(req, { payload: null, checks: [], step: null, cause: null, validation: null, fullChecks: null, retry_after: null, fingerprint: null });
+  app.focus = req._id;
+  setStatus(req, "Pending", `Admin retry #${req.retry_count}. Same request record reused (OI-1 assumed). Prior Draft records purged.`);
+}
+
+// ---------- Carrier and availability helpers ----------
+
+function parseCsv(text) {
+  const lines = text.split(/\r?\n/).filter(l => l.trim());
+  const header = (lines[0] || "").split(",").map(h => h.trim().toLowerCase());
+  return { header, body: lines.slice(1).map(l => l.split(",").map(c => c.trim())) };
+}
+function uploadCsv(file, kind) {
+  if (!file) return;
+  if (!requireCan("config")) return;
+  if (!/\.csv$/i.test(file.name)) {
+    commit("Rejected upload: not a CSV", file.name, kind);
+    return toast("Only .csv files are accepted.", true);
+  }
+  if (app.lock) {
+    commit("Rejected upload: scheduler running", file.name, kind);
+    return toast("Upload blocked while the scheduler holds the lock.", true);
+  }
+  const reader = new FileReader();
+  reader.onload = () => (kind === "bundle" ? processBundleCsv : processZipCsv)(file.name, String(reader.result));
+  reader.readAsText(file);
+}
+
+function processBundleCsv(fileName, text) {
+  const { header, body } = parseCsv(text);
+  const missingCols = ["plan_code", "bundle_name"].filter(c => !header.includes(c));
+  if (missingCols.length) {
+    commit("Rejected bulk bundle upload", fileName, `Missing required columns: ${missingCols.join(", ")}`);
+    return toast(`Missing columns: ${missingCols.join(", ")}`, true);
+  }
+  const results = body.map((cells, i) => {
+    const rec = Object.fromEntries(header.map((h, j) => [h, cells[j] ?? ""]));
+    const plan = rows("offeringPlans").find(p => p.offering_benefit_plan_code.toLowerCase() === rec.plan_code.toLowerCase() && p.end_date === END);
+    const bundle = rows("bundles").find(b => b.name.toLowerCase() === rec.bundle_name.toLowerCase());
+    if (!plan) return { row: i + 2, key: rec.plan_code, result: "Rejected: plan not found" };
+    if (!bundle) return { row: i + 2, key: rec.bundle_name, result: "Rejected: bundle not found" };
+    if (rows("bundlePlans").some(b => String(b.bundle_id) === String(bundle._id) && b.base_benefit_plan_code === plan.offering_benefit_plan_code)) {
+      return { row: i + 2, key: `${plan.offering_benefit_plan_code} → ${bundle.name}`, result: "Skipped: already in bundle" };
+    }
+    rows("bundlePlans").push({ _id: makeId(), bundle_id: bundle._id, offering_carrier_id: plan.offering_carrier_id, base_benefit_plan_code: plan.offering_benefit_plan_code, benefit_type_code: plan.benefit_type_code, created_by: actor(), created_at: now() });
+    return { row: i + 2, key: `${plan.offering_benefit_plan_code} → ${bundle.name}`, result: "Added" };
+  });
+  const added = results.filter(r => r.result === "Added").length;
+  app.lastUpload = { file: fileName, at: now(), kind: "bundle", results };
+  commit("Bulk bundle assignment upload", fileName, `${added} added, ${results.length - added} not added. Every row has a result.`);
+}
+
+function processZipCsv(fileName, text) {
+  const { header, body } = parseCsv(text);
+  const missingCols = ["carrier_name", "postal_code"].filter(c => !header.includes(c));
+  if (missingCols.length) {
+    commit("Rejected zip upload", fileName, `Missing required columns: ${missingCols.join(", ")}`);
+    return toast(`Missing columns: ${missingCols.join(", ")}`, true);
+  }
+  const seenInFile = new Set();
+  const results = body.map((cells, i) => {
+    const rec = Object.fromEntries(header.map((h, j) => [h, cells[j] ?? ""]));
+    const carrier = rows("carriers").find(c => c.name.toLowerCase() === rec.carrier_name.toLowerCase());
+    if (!carrier) return { row: i + 2, key: `${rec.carrier_name} · ${rec.postal_code}`, result: "Rejected: carrier not found" };
+    if (!/^\d{5}$/.test(rec.postal_code)) return { row: i + 2, key: `${rec.carrier_name} · ${rec.postal_code}`, result: "Rejected: zip must be 5 digits" };
+    const key = `${carrier._id}|${rec.postal_code}`;
+    if (seenInFile.has(key)) return { row: i + 2, key: `${carrier.name} · ${rec.postal_code}`, result: "Skipped: duplicate in file" };
+    seenInFile.add(key);
+    if (rows("availability").some(a => String(a.offering_carrier_id) === String(carrier._id) && a.postal_code === rec.postal_code)) {
+      return { row: i + 2, key: `${carrier.name} · ${rec.postal_code}`, result: "Skipped: already available" };
+    }
+    rows("availability").push({ _id: makeId(), offering_carrier_id: carrier._id, postal_code: rec.postal_code, county: null, state_code: null, effective_date: today(), end_date: END, created_by: actor(), created_at: now() });
+    return { row: i + 2, key: `${carrier.name} · ${rec.postal_code}`, result: "Added" };
+  });
+  const added = results.filter(r => r.result === "Added").length;
+  app.lastZip = { file: fileName, at: now(), results };
+  commit("Zip availability upload", fileName, `${added} added, ${results.length - added} not added. Add-only rule (OI-6 assumed).`);
+}
+
+function zipCard() {
+  const r = app.lastZip;
+  const tbl = r ? `<div class="wrap"><table><thead><tr><th>Row</th><th>Carrier · zip</th><th>Result</th></tr></thead><tbody>${r.results.map(x => `<tr><td>${x.row}</td><td>${esc(x.key)}</td><td>${pill(x.result === "Added" ? "p-ok" : "p-fail", x.result)}</td></tr>`).join("")}</tbody></table></div><div class="help">Last upload: ${esc(r.file)} at ${esc(new Date(r.at).toLocaleString())}</div>` : "";
+  return `<div class="card"><h3>Upload zip codes (CSV)</h3>
+    <p class="sub">Columns required: <code>carrier_name</code>, <code>postal_code</code>. Carrier must match an offering carrier name. Zip must be 5 digits. Duplicates are skipped and reported per row. Blocked while the scheduler holds the lock.</p>
+    <div class="fld"><input type="file" id="zipCsv" accept=".csv"></div>${tbl}</div>`;
+}
+
+function carryCard() {
+  return rows("cohorts").length > 1 ? `<div class="card"><h3>Carry forward from prior cohort</h3>
+    <p class="sub">Copies the source cohort's bundles and their NAICS defaults to the target cohort, effective today. Runs only if the target cohort has no bundles yet.</p>
+    <div class="grid2"><div class="fld"><label>Source cohort</label><select id="carrySrc">${rows("cohorts").map(c => `<option value="${esc(c._id)}">${esc(label("cohorts", c))}</option>`).join("")}</select></div>
+    <div class="fld"><label>Target cohort</label><select id="carryTgt">${rows("cohorts").map((c, i) => `<option value="${esc(c._id)}" ${i === rows("cohorts").length - 1 ? "selected" : ""}>${esc(label("cohorts", c))}</option>`).join("")}</select></div></div>
+    <div class="actions"><button class="btn btn-s" data-act="carry" ${allowed("config") ? "" : "disabled"}>Carry forward</button></div></div>` : "";
+}
+
+function carryForward() {
+  if (!requireCan("config")) return;
+  const src = document.getElementById("carrySrc")?.value, tgt = document.getElementById("carryTgt")?.value;
+  if (!src || !tgt || src === tgt) return toast("Choose two different cohorts.", true);
+  if (rows("cohortBundles").some(b => String(b.cohort_id) === String(tgt))) return toast("Target cohort already has bundles.", true);
+  const sources = rows("cohortBundles").filter(b => String(b.cohort_id) === String(src));
+  if (!sources.length) return toast("Source cohort has no bundles to carry forward.", true);
+  let naicsCopied = 0;
+  sources.forEach(b => {
+    const copy = { ...b, _id: makeId(), cohort_id: tgt, effective_date: today(), end_date: END, created_by: actor(), created_at: now() };
+    delete copy.updated_by; delete copy.updated_at;
+    rows("cohortBundles").push(copy);
+    rows("naics").filter(n => String(n.cohort_bundle_id) === String(b._id)).forEach(n => {
+      rows("naics").push({ ...n, _id: makeId(), cohort_bundle_id: copy._id, effective_date: today(), end_date: END, created_by: actor(), created_at: now() });
+      naicsCopied++;
+    });
+  });
+  commit("Carried forward cohort bundles", `${sources.length} bundles`, `${naicsCopied} NAICS defaults copied`);
+}
+
+// ---------- Custom screens ----------
+
+function flowPage() {
+  const steps = [
+    ["0.1", "Admin", "Configure renewal window (open and close dates)", "renewals", rows("renewals").length > 0],
+    ["0.2", "Admin", "Create setup request inside the window (Pending)", "runs", app.requests.length > 0],
+    ["0.3", "Scheduler", "Pick up oldest Pending request, call BPL read-only, validate the whole response (loop A on failure) and stage it", "scheduler", app.requests.some(r => r.fingerprint)],
+    ["1.1", "Admin", "Check every BPL benefit type in the staged response against BSS and create any missing benefit type before carriers are mapped", "benefitTypes", app.requests.some(r => r.payload && r.payload.length && r.payload.every(p => refRow("benefitTypes", p.bt)))],
+    ["2", "Admin or business", "Create offering carriers (zip availability optional)", "carriers", rows("carriers").length > 0],
+    ["2", "Admin or business", "Map each BPL carrier to its BSS offering carriers", "carrierMap", Object.keys(app.carrierMap).length > 0],
+    ["3", "Business", "Maintain offering benefit plans and plan regions", "offeringPlans", rows("offeringPlans").length > 0],
+    ["3", "Business", "Map each BPL plan to an offering carrier inside its BPL carrier", "planMap", Object.keys(app.carrierMap).length > 0],
+    ["4", "Business", "Map base plans to regional plans and set descriptions", "baseMap", rows("baseMap").length > 0],
+    ["6", "Admin", "Create cohorts and cohort plan years for the new plan year", "cohorts", rows("cohorts").length > 0],
+    ["6", "Admin", "Configure offering rules: rule sets, flags and configs", "rules", rows("ruleSets").length > 0],
+    ["6", "Admin", "Configure carrier rules and primary carrier links", "carrierRules", rows("carrierRules").length > 0],
+    ["7", "Admin or business", "Configure bundles and bundle plan assignment", "bundles", rows("bundles").length > 0],
+    ["8", "Admin or business", "Configure life and disability defaults and disability options", "lifeDefaults", rows("lifeDefaults").length > 0],
+    ["9", "Business", "Configure excess options and voluntary plan types", "excessOpts", rows("excessOpts").length > 0],
+    ["10", "Scheduler", "Categorise New, Continuing, Going away and Unchanged", "classify", app.staged.length > 0],
+    ["10", "Scheduler", "Transform to Setup model, save as Draft and run automated checks (loop B on failure)", "validation", app.requests.some(r => r.checks && r.checks.length && r.checks.every(c => c.ok))],
+    ["10", "Business and CDM", "Preview: New, Continuing and Going away, status Awaiting approval", "preview", app.requests.some(r => r.status === "Awaiting approval")],
+    ["10", "Business or CDM", "Approve, or reject with a mandatory reason (loop C)", "preview", app.requests.some(r => r.approved_at || r.reject_reason)],
+    ["10", "Validation", "Full validation: plans, mappings and bundles (loop D)", "validation", app.requests.some(r => r.fullChecks && r.fullChecks.every(c => c.ok))],
+    ["11", "Setup service", "Activate: Draft to Active as one set, going-away end dates applied", "activation", app.requests.some(r => r.status === "Completed")],
+    ["12", "Setup service", "Load and reconcile against prior year and previous quarter, report stored", "reconcile", app.requests.some(r => r.validation)]
+  ];
+  const done = steps.filter(s => s[4]).length;
+  const list = steps.map(([n, who, t, link, ok]) => `<tr><td>${esc(n)}</td><td>${esc(who)}</td><td>${esc(t)}</td><td><a href="#${link}">${esc(TITLE[link])}</a></td><td>${ok ? pill("p-done", "Done") : pill("p-pend", "Not yet")}</td></tr>`).join("");
+  const cur = focusReq();
+  const metrics = [["Requests", app.requests.length], ["Awaiting approval", app.requests.filter(r => r.status === "Awaiting approval").length], ["Failed", app.requests.filter(r => r.status === "Failed").length], ["Completed", app.requests.filter(r => r.status === "Completed").length]]
+    .map(([l, n]) => `<div class="metric"><span>${l}</span><b>${n}</b></div>`).join("");
+  return head("flow", "End-to-end setup for one open-enrollment quarter, from renewal window to validated Active data. Each screen states what it needs first. Steps 0 to 12 follow PRD section 5.")
+    + `<div class="cards">${metrics}</div>`
+    + `<div class="callout info">Current focus: ${cur ? `${esc(reqLabel(cur))}, status <b>${esc(cur.status)}</b>${cur.cause ? `, cause: ${esc(cur.cause)}` : ""}` : "no setup request yet"}. ${lockPill()}</div>`
+    + `<div class="callout ${rows("carriers").length ? "ok" : ""}">${rows("carriers").length ? "Reference data is loaded." : `Demo data: <button class="btn btn-s" data-act="seed" ${allowed("config") ? "" : "disabled"}>Load sample data</button> adds benefit types, carriers, one renewal window, existing 2027 plans (one continuing, one going away) and a bundle.`}</div>`
+    + `<div class="card"><h3>Process: ${done} of ${steps.length} steps have records</h3><div class="wrap"><table><thead><tr><th>Step</th><th>Owner</th><th>Action</th><th>Screen</th><th>Status</th></tr></thead><tbody>${list}</tbody></table></div></div>`
+    + `<div class="card"><h3>Retry loops (PRD 5) <a class="muted" href="#failures">open failure handling</a></h3><table><tbody>
+        <tr><td><b>A</b> BPL response fails validation</td><td>Record cause, status Failed, zero Draft. Admin retry returns to Pending.</td></tr>
+        <tr><td><b>B</b> Automated Draft check fails</td><td>Show the data cause. Fix the data, then rerun checks in Step 10.</td></tr>
+        <tr><td><b>C</b> Reviewer rejects</td><td>Mandatory reason. Status Failed, Draft cleaned up. Admin retry reads BPL again.</td></tr>
+        <tr><td><b>D</b> Full validation fails</td><td>Fix the plan, mapping or bundle issue. Status Failed. Admin retry returns to Pending.</td></tr>
+      </tbody></table></div>`;
+}
+
+function accessPage() {
+  const matrix = Object.entries(PERMS).map(([k, p]) => `<tr><td>${esc(p.label)}</td>${Object.keys(ROLES).map(r => `<td>${p.roles.includes(r) ? pill("p-ok", "Yes") : '<span class="muted">No</span>'}</td>`).join("")}<td>${allowed(k) ? pill("p-ready", "Your role") : ""}</td></tr>`).join("");
+  return head("access", "Role separation from PRD 6.8 and AC-38. The top-right selector switches the acting role for this prototype. Permissions gate every button, form and upload.")
+    + `<div class="card"><h3>Permission matrix</h3><div class="wrap"><table><thead><tr><th>Action</th>${Object.values(ROLES).map(r => `<th>${esc(r.label)}</th>`).join("")}<th>Current</th></tr></thead><tbody>${matrix}</tbody></table></div></div>`
+    + `<div class="callout">Open items: PRD 3 says "Admin and authorised business users" can create a setup, but AC-38 says a user with only one of create, approve or retry cannot do the other two. This matrix follows AC-38, so business users cannot create. Confirm before build.</div>`
+    + `<div class="callout">Every action is audited with the acting role. Viewers and CDM reviewers see read-only forms.</div>`;
+}
+
+function runsPage() {
+  const wins = rows("renewals");
+  const selW = byId("renewals", app.selWin) || wins[0] || null;
+  const st = selW ? windowState(selW) : null;
+  const dup = selW && activeRequestFor(selW);
+  const missing = RUN_REQS.filter(k => !rows(k).length);
+  const reasons = [];
+  if (!selW) reasons.push("No renewal window configured.");
+  else if (st !== "open") reasons.push(st === "upcoming" ? `Window opens ${selW.open_date}.` : `Window closed ${selW.close_date}.`);
+  if (dup) reasons.push(`A ${dup.status} request already exists for this exchange, quarter and plan year.`);
+  if (missing.length) reasons.push(`Reference data missing: ${missing.map(k => TITLE[k]).join(", ")}.`);
+  if (!allowed("create")) reasons.push(`Your role (${ROLES[app.role].label}) cannot create a setup.`);
+  const canSubmit = !reasons.length;
+  const windowMsg = !selW
+    ? `<div class="callout">No renewal window configured. <a href="#renewals">Add one</a> before creating a setup.</div>`
+    : st === "open"
+      ? `<div class="callout ok">Renewal window open for ${esc(label("renewals", selW))}, closes ${esc(selW.close_date)}.</div>`
+      : `<div class="callout">${st === "upcoming" ? `Window opens ${esc(selW.open_date)}` : `Window closed ${esc(selW.close_date)}`}. Submit is disabled outside the renewal window.</div>`;
+  const reqRows = app.requests.map(r => `<tr><td>${esc(reqLabel(r))}</td><td>${pill(stateClass(r.status), r.status)}</td><td>${esc(r.created_by)}<br><span class="muted">${esc(new Date(r.created_at).toLocaleString())}</span></td><td>${esc(r.effective_date)}</td><td>${esc(r.scope)}</td><td class="muted">${esc(r.cause || "—")}</td><td class="actions"><button class="btn-q" data-act="focus" data-id="${esc(r._id)}">Open</button>${r.status === "Failed" ? `<button class="btn-q" data-act="retry" data-id="${esc(r._id)}" ${allowed("retry") ? "" : "disabled"}>Retry</button>` : ""}</td></tr>`).join("");
+  return head("runs", "Create Setup saves one request as Pending. It is blocked outside the renewal window and while the same exchange, quarter and plan year is Pending, In progress, Awaiting approval or Completed. The scheduler picks it up next.", "setup request record")
+    + windowMsg
+    + `<div class="card"><h3>Create setup request</h3>
+      <div class="grid3">
+        <div class="fld"><label>Renewal window</label><select id="winSel">${wins.map(w => `<option value="${esc(w._id)}" ${selW && w._id === selW._id ? "selected" : ""}>${esc(label("renewals", w))} (${windowState(w)})</option>`).join("")}</select></div>
+        <div class="fld"><label>Effective date</label><input type="date" id="effDate" value="${esc(today())}"></div>
+        <div class="fld"><label>Scope</label><select id="scopeSel"><option>All plans</option><option>Medical only</option><option>Dental and vision only</option></select><div class="help">Scope is an open item; default is all plans.</div></div>
+      </div>
+      <div class="chk" style="margin-top:12px"><input type="checkbox" id="confirmFields"><span>I confirm the exchange, quarter, plan year, effective date and scope above.</span></div>
+      ${reasons.length ? `<div class="callout" style="margin-top:12px">Submit disabled: ${reasons.map(esc).join(" ")}</div>` : ""}
+      <div class="actions"><button class="btn btn-p" data-act="create" ${canSubmit ? "" : "disabled"}>Submit (Create Setup)</button></div></div>
+    <div class="card"><h3>Setup requests (${app.requests.length})</h3><div class="wrap"><table><thead><tr><th>Exchange · quarter</th><th>Status</th><th>Configured by</th><th>Effective</th><th>Scope</th><th>Cause</th><th>Actions</th></tr></thead>
+      <tbody>${reqRows || `<tr><td class="empty" colspan="7">No setup requests yet.</td></tr>`}</tbody></table></div>
+      <div class="help">Retry is Admin only. A Failed setup returns to Pending. A stopped run can be retried after the one-day threshold.</div></div>`;
+}
+function stateClass(s) {
+  return { Pending: "p-pend", "In progress": "p-wait", "Awaiting approval": "p-review", Completed: "p-done", Failed: "p-fail" }[s] || "p-pend";
+}
+
+function requestSelect(id) {
+  return `<select id="${id}">${app.requests.map(r => `<option value="${esc(r._id)}" ${focusReq() && r._id === focusReq()._id ? "selected" : ""}>${esc(reqLabel(r))} · ${esc(r.status)} · ${esc(r.created_at.slice(0, 16).replace("T", " "))}</option>`).join("") || "<option>No requests</option>"}</select>`;
+}
+
+function schedulerPage() {
+  const req = focusReq();
+  if (!req) return head("scheduler", "The scheduler works one request at a time under the run lock.", "setup request, staging") + `<div class="callout">No setup request yet. <a href="#runs">Create one</a> first.</div>`;
+  const s = app.staged.filter(x => x.request_id === req._id);
+  const cnt = c => s.filter(x => x.classification === c).length;
+  const canPick = req.status === "Pending" && !app.lock;
+  const canStop = req.status === "In progress";
+  const checks = (req.checks || []).map(c => `<tr><td>${esc(c.name)}</td><td>${c.ok ? pill("p-ok", "Pass") : pill("p-fail", "Fail")}</td><td class="muted">${esc(c.detail)}</td></tr>`).join("");
+  const retryNote = req.status === "Failed" && req.retry_after ? `<div class="callout">Retry available after ${esc(new Date(req.retry_after).toLocaleString())}.</div>` : "";
+  const steps = [
+    ["3", "Pick up Pending request", "Status In progress, lock taken, before any BPL call", req.step !== null && req.started_at ? "p-done" : "p-pend", req.started_at ? "Done" : "Not yet"],
+    ["4", "Call BPL and validate", "Read-only; full response validated; duplicate plan IDs halt the run", req.payload ? "p-done" : "p-pend", req.payload ? `Done (${req.payload.length} plans)` : "Not yet"],
+    ["5 to 7", "Classify, transform and save Draft", "New, Continuing (skipped) and Going away", s.length ? "p-done" : "p-pend", s.length ? `${cnt("New")} new · ${cnt("Continuing")} continuing · ${cnt("Going away")} going away` : "Not yet"],
+    ["8", "Automated Draft checks", "Loop B on failure: fix data and rerun", req.checks?.length ? (req.checks.every(c => c.ok) ? "p-done" : "p-fail") : "p-pend", req.checks?.length ? (req.checks.every(c => c.ok) ? "Passed" : "Failed") : "Not yet"],
+    ["9", "Preview ready", "Status Awaiting approval, lock released", req.status === "Awaiting approval" || req.status === "Completed" ? "p-done" : "p-pend", req.status === "Awaiting approval" || req.status === "Completed" ? "Ready" : "Not yet"]
+  ].map(([n, t, d, c, st]) => `<tr><td>${n}</td><td>${esc(t)}<br><span class="muted">${esc(d)}</span></td><td>${pill(c, st)}</td></tr>`).join("");
+  const staged = s.map(x => `<tr><td>${pill(x.classification === "New" ? "p-new" : x.classification === "Going away" ? "p-gone" : "p-skip", x.classification)}</td><td>${esc(x.name)}<br><code>${esc(x.plan_code)}</code></td><td>${esc(x.bpl_carrier)}</td><td>${esc(x.benefit_type_code)}</td><td>${esc(x.start_date)} to ${esc(x.end_date)}</td><td>${x.offering_carrier_id ? esc(fkLabel({ ref: "carriers" }, x.offering_carrier_id)) : (x.classification === "New" ? pill("p-missing", "No carrier") : "—")}</td><td>${pill(x.status === "Draft" ? "p-wait" : x.status === "Active" ? "p-ok" : "p-pend", x.status)}</td></tr>`).join("");
+  return head("scheduler", "Run the scheduler steps for one setup request. Each button is a prototype stand-in for a scheduler job. Failure modes let you test loops A and B.", "setup request, offering_benefit_plan (read), staged Draft")
+    + `<div class="card"><div class="grid2">
+        <div class="fld"><label>Setup request</label>${requestSelect("focusSel")}</div>
+        <div class="fld"><label>Scheduler lock</label><div style="padding-top:6px">${lockPill()}</div></div>
+        <div class="fld"><label>Status</label><div style="padding-top:6px">${pill(stateClass(req.status), req.status)}</div></div>
+        <div class="fld"><label>Simulated BPL response (prototype)</label><select id="failMode">
+          ${[["none", "Valid response"], ["timeout", "Timeout (loop A)"], ["error", "HTTP 503 (loop A)"], ["schema", "Missing benefit type (loop A)"], ["duplicate", "Duplicate plan ID (loop A)"]].map(([v, l]) => `<option value="${v}" ${app.failMode === v ? "selected" : ""}>${l}</option>`).join("")}</select></div>
+      </div>
+      ${retryNote}
+      <div class="actions">
+        <button class="btn btn-p" data-act="pickup" ${canPick ? "" : "disabled"}>1. Pick up Pending</button>
+        <button class="btn btn-s" data-act="callBpl" ${req.step === "picked" ? "" : "disabled"}>2. Call BPL and validate</button>
+        <button class="btn btn-s" data-act="stage" ${req.step === "bpl" ? "" : "disabled"}>3. Classify and save Draft</button>
+        <button class="btn btn-s" data-act="checks" ${req.step === "staged" ? "" : "disabled"}>4. Run Draft checks</button>
+        <button class="btn btn-d" data-act="stop" ${canStop ? "" : "disabled"}>Simulate service stop</button>
+      </div>
+      <div class="help" style="margin-top:8px">Fix missing carriers on <a href="#planMap">Carrier-to-plan mapping</a>, then rerun checks (loop B).</div>
+    </div>
+    <div class="card"><h3>Run steps</h3><div class="wrap"><table><thead><tr><th>Step</th><th>Action</th><th>Result</th></tr></thead><tbody>${steps}</tbody></table></div></div>
+    ${req.checks?.length ? `<div class="card"><h3>Automated Draft checks</h3><div class="wrap"><table><thead><tr><th>Check</th><th>Result</th><th>Detail</th></tr></thead><tbody>${checks}</tbody></table></div></div>` : ""}
+    <div class="card"><h3>Draft staging (${s.length})</h3><div class="wrap"><table><thead><tr><th>Classification</th><th>BPL plan</th><th>BPL carrier</th><th>Benefit type</th><th>Dates</th><th>Offering carrier</th><th>Status</th></tr></thead>
+      <tbody>${staged || `<tr><td class="empty" colspan="7">Nothing staged. Run steps 2 and 3 first.</td></tr>`}</tbody></table></div>
+      <div class="help">Continuing plans are skipped with zero writes (PRD AC-17). New plans get the plan-year start and end 31 Dec 2099. Going-away plans get the plan-year end date after approval.</div></div>`;
+}
+
+function previewPage() {
+  const req = (app.requests.find(r => r._id === app.focus && ["Awaiting approval", "Completed", "Failed"].includes(r.status)))
+    || app.requests.find(r => r.status === "Awaiting approval") || app.requests.find(r => r.status === "Completed") || null;
+  if (!req) return head("preview", "The preview shows Draft plans by classification. It becomes available after Draft checks pass.", "Draft staging") + `<div class="callout">No preview yet. <a href="#scheduler">Run the scheduler</a> until Draft checks pass.</div>`;
+  const s = app.staged.filter(x => x.request_id === req._id);
+  const cnt = c => s.filter(x => x.classification === c).length;
+  const lines = s.map(x => `<tr><td>${pill(x.classification === "New" ? "p-new" : x.classification === "Going away" ? "p-gone" : "p-skip", x.classification)}</td><td><code>${esc(x.plan_code)}</code></td><td>${esc(x.name)}</td><td>${esc(x.benefit_type_code)}</td><td>${esc(x.start_date)}</td><td>${esc(x.end_date)}</td><td>${x.offering_carrier_id ? esc(fkLabel({ ref: "carriers" }, x.offering_carrier_id)) : "—"}</td><td>${pill(x.status === "Active" ? "p-ok" : x.status === "Draft" ? "p-wait" : "p-pend", x.status)}</td></tr>`).join("");
+  const bundles = rows("bundles");
+  const canApprove = allowed("approve") && req.status === "Awaiting approval";
+  const decision = req.status === "Awaiting approval"
+    ? `<div class="card"><h3>Business and CDM review</h3>
+        <p class="sub">Approve activates Draft plans as one set, applies going-away end dates, and runs full validation. Rejection needs a reason and sets the request to Failed, with Draft cleaned up.</p>
+        <div class="grid2"><div class="fld"><label>Rejection reason (mandatory to reject)</label><textarea id="rejReason" rows="2"></textarea></div><div class="fld"><label>Bundles configured</label><div style="padding-top:6px">${bundles.length ? `${bundles.length} bundle(s). <a href="#bundles">Edit</a>` : `<span class="muted">None yet. <a href="#bundles">Configure bundles</a></span>`}</div></div></div>
+        <div class="actions"><button class="btn btn-p" data-act="approve" ${canApprove ? "" : "disabled"}>Approve and activate</button><button class="btn btn-d" data-act="reject" ${canApprove ? "" : "disabled"}>Reject</button></div>
+        ${allowed("approve") ? "" : `<div class="help">View only for ${esc(ROLES[app.role].label)}. Only Business and CDM users can approve or reject.</div>`}</div>`
+    : "";
+  const fv = req.fullChecks ? `<div class="card"><h3>Full validation (step 12)</h3><div class="wrap"><table><thead><tr><th>Check</th><th>Result</th><th>Detail</th></tr></thead><tbody>${req.fullChecks.map(c => `<tr><td>${esc(c.name)}</td><td>${c.ok ? pill("p-ok", "Pass") : pill("p-fail", "Fail")}</td><td class="muted">${esc(c.detail)}</td></tr>`).join("")}</tbody></table></div></div>` : "";
+  return head("preview", "Preview of Draft plans by classification. No plan is Active until approval. A new BPL read needs a new preview.", "offering_benefit_plan, offering_base_benefit_plan_mapping (after approval)")
+    + `<div class="card"><div class="grid2"><div class="fld"><label>Setup request</label>${requestSelect("focusSel")}</div><div class="fld"><label>Status</label><div style="padding-top:6px">${pill(stateClass(req.status), req.status)} ${req.approved_by ? `<span class="muted">Approved by ${esc(req.approved_by)} at ${esc(new Date(req.approved_at).toLocaleString())}</span>` : ""}</div></div></div>${req.preview_version ? `<div class="help" style="margin-top:8px">Preview version ${esc(req.preview_version)}</div>` : ""}</div>`
+    + `<div class="cards"><div class="metric"><span>New</span><b>${cnt("New")}</b></div><div class="metric"><span>Continuing (unchanged)</span><b>${cnt("Continuing")}</b></div><div class="metric"><span>Going away</span><b>${cnt("Going away")}</b></div><div class="metric"><span>Mapped to carrier</span><b>${s.filter(x => x.classification === "New" && x.offering_carrier_id).length} of ${cnt("New")}</b></div></div>`
+    + (cnt("Going away") && goingAwayPct(req) > app.integrityPct ? `<div class="callout">Data-integrity warning: going-away plans are above the configured threshold. Confirm with the business owner before approval.</div>` : "")
+    + `<div class="card"><h3>Line items (${s.length})</h3><div class="wrap"><table><thead><tr><th>Classification</th><th>Plan ID</th><th>Name</th><th>Benefit type</th><th>Start</th><th>End</th><th>Offering carrier</th><th>Status</th></tr></thead><tbody>${lines || `<tr><td class="empty" colspan="8">No Draft records.</td></tr>`}</tbody></table></div></div>`
+    + fv + decision;
+}
+
+function validationPage() {
+  const req = app.requests.find(r => r._id === app.focus && r.validation) || app.requests.find(r => r.validation) || null;
+  if (!req) return head("validation", "Automated validation runs after activation, with no manual SQL. It compares the setup with prior year and previous quarter and stores a report with the request.", "Validation report") + `<div class="callout">No validation report yet. Completed setups produce one.</div>`;
+  const v = req.validation;
+  return head("validation", "Standard checks run for every exchange, quarter and plan year with only the parameters changing. Checks marked Not run need sources that are still open.", "Validation report")
+    + `<div class="card"><div class="grid2"><div class="fld"><label>Setup request</label>${requestSelect("focusSel")}</div><div class="fld"><label>Ran at</label><div style="padding-top:6px">${esc(new Date(v.at).toLocaleString())}</div></div></div></div>`
+    + `<div class="cards"><div class="metric"><span>Added</span><b>${v.added}</b></div><div class="metric"><span>Removed</span><b>${v.removed}</b></div><div class="metric"><span>Unchanged</span><b>${v.unchanged}</b></div><div class="metric"><span>Prior-year plans</span><b>${v.prior}</b></div></div>`
+    + `<div class="card"><h3>Check results</h3><div class="wrap"><table><thead><tr><th>Check</th><th>Result</th><th>Detail</th></tr></thead><tbody>${v.checks.map(c => `<tr><td>${esc(c.name)}</td><td>${c.ok === null ? pill("p-na", "Not run") : c.ok ? pill("p-ok", "Pass") : pill("p-fail", "Fail")}</td><td class="muted">${esc(c.detail)}</td></tr>`).join("")}</tbody></table></div>
+      <div class="help">Whether a failed check blocks Completed or only warns is open (OI-9). This prototype stores the result without blocking.</div></div>`
+    + `<div class="card"><h3>Coverage gaps (sources still open)</h3><table><tbody>
+        <tr><td>Vendor plan mapping (AC-41)</td><td>${pill("p-na", "Not run")}</td><td class="muted">Needs the vendor plan source. See open items.</td></tr>
+        <tr><td>ACA FPL exclusion (AC-42)</td><td>${pill("p-na", "Not run")}</td><td class="muted">Needs the FPL rule source. See open items.</td></tr>
+      </tbody></table></div>`;
+}
+
+function bundleAssignPage() {
+  const bundles = rows("bundles");
+  const selB = byId("bundles", app.bundleSel) || bundles[0] || null;
+  const member = (b, p) => rows("bundlePlans").some(x => String(x.bundle_id) === String(b._id) && x.base_benefit_plan_code === p.offering_benefit_plan_code);
+  const q = app.bq.trim().toLowerCase();
+  const all = rows("offeringPlans").filter(p => p.end_date === END);
+  const filtered = all
+    .filter(p => !q || [p.offering_benefit_plan_code, p.name, p.benefit_type_code].some(v => String(v ?? "").toLowerCase().includes(q)))
+    .filter(p => !app.bInBundleOnly || (selB && member(selB, p)));
+  const pages = Math.max(1, Math.ceil(filtered.length / 10));
+  const page = Math.min(app.bpage, pages);
+  const slice = filtered.slice((page - 1) * 10, page * 10);
+  const locked = !!app.lock;
+  const canEdit = allowed("config") && !locked && !!selB;
+  const table = slice.map(p => `<tr><td><code>${esc(p.offering_benefit_plan_code)}</code></td><td>${esc(p.name)}</td><td>${esc(p.benefit_type_code)}</td><td>${p.offering_carrier_id ? esc(fkLabel({ ref: "carriers" }, p.offering_carrier_id)) : "—"}</td>
+    <td><input type="checkbox" data-act="bp" data-plan="${esc(p._id)}" ${selB && member(selB, p) ? "checked" : ""} ${canEdit ? "" : "disabled"}></td>
+    <td><input type="checkbox" data-act="bx" data-plan="${esc(p._id)}" ${p.is_bundle_exclusive ? "checked" : ""} ${canEdit ? "" : "disabled"}></td></tr>`).join("");
+  const last = app.lastUpload;
+  const res = last ? `<div class="wrap" style="margin-top:12px"><table><thead><tr><th>Row</th><th>Key</th><th>Result</th></tr></thead><tbody>${last.results.map(x => `<tr><td>${x.row}</td><td>${esc(x.key)}</td><td>${pill(x.result === "Added" ? "p-ok" : "p-fail", x.result)}</td></tr>`).join("")}</tbody></table></div><div class="help">Last upload: ${esc(last.file)} at ${esc(new Date(last.at).toLocaleString())}</div>` : "";
+  return head("bundleAssign", "Assign plans to a bundle one at a time, or upload a CSV. Search matches plan ID, description and benefit type (partial match). Results are paged. Changes are blocked while the scheduler holds the lock.", "bundle_plan, offering_benefit_plan")
+    + (locked ? `<div class="callout">Scheduler is running. Bundle edits and bulk upload are blocked until the lock is released.</div>` : "")
+    + `<div class="card"><div class="grid3">
+        <div class="fld"><label>Bundle</label><select id="bundleSel">${bundles.map(b => `<option value="${esc(b._id)}" ${selB && b._id === selB._id ? "selected" : ""}>${esc(b.name)}</option>`).join("") || "<option>No bundles</option>"}</select></div>
+        <div class="fld"><label>Search</label><input id="bq" value="${esc(app.bq)}" placeholder="Plan ID, description or benefit type"></div>
+        <div class="fld"><label>Filter</label><div class="chk" style="padding-top:6px"><input type="checkbox" id="bonly" data-act="bonly" ${app.bInBundleOnly ? "checked" : ""}><span>Only plans in the selected bundle</span></div></div>
+      </div>
+      <div class="actions"><button class="btn btn-s" data-act="bsearch">Search</button></div></div>
+    <div class="card"><h3>Plans (${filtered.length}) · page ${page} of ${pages}</h3>
+      <div class="wrap"><table><thead><tr><th>Plan ID</th><th>Description</th><th>Benefit type</th><th>Offering carrier</th><th>In bundle</th><th>Bundle exclusive</th></tr></thead>
+      <tbody>${table || `<tr><td class="empty" colspan="6">No plans match.</td></tr>`}</tbody></table></div>
+      <div class="actions"><button class="btn btn-s" data-act="bpage" data-p="${page - 1}" ${page > 1 ? "" : "disabled"}>Previous</button><button class="btn btn-s" data-act="bpage" data-p="${page + 1}" ${page < pages ? "" : "disabled"}>Next</button></div></div>
+    <div class="card"><h3>Upload bundle assignments (CSV)</h3>
+      <p class="sub">Columns required: <code>plan_code</code>, <code>bundle_name</code>. Non-CSV files and files missing a required column are rejected before any row is processed. Every row gets a result.</p>
+      <div class="fld"><input type="file" id="bundleCsv" accept=".csv" ${allowed("config") && !locked ? "" : "disabled"}></div>${res}</div>`;
+}
+
+function auditPage() {
+  const body = app.audit.map(a => `<tr><td>${esc(new Date(a.at).toLocaleString())}</td><td>${esc(a.actor)}</td><td>${esc(a.action)}</td><td>${esc(a.record)}</td><td class="muted">${esc(a.details)}</td></tr>`).join("");
+  return head("audit", "Immutable record of every setup action, status transition, approval or rejection, failure cause, retry, upload result and validation report.", "Audit log")
+    + `<div class="card"><div class="wrap"><table><thead><tr><th>When</th><th>Actor and role</th><th>Action</th><th>Record</th><th>Details</th></tr></thead><tbody>${body || `<tr><td class="empty" colspan="5">No activity yet.</td></tr>`}</tbody></table></div></div>`;
+}
+
+function planMapPage() {
+  const miss = missingKeys("planMap");
+  const carriers = rows("carriers");
+  const lines = SAMPLE_BPL.map(p => {
+    const opts = carriers.filter(c => c.bpl_carrier === p.bpl_carrier);
+    const cur = app.carrierMap[p.code] || "";
+    const control = opts.length
+      ? `<select data-map="${esc(p.code)}" ${allowed("config") ? "" : "disabled"}><option value="">Select offering carrier…</option>${opts.map(c => `<option value="${esc(c._id)}" ${String(c._id) === String(cur) ? "selected" : ""}>${esc(c.name)}</option>`).join("")}</select>`
+      : `<span class="muted">No offering carrier under “${esc(p.bpl_carrier)}”. <a href="#carriers">Add one</a>.</span>`;
+    return `<tr><td><code>${esc(p.code)}</code><br>${esc(p.name)}</td><td>${esc(p.bpl_carrier)}</td><td>${esc(p.bt)}</td><td>${control}</td><td>${cur ? pill("p-ok", "Mapped") : pill("p-missing", "Not mapped")}</td></tr>`;
+  }).join("");
+  const mapped = Object.keys(app.carrierMap).length;
+  return head("planMap", "Each BPL plan is mapped to one offering carrier inside its own BPL carrier. The scheduler reads this mapping when it creates New plans and base-plan mappings. Unmapped New plans fail Draft checks (loop B).", "offering_base_benefit_plan_mapping (offering_carrier_id)") + needsCallout(miss)
+    + `<div class="card"><h3>BPL plans to offering carriers (${mapped} of ${SAMPLE_BPL.length} mapped)</h3>
+      <div class="wrap"><table><thead><tr><th>BPL plan</th><th>BPL carrier</th><th>Benefit type</th><th>Offering carrier</th><th>Status</th></tr></thead><tbody>${lines}</tbody></table></div>
+      <div class="actions"><button class="btn btn-p" data-act="saveMap" ${allowed("config") ? "" : "disabled"}>Save mapping</button></div></div>`;
+}
+
+function seedSample() {
+  if (!requireCan("config")) return;
+  if (rows("carriers").length || rows("benefitTypes").length) return toast("Reference data already exists.", true);
+  SAMPLE_BT.forEach(b => rows("benefitTypes").push({ _id: makeId(), ...b, created_by: actor(), created_at: now() }));
+  SAMPLE_CARRIERS.forEach(c => rows("carriers").push({ _id: makeId(), ...c, created_by: actor(), created_at: now() }));
+  const kc = rows("carriers").find(c => c.name === "Kaiser California");
+  const addPlan = (code, name, bt, carrier) => {
+    const plan = { _id: makeId(), offering_benefit_plan_code: code, open_enrollment_quarter: DEMO_OEQ, name, benefit_type_code: bt, offering_carrier_id: carrier._id, effective_date: `${PY - 1}-01-01`, end_date: END, created_by: actor(), created_at: now() };
+    rows("offeringPlans").push(plan);
+    rows("baseMap").push({ _id: makeId(), base_benefit_plan_code: code, offering_carrier_id: carrier._id, offering_benefit_plan_code: plan._id, base_plan_description: name, offering_plan_description: name, effective_date: `${PY - 1}-01-01`, end_date: END, created_by: actor(), created_at: now() });
+  };
+  addPlan("KP-HMO-SLV", "Kaiser HMO Silver", "MED", kc);
+  addPlan("KP-HMO-BRZ", "Kaiser HMO Bronze", "MED", kc);
+  rows("renewals").push({ _id: makeId(), exchange: "TN-I", quarter: "Q1", year: PY, open_date: addDays(-1), close_date: addDays(30), created_by: actor(), created_at: now() });
+  rows("bundles").push({ _id: makeId(), name: `Full exchange plan ${PY}`, bundle_type: "Full exchange plan", description: "Sample bundle", effective_date: today(), end_date: END, created_by: actor(), created_at: now() });
+  commit("Loaded sample data", "Benefit types, carriers, renewal window, 2 existing plans, 1 bundle", `Sample BPL: continuing KP-HMO-SLV, going away KP-HMO-BRZ, new KP-HMO-GLD and others. Window ${TITLE.renewals} is open for TN-I ${PY} Q1.`);
+}
+
+// Open items come from PRD section 10 and the source conflicts. They are shown as open, not decided.
+const OPEN_ITEMS = [
+  ["OI-1", "Retry: reuse the failed request record or create a new one?", "Retry is Admin only (PRD 6.2)"],
+  ["OI-2", "Preview expiry period and the status it moves to", "Preview is stored with the request (PRD 6.4)"],
+  ["OI-3", "Draft cleanup on rejection or expiry", "Rejection sets Failed and cleans Draft (PRD 6.4)"],
+  ["OI-4", "How Draft holds end-date changes until activation", "Going-away end date is set on approval"],
+  ["OI-5", "Default and bundle-exclusive rules per bundle type", "Flags exist in the model; rules are not defined"],
+  ["OI-6", "Carrier ZIP CSV: columns, size, zip format, duplicates, add vs replace", "CSV upload is validated one file at a time"],
+  ["OI-7", "Retention period for requests, previews and audit", "Audit is immutable (PRD 6.7)"],
+  ["OI-8", "Scheduler polling interval and run time limit", "Stuck threshold is 1 day (PRD 6.2)"],
+  ["OI-9", "Does a failed validation report block Completed?", "This prototype stores the result without blocking"],
+  ["OI-10", "Source of the DRT workbook", "Needed for the reference data load"],
+  ["OI-11", "How reference data is identified", "Needed for the reference-data load"],
+  ["OI-12", "Run validation on Draft before approval", "Draft checks (step 8) run; full validation runs after approval"],
+  ["OI-13", "How many prior years to backfill", "Affects the prior-year comparison in the validation report"],
+  ["OI-18 / step 13", "Activation approach: Draft to Active as one set", "Modelled as one set; the mechanism is not decided"]
+];
+const SOURCE_CONFLICTS = [
+  ["Zip availability source", "Transcript: zip availability comes from BPL.", "PRD 6.6: carrier ZIP is managed in Setup through a validated CSV upload.", "Prototype follows the PRD (Setup CSV). Confirm with the business owner."],
+  ["Plan classification wording", "Earlier screens: New, Changed, Unchanged, Going away.", "PRD 6.3: New, Continuing (Unchanged), Going away.", "Prototype uses PRD wording. Continuing plans get zero writes."],
+  ["Carrier identity", "Model: offering_carrier holds bpl_carrier and name; offering_carrier_name holds dated names.", "PRD: BPL identity is read-only in Setup.", "Model has no carrier-type column. Where it lives is open."]
+];
+
+function openItemsPage() {
+  const items = OPEN_ITEMS.map(([id, q, note]) => `<tr><td><code>${esc(id)}</code></td><td>${esc(q)}</td><td class="muted">${esc(note)}</td><td>${pill("p-open", "Open")}</td></tr>`).join("");
+  const conflicts = SOURCE_CONFLICTS.map(([topic, a, b, how]) => `<tr><td><b>${esc(topic)}</b></td><td>${esc(a)}</td><td>${esc(b)}</td><td class="muted">${esc(how)}</td></tr>`).join("");
+  return head("openItems", "Decisions the PRD and the transcript have not closed. The prototype shows them as open and does not invent answers.")
+    + `<div class="card"><h3>PRD open items</h3><div class="wrap"><table><thead><tr><th>ID</th><th>Question</th><th>Context</th><th>Status</th></tr></thead><tbody>${items}</tbody></table></div></div>`
+    + `<div class="card"><h3>Source conflicts</h3><div class="wrap"><table><thead><tr><th>Topic</th><th>Source A</th><th>Source B</th><th>Prototype behaviour</th></tr></thead><tbody>${conflicts}</tbody></table></div></div>`;
+}
+
+// Going-away share of the quarter's offering plans, in percent (PRD AC-19). The denominator is the original one.
+function goingAwayPct(req) {
+  const gone = app.staged.filter(s => s.request_id === req._id && s.classification === "Going away").length;
+  const base = rows("offeringPlans").filter(p => p.open_enrollment_quarter === req.oeq).length;
+  return gone / Math.max(1, base) * 100;
+}
+
+function benefitTypesPage() {
+  const intro = head("benefitTypes", "Step 1.1, after the BPL call and before carriers. Every benefit type in the pulled BPL response is checked against the BSS benefit type table. Create any missing type in the form below. Carriers and plans are mapped only after this step is complete.", "Benefit types");
+  const req = focusReq();
+  const bplTypes = req && req.payload ? [...new Set(req.payload.map(p => p.bt).filter(Boolean))] : [];
+  let panel;
+  if (!req) panel = `<div class="callout">No BPL response yet. Run the pull on <a href="#scheduler">BPL pull and staging</a> first. The table below can still be maintained.</div>`;
+  else if (!bplTypes.length) panel = `<div class="callout">BPL response not read yet. Run the pull on <a href="#scheduler">BPL pull and staging</a>.</div>`;
+  else {
+    const trs = bplTypes.map(bt => refRow("benefitTypes", bt)
+      ? `<tr><td><code>${esc(bt)}</code></td><td>${pill("p-ok", "In BSS table")}</td><td class="muted">Update name or display sequence below if needed.</td></tr>`
+      : `<tr><td><code>${esc(bt)}</code></td><td>${pill("p-new", "New from BPL")}</td><td class="muted">Create this benefit type in the form below before carriers are mapped.</td></tr>`).join("");
+    panel = `<table><thead><tr><th>BPL benefit type</th><th>Status in BSS</th><th>Action</th></tr></thead><tbody>${trs}</tbody></table>`;
+  }
+  return intro + `<div class="card"><h3>Benefit types in latest BPL response</h3><p class="sub">Compared with the benefit type table below.</p>${panel}</div>` + entityBlock("benefitTypes");
+}
+
+
+function bplIntakePage() {
+  const req = focusReq();
+  const intro = head("bplIntake", "The whole BPL response is validated before anything is staged. Setup reads BPL only and never writes to it. A failed check is loop A: the request goes Failed with zero Draft records.", "BPL response (read-only)");
+  if (!req) return intro + `<div class="callout">No setup request yet. <a href="#runs">Create one</a> first.</div>`;
+  const plans = req.payload || [];
+  const hasResponse = plans.length > 0;
+  const dupes = plans.map(p => p.code).filter((c, i, a) => a.indexOf(c) !== i);
+  const checks = hasResponse ? [
+    { name: "Schema: code, name, BPL carrier and benefit type present", ok: plans.every(p => p.code && p.name && p.bpl_carrier && p.bt), detail: "Pass" },
+    { name: "Benefit type exists in BSS (Step 1.1 creates new types)", ok: plans.every(p => refRow("benefitTypes", p.bt)), detail: "Pass" },
+    { name: "No duplicate plan IDs in the response", ok: !dupes.length, detail: dupes.length ? `Duplicates: ${[...new Set(dupes)].join(", ")}` : "Pass" }
+  ] : [];
+  const checkRows = checks.map(c => `<tr><td>${esc(c.name)}</td><td>${c.ok ? pill("p-ok", "Pass") : pill("p-fail", "Fail")}</td><td class="muted">${esc(c.detail)}</td></tr>`).join("");
+  const planRows = plans.map(p => `<tr><td><code>${esc(p.code)}</code></td><td>${esc(p.name)}</td><td>${esc(p.bpl_carrier)}</td><td>${esc(p.bt)}</td><td>${refRow("benefitTypes", p.bt) ? pill("p-ok", "In table") : pill("p-na", "Not in table")}</td></tr>`).join("");
+  const outcome = req.status === "Failed" && req.step !== "bpl" && !hasResponse
+    ? `<div class="callout">Loop A: ${esc(req.cause || "BPL response failed")}. Zero Draft records were written. Admin retry returns the request to Pending (<a href="#failures">Failures and retry queue</a>).</div>`
+    : "";
+  return intro
+    + `<div class="card"><div class="grid2"><div class="fld"><label>Setup request</label>${requestSelect("focusSel")}</div><div class="fld"><label>Simulated BPL response</label><div style="padding-top:6px">${esc(app.failMode === "none" ? "Valid response" : app.failMode)} <span class="muted">(set on <a href="#scheduler">Scheduler and staging</a>)</span></div></div></div>
+      <div class="grid2" style="margin-top:12px"><div class="fld"><label>Request status</label><div style="padding-top:6px">${pill(stateClass(req.status), req.status)}</div></div><div class="fld"><label>Response fingerprint</label><div style="padding-top:6px"><code>${esc(req.fingerprint || "not yet read")}</code></div></div></div></div>
+    ${outcome}
+    ${hasResponse
+      ? `<div class="card"><h3>Validation checks (whole response)</h3><div class="wrap"><table><thead><tr><th>Check</th><th>Result</th><th>Detail</th></tr></thead><tbody>${checkRows}</tbody></table></div></div>
+         <div class="card"><h3>BPL plans received (${plans.length})</h3><div class="wrap"><table><thead><tr><th>Plan ID</th><th>Name</th><th>BPL carrier</th><th>Benefit type</th><th>Benefit type table</th></tr></thead><tbody>${planRows}</tbody></table></div>
+         <div class="help">Offering carriers are not in BPL. Each plan is mapped to a Setup offering carrier on <a href="#planMap">Carrier-to-plan mapping</a>, inside its BPL carrier.</div></div>`
+      : `<div class="callout">No validated response yet. Pick up the request and call BPL on <a href="#scheduler">Scheduler and staging</a>.</div>`}`;
+}
+
+function carrierMapPage() {
+  const carriers = rows("carriers");
+  const lines = BPL_CARRIERS.map(bc => {
+    const mine = carriers.filter(c => c.bpl_carrier === bc);
+    return `<tr><td>${esc(bc)}</td><td>${mine.length ? mine.map(c => esc(c.name)).join(", ") : '<span class="muted">None yet</span>'}</td><td>${mine.length ? pill("p-ok", "Mapped") : pill("p-missing", "Needs offering carriers")}</td></tr>`;
+  }).join("");
+  const gaps = BPL_CARRIERS.filter(bc => !carriers.some(c => c.bpl_carrier === bc));
+  return head("carrierMap", "BPL carriers are company-level, so one BPL carrier can have several regional offering carriers in BSS. Create the offering carriers, then tie each one to its BPL carrier. Step 3 cannot map plans until each BPL carrier has at least one offering carrier.", "offering_carrier (bpl_carrier), BPL carrier list (read-only)")
+    + `<div class="card"><h3>BPL carriers and their BSS offering carriers</h3>
+      <div class="wrap"><table><thead><tr><th>BPL carrier (read-only)</th><th>BSS offering carriers</th><th>Status</th></tr></thead><tbody>${lines}</tbody></table></div>
+      <div class="help">${gaps.length ? `Still needs offering carriers: ${esc(gaps.join(", "))}. ` : "Every BPL carrier has an offering carrier. "}Add or edit offering carriers on <a href="#carriers">Offering carriers</a>.</div></div>`;
+}
+
+function classifyPage() {
+  const req = focusReq();
+  const s = req ? app.staged.filter(x => x.request_id === req._id) : [];
+  const cnt = c => s.filter(x => x.classification === c).length;
+  const pct = req ? goingAwayPct(req) : 0;
+  const thr = app.integrityPct;
+  const rules = [
+    ["New", "BPL plan code is not active for this quarter", "Draft plan and base mapping. Activated on approval. Start date from the cohort plan year.", "p-new"],
+    ["Continuing", "BPL plan code is already active for this quarter, with no change", "Skipped. Zero writes (AC-17).", "p-skip"],
+    ["Unchanged", "Active and returned by BPL with the same name, carrier and dates", "Skipped. Zero writes. Counted for reconciliation.", "p-skip"],
+    ["Going away", "Active for this quarter but missing from BPL", "Draft end date set on approval: plan-year end, or the fallback date below when BPL cannot supply it.", "p-gone"]
+  ].map(([c, when, write, cls]) => `<tr><td>${pill(cls, c)}</td><td>${esc(when)}</td><td>${esc(write)}</td><td class="muted">${cnt(c)}</td></tr>`).join("");
+  const newMapped = s.filter(x => x.classification === "New" && x.offering_carrier_id).length;
+  const integrity = req
+    ? `<div class="cards"><div class="metric"><span>Going away share</span><b>${pct.toFixed(1)}%</b></div><div class="metric"><span>Threshold</span><b>${thr}%</b></div><div class="metric"><span>Integrity</span><b>${pct > thr ? "Above" : "Within"}</b></div></div>`
+      + (pct > thr ? `<div class="callout">Going-away plans are above the threshold. The preview flags this. Confirm with the business owner before approval.</div>` : "")
+    : `<div class="callout">No setup request yet.</div>`;
+  return head("classify", "Classification of BPL plans against this quarter's active plans, and the data-integrity threshold that flags large going-away sets (PRD 6.3, AC-17 to AC-19).", "offering_benefit_plan (read), Draft staging")
+    + `<div class="card"><div class="grid2"><div class="fld"><label>Setup request</label>${requestSelect("focusSel")}</div><div class="fld"><label>New plans mapped to a carrier</label><div style="padding-top:6px">${req ? `${newMapped} of ${cnt("New")}` : "—"} ${req && cnt("New") > newMapped ? `<a href="#planMap">Map the rest</a>` : ""}</div></div></div></div>`
+    + `<div class="card"><h3>Classification rules</h3><div class="wrap"><table><thead><tr><th>Class</th><th>Rule</th><th>Write</th><th>Plans</th></tr></thead><tbody>${rules}</tbody></table></div></div>`
+    + `<div class="card"><h3>Going-away end date fallback</h3>
+      <div class="help">Going-away plans should come from BPL. If BPL cannot supply them, the business user sets the end date here instead. The fallback applies only to plans BPL does not return.</div>
+      <div class="grid2" style="margin-top:12px"><div class="fld"><label>Fallback end date</label><input type="date" id="gaEnd" value="${esc(app.goingAwayEnd || "")}" ${allowed("config") ? "" : "disabled"}><div class="help">Leave blank to use the plan-year end date.</div></div></div>
+      <div class="actions"><button class="btn btn-p" data-act="saveGa" ${allowed("config") ? "" : "disabled"}>Save fallback</button></div></div>`
+    + `<div class="card"><h3>Data-integrity threshold</h3>${integrity}
+      <div class="grid2" style="margin-top:12px"><div class="fld"><label>Going-away threshold (%)</label><input type="number" id="intPct" min="0" max="100" value="${thr}" ${allowed("config") ? "" : "disabled"}><div class="help">The threshold was fixed at 20% in the first draft. It is now editable by Admin and Business (AC-19). Who owns the setting is open.</div></div></div></div>`;
+}
+
+function activationPage() {
+  const sets = app.requests.filter(r => ACTIVE_STATES.includes(r.status) && r.status !== "Pending");
+  const draftCount = req => app.staged.filter(x => x.request_id === req._id && x.status === "Draft").length;
+  const activeCount = req => app.staged.filter(x => x.request_id === req._id && x.status === "Active").length;
+  const rowsHtml = sets.map(r => `<tr><td>${esc(reqLabel(r))}</td><td>${pill(stateClass(r.status), r.status)}</td><td>${draftCount(r)}</td><td>${activeCount(r)}</td><td>${r.approved_at ? esc(new Date(r.approved_at).toLocaleString()) : "—"}</td><td><a href="#preview">Preview</a></td></tr>`).join("");
+  return head("activation", "Draft records become Active as one set when the reviewer approves. Going-away end dates are applied in the same step. Nothing is Active before approval.", "offering_benefit_plan, offering_base_benefit_plan_mapping")
+    + `<div class="callout">The prototype applies the whole set in one step. A real database transaction, rollback and the cutover mechanism are not modelled (AC-25, AC-26, OI-18). The end-date hold for existing plans is also open (OI-4).</div>`
+    + `<div class="card"><h3>Activation steps</h3><div class="wrap"><table><thead><tr><th>Step</th><th>Action</th><th>Result</th></tr></thead><tbody>
+        <tr><td>Before approval</td><td>Draft records written to staging only</td><td>${pill("p-wait", "Draft")} nothing Active</td></tr>
+        <tr><td>On approve (step 11)</td><td>New plans inserted as Active, base mapping created</td><td>${pill("p-ok", "Active")}</td></tr>
+        <tr><td>On approve (step 13)</td><td>Going-away plans end-dated to plan-year end</td><td>${pill("p-gone", "End-dated")}</td></tr>
+        <tr><td>On approve (step 12)</td><td>Full validation; a failure is loop D</td><td>Failed, no Active set kept as Completed</td></tr>
+      </tbody></table></div></div>`
+    + `<div class="card"><h3>Activated sets (${sets.length})</h3><div class="wrap"><table><thead><tr><th>Exchange · quarter</th><th>Status</th><th>Draft left</th><th>Active</th><th>Approved at</th><th>Screen</th></tr></thead><tbody>${rowsHtml || `<tr><td class="empty" colspan="6">Nothing activated yet.</td></tr>`}</tbody></table></div></div>`;
+}
+
+function failuresPage() {
+  const failed = app.requests.filter(r => r.status === "Failed");
+  const canRetry = allowed("retry");
+  const body = failed.map(r => {
+    const last = [...(r.history || [])].reverse().find(h => h.to === "Failed");
+    const note = last?.note || r.cause || "";
+    const loop = (note.match(/^(Loop [A-D]|AC-13)/) || [])[1] || "—";
+    const waiting = r.retry_after && now() < r.retry_after;
+    return `<tr><td>${esc(reqLabel(r))}</td><td>${pill("p-fail", loop)}</td><td class="muted">${esc(r.cause || "—")}</td><td>${r.retry_count || 0}</td><td>${r.retry_after ? esc(new Date(r.retry_after).toLocaleString()) : "—"}</td><td class="actions"><button class="btn-q" data-act="focus" data-id="${esc(r._id)}">Open</button><button class="btn-q" data-act="retry" data-id="${esc(r._id)}" ${canRetry && !waiting ? "" : "disabled"}>Retry</button></td></tr>`;
+  }).join("");
+  return head("failures", "Every Failed setup request, with its loop and cause. Only Admin can retry (PRD 6.2). A stopped run is retried after the one-day threshold.", "setup request record")
+    + (canRetry ? "" : `<div class="callout">Your role (${esc(ROLES[app.role].label)}) cannot retry. Switch to Admin to retry.</div>`)
+    + `<div class="card"><h3>Failed setups (${failed.length})</h3><div class="wrap"><table><thead><tr><th>Exchange · quarter</th><th>Loop</th><th>Cause</th><th>Retries</th><th>Retry available after</th><th>Actions</th></tr></thead><tbody>${body || `<tr><td class="empty" colspan="6">No failed setups.</td></tr>`}</tbody></table></div>
+      <div class="help">Open question OI-1: a retry currently reuses the same request record. Draft records from the failed run are purged.</div></div>`
+    + `<div class="card"><h3>Loops (PRD 5)</h3><table><tbody>
+        <tr><td><b>A</b> BPL response fails validation</td><td>Cause recorded, zero Draft. Admin retry returns to Pending.</td></tr>
+        <tr><td><b>B</b> Automated Draft check fails</td><td>Fix the data and rerun the checks. The request stays In progress.</td></tr>
+        <tr><td><b>C</b> Reviewer rejects</td><td>Mandatory reason. Failed, Draft cleaned up.</td></tr>
+        <tr><td><b>D</b> Full validation fails</td><td>Fix the plan, mapping or bundle. Failed. Admin retry returns to Pending.</td></tr>
+        <tr><td><b>AC-13</b> Service stopped during a run</td><td>Uncommitted changes are rolled back. Retry after the one-day threshold.</td></tr>
+      </tbody></table></div>`;
+}
+
+// Row counts, key duplicates and orphan foreign keys per table (PRD 6.8, AC-36b). Legacy counts are not available yet.
+function reconcilePage() {
+  const tables = Object.entries(ENT).filter(([, e]) => !e.table.startsWith("Prototype"));
+  let issues = 0;
+  const body = tables.map(([k, e]) => {
+    const data = rows(k);
+    const keyOf = r => e.pk.map(c => r[c]).join("|");
+    const dupes = e.pk ? data.map(keyOf).filter((x, i, a) => a.indexOf(x) !== i).length : null;
+    const orphans = e.fields.filter(f => f.t === "fk").reduce((n, f) => n + data.filter(r => r[f.name] && !refRow(f.ref, r[f.name])).length, 0);
+    const bad = (dupes || 0) + orphans;
+    if (bad) issues++;
+    return `<tr><td>${esc(TITLE[k])}</td><td><code>${esc(e.table)}</code></td><td>${data.length}</td><td>${dupes === null ? "—" : dupes}</td><td>${orphans}</td><td>${pill("p-na", "Not available")}</td><td>${bad ? pill("p-fail", "Issues") : data.length ? pill("p-ok", "Pass") : pill("p-pend", "Empty")}</td></tr>`;
+  }).join("");
+  return head("reconcile", "Reconciliation after the load: row counts, key uniqueness and referential integrity per table (PRD 6.8, AC-36b). Sampled checksums are not modelled.", "all model tables (read-only)")
+    + `<div class="callout ${issues ? "" : "ok"}">${issues ? `${issues} table(s) have duplicate keys or orphan references.` : "No duplicate keys or orphan references in the stored data."} Counts against legacy sources cannot be compared until the sources are named (OI-10, OI-11).</div>`
+    + `<div class="card"><h3>Reconciliation by table</h3><div class="wrap"><table><thead><tr><th>Screen</th><th>Table</th><th>Rows</th><th>Duplicate keys</th><th>Orphan references</th><th>Legacy count</th><th>Result</th></tr></thead><tbody>${body}</tbody></table></div></div>`;
+}
+
+// Static catalogue of the PRD 6.8, AC-35 and AC-36 requirements for the API and PeopleSoft exit. Owners are not named in the PRD.
+const API_REQS = [
+  ["Each migrated endpoint publishes an OpenAPI 3.0 specification", "6.8, AC-36", "Required"],
+  ["Standard HTTP status codes and consistent JSON response structure", "6.8, AC-36", "Required"],
+  ["Pagination and filtering on every list response", "6.8, AC-36", "Required"],
+  ["RFC 7807-compatible error payloads", "6.8, AC-36", "Required"],
+  ["No hidden state change behind a GET request", "6.8", "Required"],
+  ["Unused legacy placeholder fields and oversized responses removed", "6.8, AC-36", "Required"],
+  ["RBAC enforced through the DCP security model", "6.8, AC-36", "Required"],
+  ["Direct PeopleSoft table reads replaced by an owning API or a temporary read-only facade", "AC-35", "Owner: to confirm"],
+  ["Each facade has a named owner and a retirement condition", "AC-35", "Owner: to confirm"],
+  ["Facade retired only after the upstream service is live and parity passes", "AC-35, AC-34", "Open"],
+  ["PeopleSoft writes by Admin and Transactional flows stay with the owning teams", "6.8, AC-35", "Unchanged"]
+];
+function apiCatalogPage() {
+  const reqs = API_REQS.map(([r, src, st]) => `<tr><td>${esc(r)}</td><td class="muted">PRD ${esc(src)}</td><td>${pill(st === "Required" ? "p-ok" : st === "Unchanged" ? "p-pend" : "p-open", st)}</td></tr>`).join("");
+  return head("apiCatalog", "Requirements the migrated Setup APIs and the PeopleSoft exit must meet (PRD 6.8, 7.11). The endpoint list is not designed yet; it belongs to the forward-engineering step.", "API contract and PeopleSoft reads")
+    + `<div class="callout">This prototype reads no PeopleSoft tables. All data is held locally. Owners for each remaining read are not named in the PRD and are shown as to confirm.</div>`
+    + `<div class="card"><h3>DCP standard and exit requirements</h3><div class="wrap"><table><thead><tr><th>Requirement</th><th>Source</th><th>Status</th></tr></thead><tbody>${reqs}</tbody></table></div></div>`;
+}
+
+function render() {
+  const page = location.hash.slice(1) || "flow";
+  if (MOVED[page]) { location.hash = "#" + MOVED[page]; return; }
+  const key = TITLE[page] ? page : "flow";
+  document.querySelectorAll(".side a").forEach(a => a.classList.toggle("on", a.getAttribute("href") === "#" + key));
+  document.getElementById("crumb").textContent = `BSS Setup / ${GROUP[key] ? GROUP[key] + " / " : ""}${TITLE[key]}`;
+  const custom = { flow: flowPage, cohorts: cohortsPage, rules: rulesPage, carrierRules: carrierRulesPage, benefitTypes: benefitTypesPage, access: accessPage, runs: runsPage, scheduler: schedulerPage, preview: previewPage, validation: validationPage, bundleAssign: bundleAssignPage, audit: auditPage, planMap: planMapPage, carrierMap: carrierMapPage, openItems: openItemsPage, bplIntake: bplIntakePage, classify: classifyPage, activation: activationPage, failures: failuresPage, reconcile: reconcilePage, apiCatalog: apiCatalogPage };
+  document.getElementById("content").innerHTML = custom[key] ? custom[key]() : renderEntity(key);
+}
+
+function buildNav() {
+  document.getElementById("nav").innerHTML = NAV.map(g => `<div class="grp">${esc(g.g)}</div>${g.items.map(([k, t]) => `<a href="#${k}">${esc(t)}</a>`).join("")}`).join("");
+  document.getElementById("roleSel").innerHTML = Object.entries(ROLES).map(([k, r]) => `<option value="${k}" ${k === app.role ? "selected" : ""}>${esc(r.label)}</option>`).join("");
+}
+
+document.addEventListener("submit", e => {
+  const form = e.target.closest("form[data-form]");
+  if (!form) return;
+  e.preventDefault();
+  if (form.dataset.form === "cohortPlan") return saveCohortPlan(form);
+  if (form.dataset.form === "offeringPlans") return saveOfferingPlanWithRegion(form);
+  if (form.dataset.form === "ruleSets") return saveRuleSetWithChildren(form);
+  saveRecord(form.dataset.form, form);
+});
+
+document.addEventListener("click", e => {
+  const b = e.target.closest("[data-act]");
+  if (!b || b.disabled) return;
+  const { act, k, id } = b.dataset;
+  if (act === "edit") { if (!requireCan(ENT[k].perm || "config")) return; editing[k] = id; render(); document.querySelector("form[data-form]")?.scrollIntoView({ behavior: "smooth" }); }
+  else if (act === "del") deleteRecord(k, id);
+  else if (act === "cancel") { editing[k] = null; render(); }
+  else if (act === "seed") seedSample();
+  else if (act === "carry") carryForward();
+  else if (act === "create") createRequest();
+  else if (act === "pickup") pickup();
+  else if (act === "callBpl") callBpl();
+  else if (act === "stage") stageDraft();
+  else if (act === "checks") runChecks();
+  else if (act === "stop") simulateStop();
+  else if (act === "approve") approve();
+  else if (act === "reject") reject();
+  else if (act === "retry") retry(id);
+  else if (act === "focus") { app.focus = id; save(); location.hash = "scheduler"; render(); }
+  else if (act === "saveMap") {
+    if (!requireCan("config")) return;
+    const picks = [...document.querySelectorAll("select[data-map]")];
+    picks.forEach(sel => { if (sel.value) app.carrierMap[sel.dataset.map] = sel.value; else delete app.carrierMap[sel.dataset.map]; });
+    commit("Saved carrier-to-plan mapping", `${Object.keys(app.carrierMap).length} plans mapped`, "Read by the scheduler when it creates New plans");
+  }
+  else if (act === "saveGa") {
+    if (!requireCan("config")) return;
+    app.goingAwayEnd = document.getElementById("gaEnd")?.value || "";
+    commit("Saved going-away end date fallback", app.goingAwayEnd || "plan-year end", "Used when BPL cannot supply going-away plans");
+    render();
+  }
+  else if (act === "bsearch") { app.bq = document.getElementById("bq")?.value || ""; app.bpage = 1; save(); render(); }
+  else if (act === "bpage") { app.bpage = Number(b.dataset.p); save(); render(); }
+  else if (act === "bp") toggleBundlePlan(b.dataset.plan);
+  else if (act === "bx") toggleExclusive(b.dataset.plan);
+  else if (act === "bonly") { app.bInBundleOnly = b.checked; app.bpage = 1; save(); render(); }
+  else if (act === "reset") {
+    if (!window.confirm("Reset all prototype data in this browser?")) return;
+    localStorage.removeItem(KEY);
+    app = load(); editing = {};
+    render();
+  }
+});
+
+function toggleBundlePlan(planId) {
+  if (!requireCan("config")) return;
+  if (app.lock) return toast("Scheduler is running. Bundle edits are blocked.", true);
+  const bundle = byId("bundles", app.bundleSel) || rows("bundles")[0];
+  if (!bundle) return toast("Select a bundle first.", true);
+  const plan = byId("offeringPlans", planId);
+  const idx = rows("bundlePlans").findIndex(x => String(x.bundle_id) === String(bundle._id) && x.base_benefit_plan_code === plan.offering_benefit_plan_code);
+  if (idx >= 0) {
+    rows("bundlePlans").splice(idx, 1);
+    commit("Removed plan from bundle", plan.offering_benefit_plan_code, bundle.name);
+  } else {
+    rows("bundlePlans").push({ _id: makeId(), bundle_id: bundle._id, offering_carrier_id: plan.offering_carrier_id, base_benefit_plan_code: plan.offering_benefit_plan_code, benefit_type_code: plan.benefit_type_code, created_by: actor(), created_at: now() });
+    commit("Added plan to bundle", plan.offering_benefit_plan_code, bundle.name);
+  }
+}
+
+function toggleExclusive(planId) {
+  if (!requireCan("config")) return;
+  if (app.lock) return toast("Scheduler is running. Bundle edits are blocked.", true);
+  const plan = byId("offeringPlans", planId);
+  plan.is_bundle_exclusive = !plan.is_bundle_exclusive;
+  commit("Changed bundle-exclusive flag", plan.offering_benefit_plan_code, `is_bundle_exclusive: ${plan.is_bundle_exclusive ? "Yes" : "No"}`);
+}
+
+document.addEventListener("change", e => {
+  const t = e.target;
+  if (t.id === "roleSel") { app.role = t.value; save(); buildNav(); render(); toast(`Now acting as ${ROLES[app.role].label}.`); }
+  else if (t.id === "focusSel") { app.focus = t.value; save(); render(); }
+  else if (t.id === "winSel") { app.selWin = t.value; save(); render(); }
+  else if (t.id === "failMode") { app.failMode = t.value; save(); }
+  else if (t.id === "intPct") { app.integrityPct = Math.min(100, Math.max(0, Number(t.value) || 0)); save(); render(); }
+  else if (t.id === "bundleSel") { app.bundleSel = t.value; save(); render(); }
+  else if (t.id === "bundleCsv") { uploadCsv(t.files[0], "bundle"); t.value = ""; }
+  else if (t.id === "zipCsv") { uploadCsv(t.files[0], "zip"); t.value = ""; }
+});
+
+window.addEventListener("hashchange", () => { editing = {}; render(); });
+buildNav();
+render();
+})();
+</script>
+</body>
+</html>

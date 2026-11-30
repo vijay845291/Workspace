@@ -1,0 +1,240 @@
+{
+  "exchange": "TN-III",
+  "quarter": "Q3",
+  "benefitTypes": [
+    {
+      "code": "MED",
+      "name": "Medical"
+    },
+    {
+      "code": "DEN",
+      "name": "Dental"
+    },
+    {
+      "code": "VIS2",
+      "name": "Vision Plus"
+    }
+  ],
+  "carriers": [
+    {
+      "name": "Kaiser Permanente"
+    },
+    {
+      "name": "Aetna"
+    },
+    {
+      "name": "Cigna"
+    },
+    {
+      "name": "HighMark"
+    },
+    {
+      "name": "Delta Dental"
+    },
+    {
+      "name": "VSP"
+    }
+  ],
+  "plans": [
+    {
+      "planId": "KP-3001",
+      "planName": "Kaiser Gold HMO 2027",
+      "benefitTypeCode": "MED",
+      "carrierName": "Kaiser Permanente",
+      "situs": "CA",
+      "planCategoryCode": "HMO",
+      "widelyAvailable": true,
+      "bundleExclusive": false,
+      "basePlanCode": "B-KP-1001",
+      "basePlanDescription": "Kaiser Gold HMO 2027",
+      "regions": [
+        {
+          "region": "CA-N",
+          "subRegion": null,
+          "mandatory": true
+        }
+      ]
+    },
+    {
+      "planId": "KP-3102",
+      "planName": "Kaiser Nevada HMO",
+      "benefitTypeCode": "MED",
+      "carrierName": "Kaiser Permanente",
+      "situs": "NV",
+      "planCategoryCode": "HMO",
+      "widelyAvailable": true,
+      "bundleExclusive": false,
+      "basePlanCode": "B-KP-1102",
+      "basePlanDescription": "Kaiser Nevada HMO",
+      "regions": [
+        {
+          "region": "NV",
+          "subRegion": null,
+          "mandatory": true
+        }
+      ]
+    },
+    {
+      "planId": "AE-3003",
+      "planName": "Aetna PPO 100",
+      "benefitTypeCode": "MED",
+      "carrierName": "Aetna",
+      "situs": "TX",
+      "planCategoryCode": "PPO",
+      "widelyAvailable": true,
+      "bundleExclusive": false,
+      "basePlanCode": "B-AE-3001",
+      "basePlanDescription": "Aetna PPO 100",
+      "regions": [
+        {
+          "region": "TX",
+          "subRegion": null,
+          "mandatory": true
+        }
+      ]
+    },
+    {
+      "planId": "AE-3301",
+      "planName": "Aetna Open Access EPO",
+      "benefitTypeCode": "MED",
+      "carrierName": "Aetna",
+      "situs": "AZ",
+      "planCategoryCode": "EPO",
+      "widelyAvailable": true,
+      "bundleExclusive": false,
+      "basePlanCode": "B-AE-3301",
+      "basePlanDescription": "Aetna Open Access EPO",
+      "regions": [
+        {
+          "region": "AZ",
+          "subRegion": null,
+          "mandatory": true
+        }
+      ]
+    },
+    {
+      "planId": "CI-8001",
+      "planName": "Cigna OAP 1500",
+      "benefitTypeCode": "MED",
+      "carrierName": "Cigna",
+      "situs": "TN",
+      "planCategoryCode": "PPO",
+      "widelyAvailable": true,
+      "bundleExclusive": false,
+      "basePlanCode": "B-CI-8001",
+      "basePlanDescription": "Cigna OAP 1500",
+      "regions": [
+        {
+          "region": "TN",
+          "subRegion": null,
+          "mandatory": true
+        },
+        {
+          "region": "GA",
+          "subRegion": null,
+          "mandatory": false
+        }
+      ]
+    },
+    {
+      "planId": "CI-8002",
+      "planName": "Cigna HSA 3500",
+      "benefitTypeCode": "MED",
+      "carrierName": "Cigna",
+      "situs": "TN",
+      "planCategoryCode": "HSA",
+      "widelyAvailable": true,
+      "bundleExclusive": false,
+      "basePlanCode": "B-CI-8002",
+      "basePlanDescription": "Cigna HSA 3500",
+      "regions": [
+        {
+          "region": "TN",
+          "subRegion": null,
+          "mandatory": true
+        }
+      ]
+    },
+    {
+      "planId": "HM-3001",
+      "planName": "HighMark PPO",
+      "benefitTypeCode": "MED",
+      "carrierName": "HighMark",
+      "situs": "PA",
+      "planCategoryCode": "PPO",
+      "widelyAvailable": true,
+      "bundleExclusive": false,
+      "basePlanCode": "B-HM-6001",
+      "basePlanDescription": "HighMark PPO",
+      "regions": [
+        {
+          "region": "PA-W",
+          "subRegion": null,
+          "mandatory": true
+        },
+        {
+          "region": "PA-C",
+          "subRegion": null,
+          "mandatory": false
+        }
+      ]
+    },
+    {
+      "planId": "HM-6002",
+      "planName": "HighMark HMO Value",
+      "benefitTypeCode": "MED",
+      "carrierName": "HighMark",
+      "situs": "PA",
+      "planCategoryCode": "HMO",
+      "widelyAvailable": true,
+      "bundleExclusive": false,
+      "basePlanCode": "B-HM-6002",
+      "basePlanDescription": "HighMark HMO Value",
+      "regions": [
+        {
+          "region": "PA-W",
+          "subRegion": null,
+          "mandatory": true
+        }
+      ]
+    },
+    {
+      "planId": "DD-3001",
+      "planName": "Delta Dental Select",
+      "benefitTypeCode": "DEN",
+      "carrierName": "Delta Dental",
+      "situs": "TX",
+      "planCategoryCode": "DPPO",
+      "widelyAvailable": true,
+      "bundleExclusive": false,
+      "basePlanCode": "B-DD-4001",
+      "basePlanDescription": "Delta Dental Select",
+      "regions": [
+        {
+          "region": "TX",
+          "subRegion": null,
+          "mandatory": true
+        }
+      ]
+    },
+    {
+      "planId": "VS-3101",
+      "planName": "VSP Vision Plus",
+      "benefitTypeCode": "VIS2",
+      "carrierName": "VSP",
+      "situs": "TX",
+      "planCategoryCode": "VIS",
+      "widelyAvailable": true,
+      "bundleExclusive": false,
+      "basePlanCode": "B-VS-5101",
+      "basePlanDescription": "VSP Vision Plus",
+      "regions": [
+        {
+          "region": "TX",
+          "subRegion": null,
+          "mandatory": true
+        }
+      ]
+    }
+  ]
+}

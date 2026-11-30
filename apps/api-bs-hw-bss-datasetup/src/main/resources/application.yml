@@ -1,0 +1,55 @@
+spring:
+  application:
+    name: api-bs-hw-bss-datasetup
+  jpa:
+    open-in-view: false
+  liquibase:
+    change-log: classpath:db/changelog/db.changelog-master.yaml
+    contexts: demo
+  jackson:
+    default-property-inclusion: non_null
+
+server:
+  servlet:
+    context-path: /api-bs-hw-bss-datasetup
+
+management.endpoints.web.exposure.include: health,info
+
+# TDD 13.5
+bss:
+  setup:
+    business-timezone: UTC
+    scheduler:
+      poll-interval: PT5M
+      stale-threshold: PT24H
+    bpl:
+      mock-fixture-location: classpath:mock-bpl/
+      mock-behaviour: NORMAL
+    snapshot-dir: ./target/bpl-snapshots
+    event-topic-prefix: hw-bss-setup
+    checks:
+      going-away-warn-percent: 10
+      plan-count-change-percent: 10
+      statement-timeout: PT30S
+      required-rule-keys: []
+      required-bundle-benefit-types: [MED]
+      nightly-cron: "0 0 2 * * *"
+
+---
+spring:
+  config.activate.on-profile: local
+  datasource:
+    url: jdbc:h2:file:./target/localdb/bss;MODE=MySQL;DATABASE_TO_LOWER=TRUE
+    username: sa
+  h2.console.enabled: true
+  liquibase.contexts: demo
+bss.setup.scheduler.poll-interval: PT15S
+
+---
+spring:
+  config.activate.on-profile: mysql
+  datasource:
+    url: jdbc:mysql://localhost:3306/bss_setup
+    username: ${DB_USER:bss}
+    password: ${DB_PASSWORD:bss}
+  liquibase.contexts: demo

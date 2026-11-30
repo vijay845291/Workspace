@@ -1,0 +1,5266 @@
+openapi: 3.1.0
+info:
+  title: BSS Data Setup API
+  description: "Yearly BSS benefit-plan data setup: renewal windows, setup workflow,\
+    \ plan-year configuration, validation and the live offering. Errors are RFC 7807\
+    \ problems."
+  version: v1
+servers:
+- url: http://localhost:8080/api-bs-hw-bss-datasetup
+  description: Generated server url
+security:
+- X-User-Id: []
+  X-User-Role: []
+paths:
+  /v1/setup/rules/carrier-rules/{carrierRuleId}/primary-carriers:
+    put:
+      tags:
+      - rules-controller
+      operationId: setPrimaryCarriers
+      parameters:
+      - name: carrierRuleId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - name: setupId
+        in: query
+        required: true
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PrimaryCarriersRequest"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CarrierRuleView"
+  /v1/setup/plan-mapping/going-away/{planCode}:
+    put:
+      tags:
+      - plan-mapping-controller
+      operationId: decide
+      parameters:
+      - name: planCode
+        in: path
+        required: true
+        schema:
+          type: string
+          maxLength: 24
+          minLength: 0
+      - name: setupId
+        in: query
+        required: true
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GoingAwayDecisionRequest"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/GoingAwayPlanView"
+    delete:
+      tags:
+      - plan-mapping-controller
+      operationId: remove
+      parameters:
+      - name: planCode
+        in: path
+        required: true
+        schema:
+          type: string
+          maxLength: 24
+          minLength: 0
+      - name: setupId
+        in: query
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "204":
+          description: No Content
+  /v1/setup/bundle/{bundleId}/quarters/{quarterId}/naics-codes:
+    put:
+      tags:
+      - bundle-controller
+      operationId: setNaicsCodes
+      parameters:
+      - name: bundleId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - name: quarterId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - name: setupId
+        in: query
+        required: true
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NaicsCodesRequest"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/Quarter"
+  /v1/setup/bundle/{bundleId}/disability-options:
+    put:
+      tags:
+      - bundle-controller
+      operationId: setDisabilityOptions
+      parameters:
+      - name: bundleId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - name: setupId
+        in: query
+        required: true
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DisabilityOptionsRequest"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/BundleView"
+  /v1/setup/bundle/{bundleId}/default-plans:
+    put:
+      tags:
+      - bundle-controller
+      operationId: setDefaultPlans
+      parameters:
+      - name: bundleId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - name: setupId
+        in: query
+        required: true
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DefaultPlansRequest"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/BundleView"
+  /v1/setup/benefit-types/{code}/mapping:
+    put:
+      tags:
+      - benefit-type-controller
+      operationId: map
+      parameters:
+      - name: code
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: setupId
+        in: query
+        required: true
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MappingRequest"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/BenefitTypeView"
+  /v1/setup:
+    get:
+      tags:
+      - setup-controller
+      operationId: list
+      parameters:
+      - name: exchange
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: quarter
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: planYear
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          maximum: 9999
+          minimum: 1000
+      - name: status
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - PENDING
+          - IN_PROGRESS
+          - MAPPING
+          - CONFIGURING
+          - AWAITING_APPROVAL
+          - ACTIVATING
+          - COMPLETED
+          - RETURNED
+          - FAILED
+          - CANCELLED
+      - name: pageable
+        in: query
+        required: true
+        schema:
+          $ref: "#/components/schemas/Pageable"
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/PageResponseSetupView"
+    post:
+      tags:
+      - setup-controller
+      operationId: create
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateRequest"
+        required: true
+      responses:
+        "201":
+          description: Created
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/SetupView"
+  /v1/setup/{setupId}/transitions:
+    post:
+      tags:
+      - setup-controller
+      operationId: transition
+      parameters:
+      - name: setupId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TransitionRequest"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/SetupView"
+  /v1/setup/windows:
+    get:
+      tags:
+      - window-controller
+      operationId: list_1
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/WindowView"
+    post:
+      tags:
+      - window-controller
+      operationId: create_1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WindowRequest"
+        required: true
+      responses:
+        "201":
+          description: Created
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/WindowView"
+  /v1/setup/validation/runs:
+    get:
+      tags:
+      - validation-controller
+      operationId: runs
+      parameters:
+      - name: setupId
+        in: query
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 50
+          maximum: 200
+          minimum: 1
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/RunSummary"
+    post:
+      tags:
+      - validation-controller
+      operationId: run
+      parameters:
+      - name: setupId
+        in: query
+        required: true
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RunRequest"
+        required: true
+      responses:
+        "201":
+          description: Created
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/Report"
+  /v1/setup/validation-rules:
+    get:
+      tags:
+      - validation-rule-controller
+      operationId: list_2
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/RuleView"
+    post:
+      tags:
+      - validation-rule-controller
+      operationId: create_2
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RuleInput"
+        required: true
+      responses:
+        "201":
+          description: Created
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/Rule"
+  /v1/setup/validation-rules/test-runs:
+    post:
+      tags:
+      - validation-rule-controller
+      operationId: test
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RuleTestRun"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CheckResult"
+  /v1/setup/supplements/voluntary-plan-types:
+    get:
+      tags:
+      - supplement-controller
+      operationId: voluntaryPlanTypes
+      parameters:
+      - name: setupId
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+      - name: exchange
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: quarter
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: planYear
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          maximum: 9999
+          minimum: 1000
+      - name: ruleSetId
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/VoluntaryPlanTypeView"
+    post:
+      tags:
+      - supplement-controller
+      operationId: createVoluntaryPlanType
+      parameters:
+      - name: setupId
+        in: query
+        required: true
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/VoluntaryPlanTypeRequest"
+        required: true
+      responses:
+        "201":
+          description: Created
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/VoluntaryPlanTypeView"
+  /v1/setup/supplements/excess-options:
+    get:
+      tags:
+      - supplement-controller
+      operationId: excessOptions
+      parameters:
+      - name: setupId
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+      - name: exchange
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: quarter
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: planYear
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          maximum: 9999
+          minimum: 1000
+      - name: ruleSetId
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ExcessOptionView"
+    post:
+      tags:
+      - supplement-controller
+      operationId: createExcessOption
+      parameters:
+      - name: setupId
+        in: query
+        required: true
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ExcessOptionRequest"
+        required: true
+      responses:
+        "201":
+          description: Created
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ExcessOptionView"
+  /v1/setup/rules/rule-sets:
+    get:
+      tags:
+      - rules-controller
+      operationId: ruleSets
+      parameters:
+      - name: setupId
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+      - name: exchange
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: quarter
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: planYear
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          maximum: 9999
+          minimum: 1000
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/RuleSetView"
+    post:
+      tags:
+      - rules-controller
+      operationId: createRuleSet
+      parameters:
+      - name: setupId
+        in: query
+        required: true
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RuleSetRequest"
+        required: true
+      responses:
+        "201":
+          description: Created
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/RuleSetView"
+  /v1/setup/rules/rule-sets/{ruleSetId}/flags:
+    post:
+      tags:
+      - rules-controller
+      operationId: addFlag
+      parameters:
+      - name: ruleSetId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - name: setupId
+        in: query
+        required: true
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RuleFlagRequest"
+        required: true
+      responses:
+        "201":
+          description: Created
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/Flag"
+  /v1/setup/rules/rule-sets/{ruleSetId}/configs:
+    post:
+      tags:
+      - rules-controller
+      operationId: addConfig
+      parameters:
+      - name: ruleSetId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - name: setupId
+        in: query
+        required: true
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RuleConfigRequest"
+        required: true
+      responses:
+        "201":
+          description: Created
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/Config"
+  /v1/setup/rules/carrier-rules:
+    get:
+      tags:
+      - rules-controller
+      operationId: carrierRules
+      parameters:
+      - name: setupId
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+      - name: exchange
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: quarter
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: planYear
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          maximum: 9999
+          minimum: 1000
+      - name: ruleSetId
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+      - name: carrierId
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+      - name: benefitTypeCode
+        in: query
+        required: false
+        schema:
+          type: string
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/CarrierRuleView"
+    post:
+      tags:
+      - rules-controller
+      operationId: createCarrierRule
+      parameters:
+      - name: setupId
+        in: query
+        required: true
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CarrierRuleRequest"
+        required: true
+      responses:
+        "201":
+          description: Created
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CarrierRuleView"
+  /v1/setup/plan-mapping/new/base-plans/import:
+    post:
+      tags:
+      - plan-mapping-controller
+      operationId: importBasePlans
+      parameters:
+      - name: setupId
+        in: query
+        required: true
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                file:
+                  type: string
+                  format: binary
+              required:
+              - file
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/UploadResult"
+  /v1/setup/plan-mapping/going-away:
+    get:
+      tags:
+      - plan-mapping-controller
+      operationId: goingAway
+      parameters:
+      - name: setupId
+        in: query
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - name: decision
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - PENDING
+          - CONFIRMED
+          - KEPT
+      - name: search
+        in: query
+        required: false
+        schema:
+          type: string
+          maxLength: 100
+          minLength: 0
+      - name: pageable
+        in: query
+        required: true
+        schema:
+          $ref: "#/components/schemas/Pageable"
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/PageResponseGoingAwayPlanView"
+    post:
+      tags:
+      - plan-mapping-controller
+      operationId: endPlans
+      parameters:
+      - name: setupId
+        in: query
+        required: true
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EndPlansRequest"
+        required: true
+      responses:
+        "201":
+          description: Created
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/GoingAwayPlanView"
+    patch:
+      tags:
+      - plan-mapping-controller
+      operationId: decideMany
+      parameters:
+      - name: setupId
+        in: query
+        required: true
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GoingAwayDecisionRequest"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/GoingAwayPlanView"
+  /v1/setup/life-disability/options:
+    get:
+      tags:
+      - life-disability-controller
+      operationId: list_3
+      parameters:
+      - name: setupId
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+      - name: exchange
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: quarter
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: planYear
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          maximum: 9999
+          minimum: 1000
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/DisabilityOptionView"
+    post:
+      tags:
+      - life-disability-controller
+      operationId: create_3
+      parameters:
+      - name: setupId
+        in: query
+        required: true
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DisabilityOptionRequest"
+        required: true
+      responses:
+        "201":
+          description: Created
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/DisabilityOptionView"
+  /v1/setup/life-disability/options/{optionId}/plans:
+    post:
+      tags:
+      - life-disability-controller
+      operationId: addPlan
+      parameters:
+      - name: optionId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - name: setupId
+        in: query
+        required: true
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DisabilityOptionPlanRequest"
+        required: true
+      responses:
+        "201":
+          description: Created
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/Plan"
+  /v1/setup/cohort:
+    get:
+      tags:
+      - cohort-controller
+      operationId: list_4
+      parameters:
+      - name: setupId
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+      - name: exchange
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: quarter
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: planYear
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          maximum: 9999
+          minimum: 1000
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/CohortView"
+    post:
+      tags:
+      - cohort-controller
+      operationId: create_4
+      parameters:
+      - name: setupId
+        in: query
+        required: true
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CohortRequest"
+        required: true
+      responses:
+        "201":
+          description: Created
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CohortView"
+  /v1/setup/cohort/{cohortId}/plan-years:
+    post:
+      tags:
+      - cohort-controller
+      operationId: addPlanYear
+      parameters:
+      - name: cohortId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - name: setupId
+        in: query
+        required: true
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PlanYearRequest"
+        required: true
+      responses:
+        "201":
+          description: Created
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/PlanYear"
+  /v1/setup/carrier:
+    get:
+      tags:
+      - carrier-controller
+      operationId: list_5
+      parameters:
+      - name: setupId
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+      - name: exchange
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: quarter
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: planYear
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          maximum: 9999
+          minimum: 1000
+      - name: bplCarrier
+        in: query
+        required: false
+        schema:
+          type: string
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/CarrierView"
+    post:
+      tags:
+      - carrier-controller
+      operationId: create_5
+      parameters:
+      - name: setupId
+        in: query
+        required: true
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CarrierRequest"
+        required: true
+      responses:
+        "201":
+          description: Created
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CarrierView"
+  /v1/setup/carrier/{carrierId}/availability:
+    get:
+      tags:
+      - carrier-controller
+      operationId: availability
+      parameters:
+      - name: carrierId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - name: setupId
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+      - name: asOf
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/AvailabilityView"
+    post:
+      tags:
+      - carrier-controller
+      operationId: addAvailability
+      parameters:
+      - name: carrierId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - name: setupId
+        in: query
+        required: true
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AvailabilityRequest"
+        required: true
+      responses:
+        "201":
+          description: Created
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/AvailabilityView"
+  /v1/setup/carrier/availability/import:
+    post:
+      tags:
+      - carrier-controller
+      operationId: importAvailability
+      parameters:
+      - name: setupId
+        in: query
+        required: true
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                file:
+                  type: string
+                  format: binary
+              required:
+              - file
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/UploadResult"
+  /v1/setup/bundle:
+    get:
+      tags:
+      - bundle-controller
+      operationId: list_6
+      parameters:
+      - name: setupId
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+      - name: exchange
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: quarter
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: planYear
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          maximum: 9999
+          minimum: 1000
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/BundleView"
+    post:
+      tags:
+      - bundle-controller
+      operationId: create_6
+      parameters:
+      - name: setupId
+        in: query
+        required: true
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BundleRequest"
+        required: true
+      responses:
+        "201":
+          description: Created
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/BundleView"
+  /v1/setup/bundle/{bundleId}/quarters:
+    post:
+      tags:
+      - bundle-controller
+      operationId: addQuarter
+      parameters:
+      - name: bundleId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - name: setupId
+        in: query
+        required: true
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BundleQuarterRequest"
+        required: true
+      responses:
+        "201":
+          description: Created
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/Quarter"
+  /v1/setup/bundle/{bundleId}/plans:
+    get:
+      tags:
+      - bundle-controller
+      operationId: plans
+      parameters:
+      - name: bundleId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - name: setupId
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+      - name: exchange
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: quarter
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: planYear
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          maximum: 9999
+          minimum: 1000
+      - name: search
+        in: query
+        required: false
+        schema:
+          type: string
+          maxLength: 100
+          minLength: 0
+      - name: benefitTypeCode
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: pageable
+        in: query
+        required: true
+        schema:
+          $ref: "#/components/schemas/Pageable"
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/PageResponseBundlePlanView"
+    post:
+      tags:
+      - bundle-controller
+      operationId: addPlan_1
+      parameters:
+      - name: bundleId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - name: setupId
+        in: query
+        required: true
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BundlePlanRequest"
+        required: true
+      responses:
+        "201":
+          description: Created
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/BundlePlanView"
+  /v1/setup/bundle/plans/import:
+    post:
+      tags:
+      - bundle-controller
+      operationId: importPlans
+      parameters:
+      - name: setupId
+        in: query
+        required: true
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                file:
+                  type: string
+                  format: binary
+              required:
+              - file
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/UploadResult"
+  /v1/setup/benefit-types:
+    get:
+      tags:
+      - benefit-type-controller
+      operationId: list_7
+      parameters:
+      - name: setupId
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/BenefitTypeView"
+    post:
+      tags:
+      - benefit-type-controller
+      operationId: create_7
+      parameters:
+      - name: setupId
+        in: query
+        required: true
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NewBenefitType"
+        required: true
+      responses:
+        "201":
+          description: Created
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/BenefitTypeView"
+  /v1/setup/windows/{windowId}:
+    patch:
+      tags:
+      - window-controller
+      operationId: changeDates
+      parameters:
+      - name: windowId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DatesRequest"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/WindowView"
+  /v1/setup/validation-rules/{ruleId}:
+    get:
+      tags:
+      - validation-rule-controller
+      operationId: get
+      parameters:
+      - name: ruleId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: "[A-Z]{3}-\\d{2}"
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/RuleView"
+    patch:
+      tags:
+      - validation-rule-controller
+      operationId: change
+      parameters:
+      - name: ruleId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: "[A-Z]{3}-\\d{2}"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RuleChange"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/Rule"
+  /v1/setup/supplements/voluntary-plan-types/{typeId}:
+    delete:
+      tags:
+      - supplement-controller
+      operationId: removeVoluntaryPlanType
+      parameters:
+      - name: typeId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - name: setupId
+        in: query
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "204":
+          description: No Content
+    patch:
+      tags:
+      - supplement-controller
+      operationId: changeVoluntaryPlanType
+      parameters:
+      - name: typeId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - name: setupId
+        in: query
+        required: true
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/VoluntaryPlanTypeRequest"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/VoluntaryPlanTypeView"
+  /v1/setup/supplements/excess-options/{optionId}:
+    delete:
+      tags:
+      - supplement-controller
+      operationId: removeExcessOption
+      parameters:
+      - name: optionId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - name: setupId
+        in: query
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "204":
+          description: No Content
+    patch:
+      tags:
+      - supplement-controller
+      operationId: changeExcessOption
+      parameters:
+      - name: optionId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - name: setupId
+        in: query
+        required: true
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ExcessOptionRequest"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ExcessOptionView"
+  /v1/setup/rules/rule-sets/{ruleSetId}/flags/{flagId}:
+    delete:
+      tags:
+      - rules-controller
+      operationId: removeFlag
+      parameters:
+      - name: ruleSetId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - name: flagId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - name: setupId
+        in: query
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "204":
+          description: No Content
+    patch:
+      tags:
+      - rules-controller
+      operationId: changeFlag
+      parameters:
+      - name: ruleSetId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - name: flagId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - name: setupId
+        in: query
+        required: true
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RuleFlagRequest"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/Flag"
+  /v1/setup/rules/rule-sets/{ruleSetId}/configs/{configId}:
+    delete:
+      tags:
+      - rules-controller
+      operationId: removeConfig
+      parameters:
+      - name: ruleSetId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - name: configId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - name: setupId
+        in: query
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "204":
+          description: No Content
+    patch:
+      tags:
+      - rules-controller
+      operationId: changeConfig
+      parameters:
+      - name: ruleSetId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - name: configId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - name: setupId
+        in: query
+        required: true
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RuleConfigRequest"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/Config"
+  /v1/setup/rules/carrier-rules/{carrierRuleId}:
+    get:
+      tags:
+      - rules-controller
+      operationId: carrierRule
+      parameters:
+      - name: carrierRuleId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - name: setupId
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+      - name: exchange
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: quarter
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: planYear
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          maximum: 9999
+          minimum: 1000
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CarrierRuleView"
+    delete:
+      tags:
+      - rules-controller
+      operationId: removeCarrierRule
+      parameters:
+      - name: carrierRuleId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - name: setupId
+        in: query
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "204":
+          description: No Content
+    patch:
+      tags:
+      - rules-controller
+      operationId: changeCarrierRule
+      parameters:
+      - name: carrierRuleId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - name: setupId
+        in: query
+        required: true
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CarrierRuleRequest"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CarrierRuleView"
+  /v1/setup/plan-mapping/new:
+    get:
+      tags:
+      - plan-mapping-controller
+      operationId: newPlans
+      parameters:
+      - name: setupId
+        in: query
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - name: search
+        in: query
+        required: false
+        schema:
+          type: string
+          maxLength: 100
+          minLength: 0
+      - name: withoutCarrier
+        in: query
+        required: false
+        schema:
+          type: boolean
+          default: false
+      - name: pageable
+        in: query
+        required: true
+        schema:
+          $ref: "#/components/schemas/Pageable"
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/PageResponseNewPlanView"
+    patch:
+      tags:
+      - plan-mapping-controller
+      operationId: changeNewPlans
+      parameters:
+      - name: setupId
+        in: query
+        required: true
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PlanBulkChange"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/NewPlanView"
+  /v1/setup/plan-mapping/new/{planCode}:
+    get:
+      tags:
+      - plan-mapping-controller
+      operationId: newPlan
+      parameters:
+      - name: planCode
+        in: path
+        required: true
+        schema:
+          type: string
+          maxLength: 24
+          minLength: 0
+      - name: setupId
+        in: query
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/NewPlanView"
+    patch:
+      tags:
+      - plan-mapping-controller
+      operationId: changeNewPlan
+      parameters:
+      - name: planCode
+        in: path
+        required: true
+        schema:
+          type: string
+          maxLength: 24
+          minLength: 0
+      - name: setupId
+        in: query
+        required: true
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PlanChange"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/NewPlanView"
+  /v1/setup/plan-mapping/continue/{planCode}:
+    get:
+      tags:
+      - plan-mapping-controller
+      operationId: continuingPlan
+      parameters:
+      - name: planCode
+        in: path
+        required: true
+        schema:
+          type: string
+          maxLength: 24
+          minLength: 0
+      - name: setupId
+        in: query
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ContinuingPlanView"
+    patch:
+      tags:
+      - plan-mapping-controller
+      operationId: rename
+      parameters:
+      - name: planCode
+        in: path
+        required: true
+        schema:
+          type: string
+          maxLength: 24
+          minLength: 0
+      - name: setupId
+        in: query
+        required: true
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RenameRequest"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ContinuingPlanView"
+  /v1/setup/life-disability/options/{optionId}:
+    get:
+      tags:
+      - life-disability-controller
+      operationId: get_1
+      parameters:
+      - name: optionId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - name: setupId
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+      - name: exchange
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: quarter
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: planYear
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          maximum: 9999
+          minimum: 1000
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/DisabilityOptionView"
+    delete:
+      tags:
+      - life-disability-controller
+      operationId: remove_1
+      parameters:
+      - name: optionId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - name: setupId
+        in: query
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "204":
+          description: No Content
+    patch:
+      tags:
+      - life-disability-controller
+      operationId: change_1
+      parameters:
+      - name: optionId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - name: setupId
+        in: query
+        required: true
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DisabilityOptionRequest"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/DisabilityOptionView"
+  /v1/setup/life-disability/options/{optionId}/plans/{planId}:
+    delete:
+      tags:
+      - life-disability-controller
+      operationId: removePlan
+      parameters:
+      - name: optionId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - name: planId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - name: setupId
+        in: query
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "204":
+          description: No Content
+    patch:
+      tags:
+      - life-disability-controller
+      operationId: changePlan
+      parameters:
+      - name: optionId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - name: planId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - name: setupId
+        in: query
+        required: true
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DisabilityOptionPlanRequest"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/Plan"
+  /v1/setup/cohort/{cohortId}:
+    delete:
+      tags:
+      - cohort-controller
+      operationId: remove_2
+      parameters:
+      - name: cohortId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - name: setupId
+        in: query
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "204":
+          description: No Content
+    patch:
+      tags:
+      - cohort-controller
+      operationId: change_2
+      parameters:
+      - name: cohortId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - name: setupId
+        in: query
+        required: true
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CohortRequest"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CohortView"
+  /v1/setup/cohort/{cohortId}/plan-years/{planYearId}:
+    delete:
+      tags:
+      - cohort-controller
+      operationId: removePlanYear
+      parameters:
+      - name: cohortId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - name: planYearId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - name: setupId
+        in: query
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "204":
+          description: No Content
+    patch:
+      tags:
+      - cohort-controller
+      operationId: changePlanYear
+      parameters:
+      - name: cohortId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - name: planYearId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - name: setupId
+        in: query
+        required: true
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PlanYearRequest"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/PlanYear"
+  /v1/setup/carrier/{carrierId}:
+    get:
+      tags:
+      - carrier-controller
+      operationId: get_2
+      parameters:
+      - name: carrierId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - name: setupId
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CarrierView"
+    delete:
+      tags:
+      - carrier-controller
+      operationId: remove_3
+      parameters:
+      - name: carrierId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - name: setupId
+        in: query
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "204":
+          description: No Content
+    patch:
+      tags:
+      - carrier-controller
+      operationId: change_3
+      parameters:
+      - name: carrierId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - name: setupId
+        in: query
+        required: true
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CarrierRequest"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CarrierView"
+  /v1/setup/bundle/{bundleId}:
+    get:
+      tags:
+      - bundle-controller
+      operationId: get_3
+      parameters:
+      - name: bundleId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - name: setupId
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+      - name: exchange
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: quarter
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: planYear
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          maximum: 9999
+          minimum: 1000
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/BundleView"
+    delete:
+      tags:
+      - bundle-controller
+      operationId: remove_4
+      parameters:
+      - name: bundleId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - name: setupId
+        in: query
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "204":
+          description: No Content
+    patch:
+      tags:
+      - bundle-controller
+      operationId: change_4
+      parameters:
+      - name: bundleId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - name: setupId
+        in: query
+        required: true
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BundleRequest"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/BundleView"
+  /v1/setup/bundle/{bundleId}/quarters/{quarterId}:
+    delete:
+      tags:
+      - bundle-controller
+      operationId: removeQuarter
+      parameters:
+      - name: bundleId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - name: quarterId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - name: setupId
+        in: query
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "204":
+          description: No Content
+    patch:
+      tags:
+      - bundle-controller
+      operationId: changeQuarter
+      parameters:
+      - name: bundleId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - name: quarterId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - name: setupId
+        in: query
+        required: true
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BundleQuarterRequest"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/Quarter"
+  /v1/setup/bundle/{bundleId}/plans/{planId}:
+    delete:
+      tags:
+      - bundle-controller
+      operationId: removePlan_1
+      parameters:
+      - name: bundleId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - name: planId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - name: setupId
+        in: query
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "204":
+          description: No Content
+    patch:
+      tags:
+      - bundle-controller
+      operationId: changePlan_1
+      parameters:
+      - name: bundleId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - name: planId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - name: setupId
+        in: query
+        required: true
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BundlePlanRequest"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/BundlePlanView"
+  /v1/setup/{setupId}:
+    get:
+      tags:
+      - setup-controller
+      operationId: get_4
+      parameters:
+      - name: setupId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/SetupView"
+  /v1/setup/{setupId}/phase-history:
+    get:
+      tags:
+      - setup-controller
+      operationId: phaseHistory
+      parameters:
+      - name: setupId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/PhaseChange"
+  /v1/setup/{setupId}/load-summary:
+    get:
+      tags:
+      - setup-controller
+      operationId: loadSummary
+      parameters:
+      - name: setupId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/LoadSummaryView"
+  /v1/setup/validation/runs/{runId}:
+    get:
+      tags:
+      - validation-controller
+      operationId: run_1
+      parameters:
+      - name: runId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/RunDetail"
+  /v1/setup/validation/checks:
+    get:
+      tags:
+      - validation-controller
+      operationId: checks
+      parameters:
+      - name: setupId
+        in: query
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - name: phase
+        in: query
+        required: true
+        schema:
+          type: string
+          enum:
+          - P01
+          - P02
+          - P03
+          - P04
+          - P05
+          - P06
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/Report"
+  /v1/setup/rules/rule-sets/{ruleSetId}:
+    get:
+      tags:
+      - rules-controller
+      operationId: ruleSet
+      parameters:
+      - name: ruleSetId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - name: setupId
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+      - name: exchange
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: quarter
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: planYear
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          maximum: 9999
+          minimum: 1000
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/RuleSetView"
+    delete:
+      tags:
+      - rules-controller
+      operationId: removeRuleSet
+      parameters:
+      - name: ruleSetId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - name: setupId
+        in: query
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "204":
+          description: No Content
+  /v1/setup/reports/validation:
+    get:
+      tags:
+      - report-controller
+      operationId: validation
+      parameters:
+      - name: setupId
+        in: query
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/Report"
+  /v1/setup/reports/reconciliation:
+    get:
+      tags:
+      - report-controller
+      operationId: reconciliation
+      parameters:
+      - name: setupId
+        in: query
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/Report"
+  /v1/setup/reports/preview:
+    get:
+      tags:
+      - report-controller
+      operationId: preview
+      parameters:
+      - name: setupId
+        in: query
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/Preview"
+  /v1/setup/reports/cancellation:
+    get:
+      tags:
+      - report-controller
+      operationId: cancellation
+      parameters:
+      - name: setupId
+        in: query
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CancelReport"
+  /v1/setup/plan-mapping/summary:
+    get:
+      tags:
+      - plan-mapping-controller
+      operationId: summary
+      parameters:
+      - name: setupId
+        in: query
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/PlanMappingSummary"
+  /v1/setup/plan-mapping/continue:
+    get:
+      tags:
+      - plan-mapping-controller
+      operationId: continuingPlans
+      parameters:
+      - name: setupId
+        in: query
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - name: search
+        in: query
+        required: false
+        schema:
+          type: string
+          maxLength: 100
+          minLength: 0
+      - name: renamed
+        in: query
+        required: false
+        schema:
+          type: boolean
+          default: false
+      - name: pageable
+        in: query
+        required: true
+        schema:
+          $ref: "#/components/schemas/Pageable"
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/PageResponseContinuingPlanView"
+  /v1/setup/offering:
+    get:
+      tags:
+      - offering-controller
+      operationId: offerings
+      parameters:
+      - name: planYear
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          maximum: 9999
+          minimum: 1000
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/Offerings"
+  /v1/setup/live-plans:
+    get:
+      tags:
+      - live-plan-controller
+      operationId: list_8
+      parameters:
+      - name: exchange
+        in: query
+        required: true
+        schema:
+          type: string
+      - name: quarter
+        in: query
+        required: true
+        schema:
+          type: string
+      - name: planYear
+        in: query
+        required: true
+        schema:
+          type: integer
+          format: int32
+          maximum: 9999
+          minimum: 1000
+      - name: search
+        in: query
+        required: false
+        schema:
+          type: string
+          maxLength: 100
+          minLength: 0
+      - name: pageable
+        in: query
+        required: true
+        schema:
+          $ref: "#/components/schemas/Pageable"
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/PageResponseOfferedPlanView"
+  /v1/setup/live-plans/{planCode}:
+    get:
+      tags:
+      - live-plan-controller
+      operationId: get_5
+      parameters:
+      - name: planCode
+        in: path
+        required: true
+        schema:
+          type: string
+          maxLength: 24
+          minLength: 0
+      - name: exchange
+        in: query
+        required: true
+        schema:
+          type: string
+      - name: quarter
+        in: query
+        required: true
+        schema:
+          type: string
+      - name: planYear
+        in: query
+        required: true
+        schema:
+          type: integer
+          format: int32
+          maximum: 9999
+          minimum: 1000
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/OfferedPlanView"
+  /v1/setup/carrier-mapping:
+    get:
+      tags:
+      - carrier-mapping-controller
+      operationId: list_9
+      parameters:
+      - name: setupId
+        in: query
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/CarrierMappingView"
+  /v1/setup/audit:
+    get:
+      tags:
+      - audit-controller
+      operationId: search
+      parameters:
+      - name: setupId
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+      - name: table
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: key
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: actor
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: action
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - CREATE
+          - UPDATE
+          - DELETE
+          - STATUS
+          - PHASE
+          - UPLOAD
+      - name: from
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date-time
+      - name: to
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date-time
+      - name: pageable
+        in: query
+        required: true
+        schema:
+          $ref: "#/components/schemas/Pageable"
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/PageResponseAuditEntry"
+  /v1/setup/active-plans:
+    get:
+      tags:
+      - active-plan-controller
+      operationId: list_10
+      parameters:
+      - name: quarter
+        in: query
+        required: true
+        schema:
+          type: string
+      - name: asOf
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date
+      - name: search
+        in: query
+        required: false
+        schema:
+          type: string
+          maxLength: 100
+          minLength: 0
+      - name: pageable
+        in: query
+        required: true
+        schema:
+          $ref: "#/components/schemas/Pageable"
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/PageResponseOfferedPlanView"
+  /v1/setup/carrier/{carrierId}/availability/{rowId}:
+    delete:
+      tags:
+      - carrier-controller
+      operationId: removeAvailability
+      parameters:
+      - name: carrierId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - name: rowId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - name: setupId
+        in: query
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "204":
+          description: No Content
+components:
+  schemas:
+    PrimaryCarriersRequest:
+      type: object
+      properties:
+        carrierRuleIds:
+          type: array
+          items:
+            type: integer
+            format: int64
+          uniqueItems: true
+      required:
+      - carrierRuleIds
+    BenefitTypeRef:
+      type: object
+      properties:
+        code:
+          type: string
+        name:
+          type: string
+    CarrierRef:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        name:
+          type: string
+    CarrierRuleView:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        ruleSet:
+          $ref: "#/components/schemas/RuleSetRef"
+        carrier:
+          $ref: "#/components/schemas/CarrierRef"
+        benefitType:
+          $ref: "#/components/schemas/BenefitTypeRef"
+        rule:
+          type: string
+        restriction:
+          type: string
+        planDeselectionAvailable:
+          type: boolean
+        primaryCarrier:
+          type: boolean
+        hqStateCode:
+          type: string
+        primaryCarriers:
+          type: array
+          items:
+            $ref: "#/components/schemas/Primary"
+        effectiveFrom:
+          type: string
+          format: date
+        effectiveTo:
+          type: string
+          format: date
+        status:
+          type: string
+          enum:
+          - ACTIVE
+          - FUTURE
+          - EXPIRED
+    Primary:
+      type: object
+      properties:
+        carrierRuleId:
+          type: integer
+          format: int64
+        carrier:
+          $ref: "#/components/schemas/CarrierRef"
+    RuleSetRef:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        quarter:
+          type: string
+    GoingAwayDecisionRequest:
+      type: object
+      properties:
+        planCodes:
+          type: array
+          items:
+            type: string
+          uniqueItems: true
+        decision:
+          type: string
+          enum:
+          - PENDING
+          - CONFIRMED
+          - KEPT
+        reason:
+          type: string
+          maxLength: 1000
+          minLength: 0
+      required:
+      - decision
+    GoingAwayPlanView:
+      type: object
+      properties:
+        code:
+          type: string
+        name:
+          type: string
+        benefitType:
+          $ref: "#/components/schemas/BenefitTypeRef"
+        carrier:
+          $ref: "#/components/schemas/CarrierRef"
+        source:
+          type: string
+          enum:
+          - MISSING_FROM_BPL
+          - MANUAL
+        decision:
+          type: string
+          enum:
+          - PENDING
+          - CONFIRMED
+          - KEPT
+        reason:
+          type: string
+        decidedBy:
+          type: string
+        decidedAt:
+          type: string
+          format: date-time
+        endsOn:
+          type: string
+          format: date
+    NaicsCodesRequest:
+      type: object
+      properties:
+        codes:
+          type: array
+          items:
+            type: string
+            maxLength: 80
+            minLength: 0
+          uniqueItems: true
+      required:
+      - codes
+    CohortRef:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        quarter:
+          type: string
+    Quarter:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        cohort:
+          $ref: "#/components/schemas/CohortRef"
+        ruleSet:
+          $ref: "#/components/schemas/RuleSetRef"
+        naicsCodes:
+          type: array
+          items:
+            type: string
+        effectiveFrom:
+          type: string
+          format: date
+        effectiveTo:
+          type: string
+          format: date
+        status:
+          type: string
+          enum:
+          - ACTIVE
+          - FUTURE
+          - EXPIRED
+    DisabilityOptionsRequest:
+      type: object
+      properties:
+        disabilityOptionIds:
+          type: array
+          items:
+            type: integer
+            format: int64
+          uniqueItems: true
+      required:
+      - disabilityOptionIds
+    BundleView:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        name:
+          type: string
+        type:
+          type: string
+        effectiveFrom:
+          type: string
+          format: date
+        effectiveTo:
+          type: string
+          format: date
+        status:
+          type: string
+          enum:
+          - ACTIVE
+          - FUTURE
+          - EXPIRED
+        planCount:
+          type: integer
+          format: int64
+        quarters:
+          type: array
+          items:
+            $ref: "#/components/schemas/Quarter"
+        disabilityOptions:
+          type: array
+          items:
+            $ref: "#/components/schemas/DisabilityOptionRef"
+        defaultPlans:
+          type: array
+          items:
+            $ref: "#/components/schemas/DefaultPlan"
+    DefaultPlan:
+      type: object
+      properties:
+        benefitType:
+          $ref: "#/components/schemas/BenefitTypeRef"
+        plan:
+          $ref: "#/components/schemas/PlanRef"
+    DisabilityOptionRef:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        description:
+          type: string
+    PlanRef:
+      type: object
+      properties:
+        code:
+          type: string
+        name:
+          type: string
+    DefaultPlansRequest:
+      type: object
+      properties:
+        plans:
+          type: array
+          items:
+            $ref: "#/components/schemas/Plan"
+      required:
+      - plans
+    Plan:
+      type: object
+      properties:
+        benefitTypeCode:
+          type: string
+          maxLength: 10
+          minLength: 0
+        offeringBenefitPlanCode:
+          type: string
+          maxLength: 24
+          minLength: 0
+    MappingRequest:
+      type: object
+      properties:
+        mappedBenefitTypeCode:
+          type: string
+          maxLength: 10
+          minLength: 0
+    BenefitTypeView:
+      type: object
+      properties:
+        code:
+          type: string
+        name:
+          type: string
+        displaySequence:
+          type: integer
+          format: int32
+        mappedBenefitTypeCode:
+          type: string
+        newInSetup:
+          type: boolean
+        setupPlans:
+          type: integer
+          format: int64
+    CreateRequest:
+      type: object
+      properties:
+        exchange:
+          type: string
+          minLength: 1
+        quarter:
+          type: string
+          minLength: 1
+        planYear:
+          type: integer
+          format: int32
+        planYearStart:
+          type: string
+          format: date
+      required:
+      - planYear
+      - planYearStart
+    SetupView:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        exchange:
+          type: string
+        quarter:
+          type: string
+        planYear:
+          type: integer
+          format: int32
+        planYearStart:
+          type: string
+          format: date
+        planYearEnd:
+          type: string
+          format: date
+        status:
+          type: string
+          enum:
+          - PENDING
+          - IN_PROGRESS
+          - MAPPING
+          - CONFIGURING
+          - AWAITING_APPROVAL
+          - ACTIVATING
+          - COMPLETED
+          - RETURNED
+          - FAILED
+          - CANCELLED
+        currentPhase:
+          type: string
+          enum:
+          - P01
+          - P02
+          - P03
+          - P04
+          - P05
+          - P06
+        attemptNo:
+          type: integer
+          format: int32
+        createdBy:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        bplPulledAt:
+          type: string
+          format: date-time
+        approvedBy:
+          type: string
+        approvedAt:
+          type: string
+          format: date-time
+        activatedAt:
+          type: string
+          format: date-time
+        completedAt:
+          type: string
+          format: date-time
+        returnedToPhase:
+          type: string
+          enum:
+          - P01
+          - P02
+          - P03
+          - P04
+          - P05
+          - P06
+        returnReason:
+          type: string
+        failureCause:
+          type: string
+    TransitionRequest:
+      type: object
+      properties:
+        event:
+          type: string
+          enum:
+          - COMPLETE_PHASE
+          - APPROVE
+          - RETURN
+          - RETRY
+          - CANCEL
+          - RE_PULL
+          - RESOLVE_ISSUE
+        phase:
+          type: string
+          enum:
+          - P01
+          - P02
+          - P03
+          - P04
+          - P05
+          - P06
+        targetPhase:
+          type: string
+          enum:
+          - P01
+          - P02
+          - P03
+          - P04
+          - P05
+          - P06
+        reason:
+          type: string
+          maxLength: 1000
+          minLength: 0
+        issueId:
+          type: string
+          maxLength: 100
+          minLength: 0
+      required:
+      - event
+    WindowRequest:
+      type: object
+      properties:
+        exchange:
+          type: string
+          minLength: 1
+        quarter:
+          type: string
+          minLength: 1
+        planYear:
+          type: integer
+          format: int32
+        openDate:
+          type: string
+          format: date
+        closeDate:
+          type: string
+          format: date
+      required:
+      - closeDate
+      - openDate
+      - planYear
+    WindowView:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        exchange:
+          type: string
+        quarter:
+          type: string
+        planYear:
+          type: integer
+          format: int32
+        openDate:
+          type: string
+          format: date
+        closeDate:
+          type: string
+          format: date
+        state:
+          type: string
+          enum:
+          - OPENS_LATER
+          - OPEN
+          - CLOSED
+    RunRequest:
+      type: object
+      properties:
+        stage:
+          type: string
+          enum:
+          - LOAD
+          - P02
+          - P03
+          - P04
+          - P05
+          - P06
+          - NIGHTLY
+        area:
+          type: string
+      required:
+      - stage
+    CheckResult:
+      type: object
+      properties:
+        checkId:
+          type: string
+        severity:
+          type: string
+          enum:
+          - BLOCKING
+          - WARNING
+          - INFO
+        result:
+          type: string
+          enum:
+          - PASS
+          - FAIL
+          - WARN
+          - INFO
+          - NOT_RUN
+          - ERROR
+        description:
+          type: string
+        fix:
+          type: string
+        expected:
+          type: object
+        actual:
+          type: object
+        rowCount:
+          type: integer
+          format: int32
+        rows:
+          type: array
+          items:
+            type: object
+            additionalProperties:
+              type: object
+    Report:
+      type: object
+      properties:
+        stage:
+          type: string
+        runAt:
+          type: string
+          format: date-time
+        checks:
+          type: array
+          items:
+            $ref: "#/components/schemas/CheckResult"
+        runId:
+          type: integer
+          format: int64
+        blockingFailures:
+          type: array
+          items:
+            $ref: "#/components/schemas/CheckResult"
+    RuleInput:
+      type: object
+      properties:
+        ruleId:
+          type: string
+          minLength: 1
+          pattern: "[A-Z]{3}-\\d{2}"
+        area:
+          type: string
+          minLength: 1
+        title:
+          type: string
+          minLength: 1
+        fix:
+          type: string
+        severity:
+          type: string
+          enum:
+          - BLOCKING
+          - WARNING
+          - INFO
+        stages:
+          type: array
+          items:
+            type: string
+            enum:
+            - LOAD
+            - P02
+            - P03
+            - P04
+            - P05
+            - P06
+            - NIGHTLY
+          minItems: 1
+          uniqueItems: true
+        sql:
+          type: string
+        owner:
+          type: string
+      required:
+      - severity
+    Rule:
+      type: object
+      properties:
+        pk:
+          type: integer
+          format: int64
+        ruleId:
+          type: string
+        version:
+          type: integer
+          format: int32
+        area:
+          type: string
+        title:
+          type: string
+        fix:
+          type: string
+        severity:
+          type: string
+          enum:
+          - BLOCKING
+          - WARNING
+          - INFO
+        stages:
+          type: array
+          items:
+            type: string
+            enum:
+            - LOAD
+            - P02
+            - P03
+            - P04
+            - P05
+            - P06
+            - NIGHTLY
+          uniqueItems: true
+        kind:
+          type: string
+          enum:
+          - SQL
+          - BUILT_IN
+        sql:
+          type: string
+        owner:
+          type: string
+        status:
+          type: string
+          enum:
+          - DRAFT
+          - APPROVED
+          - RETIRED
+        createdBy:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        approvedBy:
+          type: string
+        approvedAt:
+          type: string
+          format: date-time
+    RuleTestRun:
+      type: object
+      properties:
+        setupId:
+          type: integer
+          format: int64
+        ruleId:
+          type: string
+          pattern: "[A-Z]{3}-\\d{2}"
+        draft:
+          $ref: "#/components/schemas/RuleInput"
+      required:
+      - setupId
+    VoluntaryPlanTypeRequest:
+      type: object
+      properties:
+        offeringRuleSetId:
+          type: integer
+          format: int64
+        benefitTypeCode:
+          type: string
+          maxLength: 10
+          minLength: 0
+        description:
+          type: string
+          maxLength: 255
+          minLength: 0
+        displayOrder:
+          type: integer
+          format: int32
+    VoluntaryPlanTypeView:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        ruleSet:
+          $ref: "#/components/schemas/RuleSetRef"
+        benefitType:
+          $ref: "#/components/schemas/BenefitTypeRef"
+        description:
+          type: string
+        displayOrder:
+          type: integer
+          format: int32
+        effectiveFrom:
+          type: string
+          format: date
+        effectiveTo:
+          type: string
+          format: date
+        status:
+          type: string
+          enum:
+          - ACTIVE
+          - FUTURE
+          - EXPIRED
+    ExcessOptionRequest:
+      type: object
+      properties:
+        offeringRuleSetId:
+          type: integer
+          format: int64
+        optionCode:
+          type: string
+          maxLength: 20
+          minLength: 0
+        excessOptionDescription:
+          type: string
+          maxLength: 255
+          minLength: 0
+    ExcessOptionView:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        ruleSet:
+          $ref: "#/components/schemas/RuleSetRef"
+        code:
+          type: string
+        description:
+          type: string
+        effectiveFrom:
+          type: string
+          format: date
+        effectiveTo:
+          type: string
+          format: date
+        status:
+          type: string
+          enum:
+          - ACTIVE
+          - FUTURE
+          - EXPIRED
+    RuleSetRequest:
+      type: object
+      properties:
+        cohortId:
+          type: integer
+          format: int64
+      required:
+      - cohortId
+    Config:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        key:
+          type: string
+        value:
+          type: string
+        description:
+          type: string
+        effectiveFrom:
+          type: string
+          format: date
+        effectiveTo:
+          type: string
+          format: date
+        status:
+          type: string
+          enum:
+          - ACTIVE
+          - FUTURE
+          - EXPIRED
+    Flag:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        key:
+          type: string
+        value:
+          type: boolean
+        description:
+          type: string
+        effectiveFrom:
+          type: string
+          format: date
+        effectiveTo:
+          type: string
+          format: date
+        status:
+          type: string
+          enum:
+          - ACTIVE
+          - FUTURE
+          - EXPIRED
+    RuleSetView:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        cohort:
+          $ref: "#/components/schemas/CohortRef"
+        effectiveFrom:
+          type: string
+          format: date
+        effectiveTo:
+          type: string
+          format: date
+        status:
+          type: string
+          enum:
+          - ACTIVE
+          - FUTURE
+          - EXPIRED
+        flags:
+          type: array
+          items:
+            $ref: "#/components/schemas/Flag"
+        configs:
+          type: array
+          items:
+            $ref: "#/components/schemas/Config"
+    RuleFlagRequest:
+      type: object
+      properties:
+        ruleKey:
+          type: string
+          maxLength: 255
+          minLength: 0
+        ruleValue:
+          type: boolean
+        description:
+          type: string
+          maxLength: 255
+          minLength: 0
+    RuleConfigRequest:
+      type: object
+      properties:
+        configKey:
+          type: string
+          maxLength: 255
+          minLength: 0
+        configValue:
+          type: string
+          maxLength: 255
+          minLength: 0
+        description:
+          type: string
+          maxLength: 255
+          minLength: 0
+    CarrierRuleRequest:
+      type: object
+      properties:
+        offeringRuleSetId:
+          type: integer
+          format: int64
+        offeringCarrierId:
+          type: integer
+          format: int64
+        benefitTypeCode:
+          type: string
+          maxLength: 10
+          minLength: 0
+        rule:
+          type: string
+          maxLength: 255
+          minLength: 0
+        restriction:
+          type: string
+          maxLength: 16
+          minLength: 0
+        isPlanDeselectionAvailable:
+          type: boolean
+        isPrimaryCarrier:
+          type: boolean
+        hqStateCode:
+          type: string
+          maxLength: 4
+          minLength: 0
+    RowResult:
+      type: object
+      properties:
+        line:
+          type: integer
+          format: int32
+        result:
+          type: string
+          enum:
+          - ACCEPTED
+          - SKIPPED
+          - REJECTED
+        reason:
+          type: string
+        values:
+          type: object
+          additionalProperties:
+            type: string
+    UploadResult:
+      type: object
+      properties:
+        fileName:
+          type: string
+        accepted:
+          type: integer
+          format: int64
+        skipped:
+          type: integer
+          format: int64
+        rejected:
+          type: integer
+          format: int64
+        rows:
+          type: array
+          items:
+            $ref: "#/components/schemas/RowResult"
+    EndPlansRequest:
+      type: object
+      properties:
+        planCodes:
+          type: array
+          items:
+            type: string
+          minItems: 1
+          uniqueItems: true
+        reason:
+          type: string
+          maxLength: 1000
+          minLength: 0
+    DisabilityOptionRequest:
+      type: object
+      properties:
+        description:
+          type: string
+          maxLength: 255
+          minLength: 0
+        region:
+          type: string
+          maxLength: 10
+          minLength: 0
+        isStandalone:
+          type: boolean
+        offeredGroupTypeCode:
+          type: string
+          maxLength: 10
+          minLength: 0
+        displaySequence:
+          type: integer
+          format: int64
+    DisabilityOptionView:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        description:
+          type: string
+        region:
+          type: string
+        standalone:
+          type: boolean
+        offeredGroupTypeCode:
+          type: string
+        displaySequence:
+          type: integer
+          format: int64
+        effectiveFrom:
+          type: string
+          format: date
+        effectiveTo:
+          type: string
+          format: date
+        status:
+          type: string
+          enum:
+          - ACTIVE
+          - FUTURE
+          - EXPIRED
+        plans:
+          type: array
+          items:
+            $ref: "#/components/schemas/Plan"
+    DisabilityOptionPlanRequest:
+      type: object
+      properties:
+        benefitTypeCode:
+          type: string
+          maxLength: 10
+          minLength: 0
+        offeringBenefitPlanCode:
+          type: string
+          maxLength: 24
+          minLength: 0
+        description:
+          type: string
+          maxLength: 255
+          minLength: 0
+        shortDescription:
+          type: string
+          maxLength: 255
+          minLength: 0
+        isEmployeePaid:
+          type: boolean
+        isPrimaryPlan:
+          type: boolean
+        isTaxFree:
+          type: boolean
+    CohortRequest:
+      type: object
+      properties:
+        openEnrollmentQuarter:
+          type: string
+          maxLength: 8
+          minLength: 0
+    CohortView:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        quarter:
+          type: string
+        planYears:
+          type: array
+          items:
+            $ref: "#/components/schemas/PlanYear"
+    PlanYear:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        startDate:
+          type: string
+          format: date
+        endDate:
+          type: string
+          format: date
+        status:
+          type: string
+          enum:
+          - ACTIVE
+          - FUTURE
+          - EXPIRED
+    PlanYearRequest:
+      type: object
+      properties:
+        startDate:
+          type: string
+          format: date
+        endDate:
+          type: string
+          format: date
+      required:
+      - endDate
+      - startDate
+    CarrierRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          maxLength: 255
+          minLength: 0
+          pattern: (?s).*\S.*
+        bplCarrier:
+          type: string
+          maxLength: 255
+          minLength: 0
+          pattern: (?s).*\S.*
+        exclMedPlan:
+          type: string
+          maxLength: 4
+          minLength: 0
+    CarrierView:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        name:
+          type: string
+        bplCarrier:
+          type: string
+        exclMedPlan:
+          type: string
+        nameHistory:
+          type: array
+          items:
+            $ref: "#/components/schemas/NameRow"
+        planCount:
+          type: integer
+          format: int64
+    NameRow:
+      type: object
+      properties:
+        name:
+          type: string
+        effectiveDate:
+          type: string
+          format: date
+        endDate:
+          type: string
+          format: date
+    AvailabilityRequest:
+      type: object
+      properties:
+        postalCode:
+          type: string
+          pattern: "^$|^\\d{5}(-\\d{4})?$"
+        county:
+          type: string
+          maxLength: 50
+          minLength: 0
+        stateCode:
+          type: string
+          minLength: 1
+          pattern: "^\\s*[A-Za-z]{2}\\s*$"
+    AvailabilityView:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        offeringCarrierId:
+          type: integer
+          format: int64
+        postalCode:
+          type: string
+        county:
+          type: string
+        stateCode:
+          type: string
+        effectiveDate:
+          type: string
+          format: date
+        endDate:
+          type: string
+          format: date
+    BundleRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          maxLength: 255
+          minLength: 0
+        bundleType:
+          type: string
+          maxLength: 255
+          minLength: 0
+    BundleQuarterRequest:
+      type: object
+      properties:
+        cohortId:
+          type: integer
+          format: int64
+        offeringRuleSetId:
+          type: integer
+          format: int64
+    BundlePlanRequest:
+      type: object
+      properties:
+        offeringCarrierId:
+          type: integer
+          format: int64
+        baseBenefitPlanCode:
+          type: string
+          maxLength: 32
+          minLength: 0
+        benefitTypeCode:
+          type: string
+          maxLength: 10
+          minLength: 0
+    BasePlanRef:
+      type: object
+      properties:
+        code:
+          type: string
+        description:
+          type: string
+    BundlePlanView:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        basePlan:
+          $ref: "#/components/schemas/BasePlanRef"
+        carrier:
+          $ref: "#/components/schemas/CarrierRef"
+        benefitType:
+          $ref: "#/components/schemas/BenefitTypeRef"
+        effectiveFrom:
+          type: string
+          format: date
+        effectiveTo:
+          type: string
+          format: date
+        status:
+          type: string
+          enum:
+          - ACTIVE
+          - FUTURE
+          - EXPIRED
+    NewBenefitType:
+      type: object
+      properties:
+        code:
+          type: string
+          pattern: "[A-Z0-9]{2,10}"
+        name:
+          type: string
+          maxLength: 100
+          minLength: 0
+        displaySequence:
+          type: integer
+          format: int32
+          minimum: 0
+      required:
+      - code
+    DatesRequest:
+      type: object
+      properties:
+        openDate:
+          type: string
+          format: date
+        closeDate:
+          type: string
+          format: date
+      required:
+      - closeDate
+      - openDate
+    RuleChange:
+      type: object
+      properties:
+        area:
+          type: string
+          pattern: (?s).*\S.*
+        title:
+          type: string
+          pattern: (?s).*\S.*
+        fix:
+          type: string
+        severity:
+          type: string
+          enum:
+          - BLOCKING
+          - WARNING
+          - INFO
+        stages:
+          type: array
+          items:
+            type: string
+            enum:
+            - LOAD
+            - P02
+            - P03
+            - P04
+            - P05
+            - P06
+            - NIGHTLY
+          maxItems: 2147483647
+          minItems: 1
+          uniqueItems: true
+        sql:
+          type: string
+        owner:
+          type: string
+        status:
+          type: string
+          enum:
+          - DRAFT
+          - APPROVED
+          - RETIRED
+    BaseMappingBulkChange:
+      type: object
+      properties:
+        basePlanCode:
+          type: string
+          maxLength: 32
+          minLength: 0
+        basePlanDescription:
+          type: string
+          maxLength: 255
+          minLength: 0
+    PlanBulkChange:
+      type: object
+      properties:
+        planCodes:
+          type: array
+          items:
+            type: string
+          minItems: 1
+          uniqueItems: true
+        offeringCarrierId:
+          type: integer
+          format: int64
+        baseMapping:
+          $ref: "#/components/schemas/BaseMappingBulkChange"
+    BasePlan:
+      type: object
+      properties:
+        code:
+          type: string
+        description:
+          type: string
+        offeringPlanDescription:
+          type: string
+    NewPlanView:
+      type: object
+      properties:
+        code:
+          type: string
+        name:
+          type: string
+        benefitType:
+          $ref: "#/components/schemas/BenefitTypeRef"
+        situs:
+          type: string
+        category:
+          type: string
+        widelyAvailable:
+          type: boolean
+        bundleExclusive:
+          type: boolean
+        associatedPlanCode:
+          type: string
+        bplCarrier:
+          type: string
+        carrier:
+          $ref: "#/components/schemas/CarrierRef"
+        carrierSource:
+          type: string
+          enum:
+          - OTHER_QUARTER
+          - SINGLE_MAPPING
+          - AVAILABILITY_STATE
+          - UNRESOLVED
+          - MANUAL
+        regions:
+          type: array
+          items:
+            $ref: "#/components/schemas/PlanRegion"
+        basePlan:
+          $ref: "#/components/schemas/BasePlan"
+        status:
+          type: string
+          enum:
+          - ACTIVE
+          - PENDING
+        effectiveFrom:
+          type: string
+          format: date
+    PlanRegion:
+      type: object
+      properties:
+        region:
+          type: string
+          maxLength: 10
+          minLength: 0
+        subRegion:
+          type: string
+          maxLength: 10
+          minLength: 0
+        mandatory:
+          type: boolean
+    BaseMappingChange:
+      type: object
+      properties:
+        basePlanCode:
+          type: string
+          maxLength: 32
+          minLength: 0
+          pattern: (?s).*\S.*
+        basePlanDescription:
+          type: string
+          maxLength: 255
+          minLength: 0
+        offeringPlanDescription:
+          type: string
+          maxLength: 255
+          minLength: 0
+    PlanChange:
+      type: object
+      properties:
+        offeringCarrierId:
+          type: integer
+          format: int64
+        name:
+          type: string
+          maxLength: 255
+          minLength: 0
+          pattern: (?s).*\S.*
+        planCategoryCode:
+          type: string
+          maxLength: 10
+          minLength: 0
+        widelyAvailable:
+          type: boolean
+        bundleExclusive:
+          type: boolean
+        associatedPlanCode:
+          type: string
+          maxLength: 24
+          minLength: 0
+        regions:
+          type: array
+          items:
+            $ref: "#/components/schemas/PlanRegion"
+        baseMapping:
+          $ref: "#/components/schemas/BaseMappingChange"
+    RenameRequest:
+      type: object
+      properties:
+        newName:
+          type: string
+          maxLength: 255
+          minLength: 0
+    ContinuingPlanView:
+      type: object
+      properties:
+        code:
+          type: string
+        name:
+          type: string
+        newName:
+          type: string
+        benefitType:
+          $ref: "#/components/schemas/BenefitTypeRef"
+        situs:
+          type: string
+        bplCarrier:
+          type: string
+        previousBplCarrier:
+          type: string
+        carrier:
+          $ref: "#/components/schemas/CarrierRef"
+        effectiveFrom:
+          type: string
+          format: date
+        effectiveTo:
+          type: string
+          format: date
+        nameHistory:
+          type: array
+          items:
+            $ref: "#/components/schemas/NameRow"
+    Pageable:
+      type: object
+      properties:
+        page:
+          type: integer
+          format: int32
+          minimum: 0
+        size:
+          type: integer
+          format: int32
+          minimum: 1
+        sort:
+          type: array
+          items:
+            type: string
+    PageInfo:
+      type: object
+      properties:
+        number:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        totalElements:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+    PageResponseSetupView:
+      type: object
+      properties:
+        content:
+          type: array
+          items:
+            $ref: "#/components/schemas/SetupView"
+        page:
+          $ref: "#/components/schemas/PageInfo"
+    PhaseChange:
+      type: object
+      properties:
+        type:
+          type: string
+          enum:
+          - PHASE
+          - STATUS
+        from:
+          type: string
+        to:
+          type: string
+        reason:
+          type: string
+        actor:
+          type: string
+        actorRole:
+          type: string
+        actedAt:
+          type: string
+          format: date-time
+    Issue:
+      type: object
+      properties:
+        id:
+          type: string
+        code:
+          type: string
+        planCode:
+          type: string
+        message:
+          type: string
+    LoadSummaryView:
+      type: object
+      properties:
+        pulledAt:
+          type: string
+          format: date-time
+        counts:
+          type: object
+          additionalProperties:
+            type: integer
+            format: int64
+        newBenefitTypes:
+          type: array
+          items:
+            type: string
+        unmappedBplCarriers:
+          type: array
+          items:
+            type: string
+        plansWithoutCarrier:
+          type: integer
+          format: int32
+        issues:
+          type: array
+          items:
+            $ref: "#/components/schemas/Issue"
+    RunSummary:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        setupId:
+          type: integer
+          format: int64
+        trigger:
+          type: string
+          enum:
+          - LOAD
+          - PHASE
+          - MANUAL
+          - FULL
+          - ACTIVATION
+          - NIGHTLY
+        stage:
+          type: string
+          enum:
+          - LOAD
+          - P02
+          - P03
+          - P04
+          - P05
+          - P06
+          - NIGHTLY
+        area:
+          type: string
+        startedBy:
+          type: string
+        startedAt:
+          type: string
+          format: date-time
+        outcome:
+          type: string
+        blockingFailures:
+          type: integer
+          format: int32
+        warnings:
+          type: integer
+          format: int32
+        passed:
+          type: integer
+          format: int32
+    RunDetail:
+      type: object
+      properties:
+        run:
+          $ref: "#/components/schemas/RunSummary"
+        report:
+          $ref: "#/components/schemas/Report"
+    RuleView:
+      type: object
+      properties:
+        rule:
+          $ref: "#/components/schemas/Rule"
+        liveVersion:
+          type: integer
+          format: int32
+        versions:
+          type: array
+          items:
+            $ref: "#/components/schemas/Rule"
+    AuditEntry:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        setupId:
+          type: integer
+          format: int64
+        table:
+          type: string
+        key:
+          type: string
+        action:
+          type: string
+          enum:
+          - CREATE
+          - UPDATE
+          - DELETE
+          - STATUS
+          - PHASE
+          - UPLOAD
+        oldValue:
+          $ref: "#/components/schemas/JsonNode"
+        newValue:
+          $ref: "#/components/schemas/JsonNode"
+        actor:
+          type: string
+        actorRole:
+          type: string
+        actedAt:
+          type: string
+          format: date-time
+    BaseMapping:
+      type: object
+      properties:
+        basePlanCode:
+          type: string
+        offeringCarrierId:
+          type: integer
+          format: int64
+        basePlanDescription:
+          type: string
+        offeringPlanDescription:
+          type: string
+        effectiveDate:
+          type: string
+          format: date
+    GoingAwayEntry:
+      type: object
+      properties:
+        planCode:
+          type: string
+        source:
+          type: string
+          enum:
+          - MISSING_FROM_BPL
+          - MANUAL
+        decision:
+          type: string
+          enum:
+          - PENDING
+          - CONFIRMED
+          - KEPT
+        reason:
+          type: string
+        decidedBy:
+          type: string
+        decidedAt:
+          type: string
+          format: date-time
+    JsonNode:
+      type: object
+    PlanView:
+      type: object
+      properties:
+        code:
+          type: string
+        openEnrollmentQuarter:
+          type: string
+        name:
+          type: string
+        benefitTypeCode:
+          type: string
+        offeringCarrierId:
+          type: integer
+          format: int64
+        situs:
+          type: string
+        planCategoryCode:
+          type: string
+        widelyAvailable:
+          type: boolean
+        bundleExclusive:
+          type: boolean
+        associatedPlanCode:
+          type: string
+        effectiveDate:
+          type: string
+          format: date
+        endDate:
+          type: string
+          format: date
+        setupRequestId:
+          type: integer
+          format: int64
+        status:
+          type: string
+          enum:
+          - ACTIVE
+          - PENDING
+        classification:
+          type: string
+          enum:
+          - NEW
+          - CONTINUING
+          - CONTINUING_RENAMED
+          - GOING_AWAY
+        newName:
+          type: string
+        bplCarrier:
+          type: string
+        previousBplCarrier:
+          type: string
+        suggestionSource:
+          type: string
+          enum:
+          - OTHER_QUARTER
+          - SINGLE_MAPPING
+          - AVAILABILITY_STATE
+          - UNRESOLVED
+          - MANUAL
+        carrier:
+          $ref: "#/components/schemas/CarrierRef"
+        regions:
+          type: array
+          items:
+            $ref: "#/components/schemas/PlanRegion"
+        baseMapping:
+          $ref: "#/components/schemas/BaseMapping"
+        nameHistory:
+          type: array
+          items:
+            $ref: "#/components/schemas/NameRow"
+    Preview:
+      type: object
+      properties:
+        counts:
+          type: object
+          additionalProperties:
+            type: integer
+            format: int64
+        newPlans:
+          type: array
+          items:
+            $ref: "#/components/schemas/PlanView"
+        continuingPlans:
+          type: array
+          items:
+            type: string
+        renamedPlans:
+          type: array
+          items:
+            $ref: "#/components/schemas/RenamedPlan"
+        goingAwayPlans:
+          type: array
+          items:
+            $ref: "#/components/schemas/GoingAwayEntry"
+        configurationChanges:
+          type: array
+          items:
+            $ref: "#/components/schemas/AuditEntry"
+        comparisons:
+          type: array
+          items:
+            $ref: "#/components/schemas/CheckResult"
+        warnings:
+          type: array
+          items:
+            $ref: "#/components/schemas/CheckResult"
+        goingAwayShare:
+          $ref: "#/components/schemas/CheckResult"
+        validationReport:
+          $ref: "#/components/schemas/Report"
+    RenamedPlan:
+      type: object
+      properties:
+        planCode:
+          type: string
+        currentName:
+          type: string
+        newName:
+          type: string
+    CancelReport:
+      type: object
+      properties:
+        setupId:
+          type: integer
+          format: int64
+        reason:
+          type: string
+        cancelledBy:
+          type: string
+        cancelledAt:
+          type: string
+          format: date-time
+        configurationLeftInPlace:
+          type: array
+          items:
+            $ref: "#/components/schemas/AuditEntry"
+    ContinuingPlans:
+      type: object
+      properties:
+        total:
+          type: integer
+          format: int32
+        renamed:
+          type: integer
+          format: int32
+    GoingAway:
+      type: object
+      properties:
+        total:
+          type: integer
+          format: int32
+        pending:
+          type: integer
+          format: int32
+        confirmed:
+          type: integer
+          format: int32
+        kept:
+          type: integer
+          format: int32
+    NewPlans:
+      type: object
+      properties:
+        total:
+          type: integer
+          format: int32
+        withoutCarrier:
+          type: integer
+          format: int32
+    PlanMappingSummary:
+      type: object
+      properties:
+        newPlans:
+          $ref: "#/components/schemas/NewPlans"
+        continuingPlans:
+          $ref: "#/components/schemas/ContinuingPlans"
+        goingAway:
+          $ref: "#/components/schemas/GoingAway"
+    PageResponseNewPlanView:
+      type: object
+      properties:
+        content:
+          type: array
+          items:
+            $ref: "#/components/schemas/NewPlanView"
+        page:
+          $ref: "#/components/schemas/PageInfo"
+    PageResponseGoingAwayPlanView:
+      type: object
+      properties:
+        content:
+          type: array
+          items:
+            $ref: "#/components/schemas/GoingAwayPlanView"
+        page:
+          $ref: "#/components/schemas/PageInfo"
+    PageResponseContinuingPlanView:
+      type: object
+      properties:
+        content:
+          type: array
+          items:
+            $ref: "#/components/schemas/ContinuingPlanView"
+        page:
+          $ref: "#/components/schemas/PageInfo"
+    Activation:
+      type: object
+      properties:
+        setupId:
+          type: integer
+          format: int64
+        approvedBy:
+          type: string
+        approvedAt:
+          type: string
+          format: date-time
+        activatedAt:
+          type: string
+          format: date-time
+    Counts:
+      type: object
+      properties:
+        plans:
+          type: integer
+          format: int64
+        carriers:
+          type: integer
+          format: int64
+        bundles:
+          type: integer
+          format: int64
+        rules:
+          type: integer
+          format: int64
+    LiveOfferingTile:
+      type: object
+      properties:
+        exchange:
+          type: string
+        quarter:
+          type: string
+        planYear:
+          type: integer
+          format: int32
+        status:
+          type: string
+          enum:
+          - LIVE
+          - IN_SETUP
+          - NOT_SET_UP
+        planYearStart:
+          type: string
+          format: date
+        planYearEnd:
+          type: string
+          format: date
+        counts:
+          $ref: "#/components/schemas/Counts"
+        activation:
+          $ref: "#/components/schemas/Activation"
+    Offerings:
+      type: object
+      properties:
+        planYear:
+          type: integer
+          format: int32
+        availableYears:
+          type: array
+          items:
+            type: integer
+            format: int32
+        defaultYear:
+          type: integer
+          format: int32
+        tiles:
+          type: array
+          items:
+            $ref: "#/components/schemas/LiveOfferingTile"
+    OfferedPlanView:
+      type: object
+      properties:
+        code:
+          type: string
+        quarter:
+          type: string
+        name:
+          type: string
+        benefitType:
+          $ref: "#/components/schemas/BenefitTypeRef"
+        carrier:
+          $ref: "#/components/schemas/CarrierRef"
+        situs:
+          type: string
+        category:
+          type: string
+        widelyAvailable:
+          type: boolean
+        bundleExclusive:
+          type: boolean
+        associatedPlanCode:
+          type: string
+        effectiveFrom:
+          type: string
+          format: date
+        effectiveTo:
+          type: string
+          format: date
+        regions:
+          type: array
+          items:
+            $ref: "#/components/schemas/PlanRegion"
+        basePlan:
+          $ref: "#/components/schemas/BasePlanRef"
+    PageResponseOfferedPlanView:
+      type: object
+      properties:
+        content:
+          type: array
+          items:
+            $ref: "#/components/schemas/OfferedPlanView"
+        page:
+          $ref: "#/components/schemas/PageInfo"
+    CarrierMappingView:
+      type: object
+      properties:
+        bplCarrier:
+          type: string
+        newPlanCount:
+          type: integer
+          format: int64
+        newPlansWithoutCarrier:
+          type: integer
+          format: int64
+        mappedOfferingCarriers:
+          type: array
+          items:
+            $ref: "#/components/schemas/CarrierRef"
+    PageResponseBundlePlanView:
+      type: object
+      properties:
+        content:
+          type: array
+          items:
+            $ref: "#/components/schemas/BundlePlanView"
+        page:
+          $ref: "#/components/schemas/PageInfo"
+    PageResponseAuditEntry:
+      type: object
+      properties:
+        content:
+          type: array
+          items:
+            $ref: "#/components/schemas/AuditEntry"
+        page:
+          $ref: "#/components/schemas/PageInfo"
+  securitySchemes:
+    X-User-Id:
+      type: apiKey
+      description: Caller's user id
+      name: X-User-Id
+      in: header
+    X-User-Role:
+      type: apiKey
+      description: "ADMIN, CDM, BUSINESS, VIEWER or SERVICE"
+      name: X-User-Role
+      in: header

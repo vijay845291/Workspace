@@ -1,0 +1,571 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BSS Data Setup Home</title>
+<style>
+  :root {
+    --bg: #f3f5f8; --card: #ffffff; --line: #e3e7ee; --line-strong: #cfd6e1;
+    --text: #1f2a37; --muted: #5f6b7a; --faint: #8a95a3;
+    --primary: #2b5fb4; --primary-soft: #e8effa; --primary-ink: #1d4a93;
+    --live: #2f7d4f; --live-soft: #e7f4ec;
+    --setup: #a8650f; --setup-soft: #fdf1df;
+    --none: #6b7684; --none-soft: #eef1f5;
+    --ribbon: #e8792b;
+    --radius: 6px; --shadow: 0 1px 2px rgba(16, 24, 40, .06);
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.45 "Segoe UI", system-ui, -apple-system, Roboto, sans-serif; }
+  a { color: var(--primary); text-decoration: none; cursor: pointer; }
+  a:hover { text-decoration: underline; }
+  button { font: inherit; }
+
+  .top { background: var(--card); border-bottom: 1px solid var(--line); height: 60px; display: flex; align-items: center; justify-content: space-between; padding: 0 32px; }
+  .brand { display: flex; align-items: center; gap: 10px; font-weight: 600; font-size: 17px; cursor: pointer; }
+  .brand-mark { width: 30px; height: 30px; border-radius: 7px; background: var(--primary-soft); color: var(--primary); display: grid; place-items: center; }
+  .user { display: flex; align-items: center; gap: 10px; color: var(--muted); }
+  .avatar { width: 32px; height: 32px; border-radius: 50%; background: var(--primary); color: #fff; display: grid; place-items: center; font-weight: 600; font-size: 12px; }
+
+  .page { max-width: 1320px; margin: 0 auto; padding: 24px 32px 40px; }
+  .crumbs { font-size: 21px; font-weight: 600; margin: 4px 0 18px; }
+  .crumbs.welcome { color: var(--primary-ink); }
+  .crumbs .sep { color: var(--faint); margin: 0 8px; font-weight: 400; }
+
+  .panel { position: relative; background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); padding: 24px; overflow: hidden; }
+  .ribbon { position: absolute; top: 0; right: 0; width: 110px; height: 110px; pointer-events: none; }
+  .ribbon::before { content: ""; position: absolute; top: 0; right: 0; border-style: solid; border-width: 0 110px 110px 0; border-color: transparent var(--ribbon) transparent transparent; opacity: .92; }
+  .ribbon span { position: absolute; top: 18px; right: 6px; width: 70px; color: #fff; font-size: 10.5px; line-height: 1.25; text-align: right; }
+  .lead { margin: 0 0 18px; color: var(--text); font-size: 15px; padding-right: 100px; }
+
+  /* Home */
+  .layout { display: grid; grid-template-columns: 1fr 300px; gap: 24px; align-items: start; }
+  .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 16px; }
+  .tile { text-align: left; background: #fff; border: 1px solid var(--line); border-radius: var(--radius); padding: 18px; cursor: pointer; display: flex; flex-direction: column; gap: 10px; min-height: 150px; transition: border-color .15s, box-shadow .15s; color: var(--text); }
+  .tile:hover { border-color: #b9c8e3; box-shadow: 0 2px 8px rgba(43, 95, 180, .08); text-decoration: none; }
+  .tile:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+  .tile-head { display: flex; align-items: center; gap: 12px; }
+  .icon { width: 40px; height: 40px; border-radius: 50%; background: var(--primary-soft); color: var(--primary); display: grid; place-items: center; flex: none; }
+  .tile-title { font-weight: 600; font-size: 15.5px; }
+  .tile-desc { color: var(--muted); font-size: 13px; }
+  .tile-links { display: flex; flex-direction: column; gap: 4px; margin-top: 2px; }
+  .tile-links a { font-size: 13px; }
+  .tile-stat { margin-top: auto; border-top: 1px solid var(--line); padding-top: 10px; color: var(--muted); font-size: 12.5px; display: flex; gap: 14px; flex-wrap: wrap; }
+  .tile-stat b { color: var(--text); }
+
+  .summary { border: 1px solid var(--line); border-radius: var(--radius); padding: 18px; background: #fbfcfe; }
+  .summary h2 { font-size: 16px; margin: 0 0 14px; }
+  .kv { margin-bottom: 14px; }
+  .kv .k { font-size: 12px; color: var(--muted); font-weight: 600; }
+  .kv .v { font-size: 15px; font-weight: 600; }
+  .kv .v.small { font-size: 13.5px; font-weight: 500; }
+
+  .chip { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; border-radius: 4px; padding: 2px 8px; border: 1px solid; white-space: nowrap; }
+  .chip::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+  .chip.live { color: var(--live); background: var(--live-soft); border-color: #bfe0cc; }
+  .chip.setup { color: var(--setup); background: var(--setup-soft); border-color: #f1d3a6; }
+  .chip.none { color: var(--none); background: var(--none-soft); border-color: #d9dee6; }
+
+  /* Filter bar */
+  .filters { display: flex; flex-wrap: wrap; gap: 14px; align-items: center; margin-bottom: 18px; padding-right: 90px; }
+  .field { position: relative; min-width: 170px; }
+  .field label { position: absolute; top: -8px; left: 10px; background: var(--card); padding: 0 4px; font-size: 11.5px; color: var(--muted); }
+  .field select, .field input { width: 100%; height: 44px; border: 1px solid var(--line-strong); border-radius: 4px; padding: 0 12px; background: #fff; color: var(--text); font: inherit; }
+  .field select:focus, .field input:focus { outline: 2px solid var(--primary-soft); border-color: var(--primary); }
+  .scope-note { color: var(--muted); font-size: 12.5px; display: flex; align-items: center; gap: 8px; }
+
+  .tabs { display: flex; justify-content: center; gap: 6px; border-bottom: 1px solid var(--line); margin: 0 0 18px; overflow-x: auto; }
+  .tab { background: none; border: none; padding: 14px 18px 12px; color: var(--muted); cursor: pointer; border-bottom: 2px solid transparent; white-space: nowrap; }
+  .tab.on { color: var(--text); font-weight: 600; border-bottom-color: var(--primary); }
+  .tab .n { color: var(--faint); font-weight: 400; margin-left: 4px; }
+
+  .table-wrap { overflow-x: auto; border-top: 1px solid var(--line-strong); }
+  table { width: 100%; border-collapse: collapse; }
+  th { text-align: left; font-weight: 600; font-size: 13px; padding: 12px; border-bottom: 1px solid var(--line-strong); white-space: nowrap; cursor: pointer; user-select: none; }
+  th .arrow { color: var(--faint); margin-left: 4px; }
+  td { padding: 11px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  tr:hover td { background: #fafbfd; }
+  .mono { font-family: Consolas, ui-monospace, monospace; font-size: 12.5px; }
+  .tag { display: inline-block; border: 1px solid var(--line-strong); border-radius: 4px; padding: 0 6px; margin: 0 4px 2px 0; font-size: 12px; color: var(--muted); }
+  .pager { display: flex; justify-content: flex-end; align-items: center; gap: 10px; color: var(--muted); padding-top: 14px; }
+  .pager button { width: 30px; height: 30px; border: 1px solid var(--line); background: #fff; border-radius: 4px; cursor: pointer; color: var(--text); }
+  .pager button:disabled { color: var(--faint); cursor: default; background: #f7f8fa; }
+  .empty { text-align: center; padding: 48px 0; color: var(--muted); }
+  .empty svg { display: block; margin: 0 auto 12px; }
+  .btn { border: 1px solid var(--line-strong); background: #f6f7f9; border-radius: 4px; padding: 8px 16px; cursor: pointer; color: var(--text); }
+  .back { margin-top: 20px; }
+  .readonly { color: var(--muted); font-size: 12.5px; display: inline-flex; align-items: center; gap: 6px; }
+
+  .qtiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 14px; }
+  .qtile { border: 1px solid var(--line); border-radius: var(--radius); padding: 16px; display: flex; flex-direction: column; gap: 8px; background: #fff; }
+  .qtile.click { cursor: pointer; }
+  .qtile.click:hover { border-color: #b9c8e3; }
+  .qhead { display: flex; align-items: center; gap: 10px; }
+  .qhead .chip { margin-left: auto; }
+  .overline { font-size: 11.5px; letter-spacing: .05em; text-transform: uppercase; color: var(--muted); font-weight: 600; }
+  .qcode { font-size: 20px; font-weight: 600; line-height: 1.1; }
+  .counts { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; border-top: 1px solid var(--line); padding-top: 10px; margin-top: auto; }
+  .counts b { display: block; font-size: 15px; }
+  .counts span { color: var(--faint); font-size: 11.5px; }
+  .qnote { color: var(--muted); font-size: 12.5px; margin-top: auto; border-top: 1px solid var(--line); padding-top: 10px; }
+
+  .th-in { display: inline-flex; align-items: center; gap: 4px; }
+  .th-sort { background: none; border: none; padding: 0; font: inherit; font-weight: 600; color: var(--text); cursor: pointer; }
+  .funnel { background: none; border: none; padding: 3px; border-radius: 4px; color: var(--faint); cursor: pointer; display: inline-grid; place-items: center; }
+  .funnel:hover { background: var(--primary-soft); color: var(--primary); }
+  .funnel.on { color: var(--primary); }
+  .pop { position: absolute; z-index: 20; width: 250px; background: #fff; border: 1px solid var(--line-strong); border-radius: 6px; box-shadow: 0 8px 24px rgba(16, 24, 40, .14); padding: 12px; }
+  .pop-title { font-size: 12px; font-weight: 600; color: var(--muted); margin-bottom: 8px; }
+  .pop-input { width: 100%; height: 36px; border: 1px solid var(--line-strong); border-radius: 4px; padding: 0 10px; font: inherit; margin-bottom: 8px; }
+  .pop-input:focus { outline: 2px solid var(--primary-soft); border-color: var(--primary); }
+  .pop-list { max-height: 220px; overflow-y: auto; display: grid; gap: 2px; }
+  .pop-item { display: flex; align-items: center; gap: 8px; padding: 4px 2px; cursor: pointer; }
+  .pop-item[hidden] { display: none; }
+  .pop-foot { display: flex; justify-content: space-between; border-top: 1px solid var(--line); margin-top: 8px; padding-top: 8px; font-size: 13px; }
+  .grid-tools { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+  .small { font-size: 12.5px; } .muted { color: var(--muted); }
+  th { cursor: default; }
+  .placeholder { padding: 40px 0; text-align: center; color: var(--muted); }
+  footer { color: var(--faint); font-size: 11.5px; margin-top: 22px; }
+  .hidden { display: none; }
+
+  @media (max-width: 960px) {
+    .layout { grid-template-columns: 1fr; }
+    .page { padding: 16px; }
+    .top { padding: 0 16px; }
+    .filters, .lead { padding-right: 0; }
+    .ribbon { display: none; }
+  }
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="brand" data-go="home"><span class="brand-mark" aria-hidden="true">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M9 9v11"/></svg>
+  </span>BSS Data Setup</div>
+  <div class="user"><span>J. Doe · Admin</span><span class="avatar" aria-hidden="true">JD</span></div>
+</header>
+
+<main class="page" id="app"></main>
+
+<script>
+(() => {
+  // ---------- Reference data (PRD Appendix A) ----------
+  const EXCHANGES = [
+    { code: 'TN-III', name: 'TriNet III', quarters: [['Q1', 1, 1], ['Q2', 4, 2], ['Q3', 7, 3], ['Q4', 10, 4]] },
+    { code: 'TN-II', name: 'TriNet II', quarters: [['SM', 4, 6], ['SY', 4, 7]] },
+    { code: 'TN-I', name: 'TriNet I', quarters: [['AC', 1, 5]] },
+    { code: 'TN-IV', name: 'TriNet IV', quarters: [['8Y', 10, 8]] },
+    { code: 'TN-XI', name: 'TriNet XI', quarters: [['AL', 1, 9]] },
+  ];
+  const YEARS = [2025, 2026, 2027];
+  const YEAR_NOW = 2026;
+  const STATUS = { 2027: { Q1: 'LIVE', Q2: 'IN_SETUP', Q3: 'NOT_SET_UP', Q4: 'NOT_SET_UP', SM: 'LIVE', SY: 'IN_SETUP', AC: 'LIVE', '8Y': 'NOT_SET_UP', AL: 'LIVE' } };
+  const statusOf = (y, q) => (STATUS[y] || {})[q] || 'LIVE';
+  const CHIP = { LIVE: ['live', 'Live'], IN_SETUP: ['setup', 'Setup in progress'], NOT_SET_UP: ['none', 'Not set up'] };
+  const APPROVERS = ['A. Rivera', 'M. Chen', 'S. Patel', 'L. Okafor'];
+  const CARRIERS = [
+    ['Kaiser Permanente California', 'Kaiser Permanente', 'KP', 'MED', 'CA'],
+    ['Kaiser Permanente Colorado', 'Kaiser Permanente', 'KP', 'MED', 'CO'],
+    ['Aetna', 'Aetna', 'AE', 'MED', 'TX'],
+    ['Blue Shield of California', 'Blue Shield of California', 'BS', 'MED', 'CA'],
+    ['Anthem', 'Anthem', 'AN', 'MED', 'NY'],
+    ['UnitedHealthcare', 'UnitedHealthcare', 'UH', 'MED', 'FL'],
+    ['Delta Dental', 'Delta Dental', 'DD', 'DEN', 'CA'],
+    ['Vision Service Plan (VSP)', 'VSP', 'VS', 'VIS', 'CA'],
+  ];
+  const PLAN_NAMES = { MED: ['HMO Gold', 'HMO Silver', 'PPO 1000', 'PPO 2500', 'HDHP 3500 HSA', 'EPO Bronze'], DEN: ['DPPO Base', 'DPPO Plus', 'DHMO'], VIS: ['Vision Core', 'Vision Plus'] };
+  const BT = { MED: 'Medical', DEN: 'Dental', VIS: 'Vision', LIFE: 'Life', DIS: 'Disability' };
+
+  const seeded = (n) => { let s = n; return () => (s = (s * 9301 + 49297) % 233280) / 233280; };
+  const quarterInfo = (code) => { for (const e of EXCHANGES) for (const [q, month, digit] of e.quarters) if (q === code) return { exchange: e, q, month, digit }; };
+  const fmt = (d) => d.toLocaleDateString('en-US', { month: '2-digit', day: '2-digit', year: 'numeric', timeZone: 'UTC' });
+  const dates = (year, month) => ({ start: fmt(new Date(Date.UTC(year, month - 1, 1))), end: fmt(new Date(Date.UTC(year + 1, month - 1, 0))) });
+
+  // ---------- Generated sample offering per quarter and year ----------
+  const cache = {};
+  function offering(year, q) {
+    const key = year + q;
+    if (cache[key]) return cache[key];
+    const info = quarterInfo(q);
+    const rnd = seeded(year * 31 + info.digit * 7);
+    const plans = []; let seq = 1;
+    CARRIERS.forEach(([carrier, bpl, prefix, bt, situs]) => {
+      const names = PLAN_NAMES[bt];
+      const n = 1 + Math.floor(rnd() * names.length);
+      for (let i = 0; i < n; i++) {
+        const code = `${prefix}-${info.digit}${String(seq++).padStart(3, '0')}`;
+        const rc = 1 + Math.floor(rnd() * 3);
+        plans.push({ code, name: `${carrier.split(' ')[0]} ${names[i]}`, bt, carrier, bpl, situs,
+          regions: [...new Set(Array.from({ length: rc }, (_, r) => `${situs}-${String(1 + r + Math.floor(rnd() * 5)).padStart(2, '0')}`))].sort(),
+          base: `B-${prefix}${String(i + 1).padStart(2, '0')}`, baseDesc: `${bpl} ${names[i]}` });
+      }
+    });
+    const bundles = ['Low', 'Medium', 'High'].map((lvl) => `${info.q} ${lvl}`);
+    const bundlePlans = [];
+    bundles.forEach((b, i) => plans.filter((_, k) => (k + i) % (3 - i === 0 ? 1 : 3 - i) === 0).forEach((p) =>
+      bundlePlans.push({ bundle: b, carrier: p.carrier, base: p.base, baseDesc: p.baseDesc, bt: BT[p.bt], plan: p.code, planName: p.name })));
+    const codesIn = (b) => bundlePlans.filter((r) => r.bundle === b).map((r) => r.plan);
+    const defaults = bundles.flatMap((b, i) => [
+      { bundle: b, bt: 'Life', plan: `Basic Life ${i + 1}x salary`, kind: 'Default', planCodes: codesIn(b) },
+      { bundle: b, bt: 'Disability', plan: `STD ${50 + i * 10}%`, kind: 'Default', planCodes: codesIn(b) },
+    ]);
+    const naics = [{ code: '54', bundle: bundles[1] }, { code: '5415', bundle: bundles[2] }, { code: '72', bundle: bundles[0] }];
+    const ruleSets = [{ id: 10 + info.digit, name: `${info.q} exchange rules`, kind: 'Full exchange', from: dates(year, info.month).start }];
+    const flags = [['ALLOW_DEPENDENT_PLANS', 'Yes', 'Dependent plans can be offered'], ['REQUIRE_MEDICAL', 'Yes', 'A medical plan is required'], ['ALLOW_HSA', rnd() > .5 ? 'Yes' : 'No', 'HSA plans can be offered']];
+    const configs = [['MAX_EMPLOYEES', String(100 + Math.floor(rnd() * 5) * 25), 'Largest group size'], ['MIN_PARTICIPATION_PCT', '70', 'Minimum participation percentage']];
+    const carrierRules = CARRIERS.slice(0, 4).map(([c], i) => ({ carrier: c, bt: 'Medical', rule: i % 2 ? 'HQ state only' : 'None', primary: i === 0 ? 'Yes' : 'No' }));
+    const carriers = [...new Set(plans.map((p) => p.carrier))].map((c) => {
+      const ps = plans.filter((p) => p.carrier === c);
+      return { carrier: c, bpl: ps[0].bpl, plans: ps.length, situs: ps[0].situs };
+    });
+    const activation = { setup: 100 + info.digit * 3 + (year - 2025) * 20, by: APPROVERS[(info.digit + year) % APPROVERS.length] };
+    return (cache[key] = { info, plans, bundles, bundlePlans, defaults, naics, ruleSets, flags, configs, carrierRules, carriers, activation,
+      ruleCount: flags.length + configs.length + carrierRules.length });
+  }
+
+  const SETUPS = [
+    { id: 171, scope: 'TriNet III · Q2 · 2027', status: 'Plan mapping', phase: 'Phase 03', by: 'tnguyen' },
+    { id: 172, scope: 'TriNet II · SY · 2027', status: 'Benefit types and carriers', phase: 'Phase 02', by: 'mchen' },
+  ];
+  const WINDOWS_OPEN = 2;
+  const AUDIT = [
+    ['28 Nov 2026 10:42', 'A. Rivera', 'Approved setup #171 phase 03', 'setup_request'],
+    ['28 Nov 2026 09:15', 'M. Chen', 'Changed rule config MAX_EMPLOYEES 100 → 150', 'offering_rule_config'],
+    ['27 Nov 2026 17:03', 'S. Patel', 'Renamed carrier Kaiser Permanente Colorado', 'offering_carrier'],
+    ['27 Nov 2026 14:20', 'L. Okafor', 'Opened renewal window TriNet II · SY · 2027', 'renewal_window'],
+  ];
+
+  // ---------- Icons ----------
+  const svg = (d) => `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
+  const I = {
+    setups: svg('<path d="M9 5h11M9 12h11M9 19h11"/><path d="M4 5l1 1 2-2M4 12l1 1 2-2M4 19l1 1 2-2"/>'),
+    windows: svg('<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 11h18"/>'),
+    plans: svg('<path d="M12 3l8 4v5c0 5-3.5 8-8 9-4.5-1-8-4-8-9V7z"/>'),
+    carriers: svg('<path d="M3 21h18M5 21V8l7-5 7 5v13M9 21v-6h6v6"/>'),
+    rules: svg('<path d="M4 6h10M4 12h16M4 18h7"/><circle cx="17" cy="6" r="2"/><circle cx="14" cy="18" r="2"/>'),
+    overview: svg('<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>'),
+    library: svg('<path d="M9 11l3 3 8-8"/><path d="M20 12v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h9"/>'),
+    audit: svg('<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>'),
+  };
+
+  // ---------- Routing ----------
+  const app = document.getElementById('app');
+  const state = { view: 'home', tab: '', ex: 'TN-III', q: 'Q1', year: YEAR_NOW, plan: '', f: {}, page: 0, sort: null };
+  function go(view, tab = '') {
+    Object.assign(state, { view, tab, page: 0, sort: null, f: {}, plan: '' });
+    render(); window.scrollTo(0, 0);
+  }
+  document.addEventListener('click', (ev) => {
+    const t = ev.target.closest('[data-go]');
+    if (!t) return;
+    ev.preventDefault(); ev.stopPropagation();
+    go(t.dataset.go, t.dataset.tab || '');
+  });
+  document.addEventListener('keydown', (ev) => {
+    const t = ev.target.closest && ev.target.closest('.tile[data-go]');
+    if (t && (ev.key === 'Enter' || ev.key === ' ')) { ev.preventDefault(); go(t.dataset.go, t.dataset.tab || ''); }
+  });
+
+  const RIBBON = '<div class="ribbon" aria-hidden="true"><span>For internal use only</span></div>';
+  const crumbs = (title) => `<div class="crumbs"><a data-go="home">Home</a><span class="sep">›</span>${title}</div>`;
+  const BACK = '<div class="back"><button class="btn" data-go="home">Back</button></div>';
+
+  function render() {
+    ({ home, plans: plansPage, rules: rulesPage, overview, carriers: carriersPage, audit: auditPage }[state.view] || placeholder)();
+  }
+
+  // ---------- Home ----------
+  function home() {
+    let live = 0, inSetup = 0, planCount = 0;
+    EXCHANGES.forEach((e) => e.quarters.forEach(([q]) => {
+      const st = statusOf(YEAR_NOW, q);
+      if (st === 'LIVE') { live++; planCount += offering(YEAR_NOW, q).plans.length; } else if (st === 'IN_SETUP') inSetup++;
+    }));
+    const tile = (go, icon, title, desc, extra = '', tab = '') => `
+      <div class="tile" role="link" tabindex="0" data-go="${go}" ${tab ? `data-tab="${tab}"` : ''}>
+        <div class="tile-head"><span class="icon" aria-hidden="true">${icon}</span><span class="tile-title">${title}</span></div>
+        <div class="tile-desc">${desc}</div>${extra}</div>`;
+    app.innerHTML = `
+      <div class="crumbs welcome">Welcome to BSS Data Setup</div>
+      <div class="panel">${RIBBON}
+        <p class="lead">Set up each exchange and quarter for the new plan year, and see what is live once it is approved.</p>
+        <div class="layout">
+          <div class="tiles">
+            ${tile('setups', I.setups, 'Setups', 'Run the yearly setup for an exchange, quarter and plan year, through six phases to activation.',
+              `<div class="tile-stat"><span><b>${SETUPS.length}</b> in progress</span><span><b>1</b> awaiting approval</span></div>`)}
+            ${tile('windows', I.windows, 'Renewal windows', 'Open the window for each quarter and plan year; at most three months long.',
+              `<div class="tile-stat"><span><b>${WINDOWS_OPEN}</b> open now</span></div>`)}
+            ${tile('plans', I.plans, 'Plans', 'Full plans, bundle plans, default plans and base to regional plan mappings, by exchange, quarter and plan year. Read only.')}
+            ${tile('carriers', I.carriers, 'Carriers', 'Offering carriers, their BPL carrier, name history and ZIP availability.',
+              `<div class="tile-stat"><span><b>${CARRIERS.length}</b> offering carriers</span></div>`)}
+            ${tile('rules', I.rules, 'Rules and configs', 'Rule sets, rule flags and configs, carrier rules and NAICS defaults, per exchange, quarter and plan year. Read only.')}
+            ${tile('overview', I.overview, 'Offering overview', 'One tile per exchange and quarter: live, in setup or not set up, with counts.',
+              `<div class="tile-stat"><span><b>${live}</b> of 9 live</span><span><b>${inSetup}</b> in setup</span></div>`)}
+            ${tile('library', I.library, 'Validation rule library', 'The checks that run on every setup: versions, test runs and approvals.')}
+            ${tile('audit', I.audit, 'Audit log', 'Every change, decision and approval: who, when, old and new values.')}
+          </div>
+          <aside class="summary" aria-label="Summary">
+            <h2>Plan year ${YEAR_NOW}</h2>
+            <div class="kv"><div class="k">Plan year in effect today</div><div class="v small">${YEAR_NOW}, by quarter start date</div></div>
+            <div class="kv"><div class="k">Quarters live</div><div class="v">${live} of 9</div></div>
+            <div class="kv"><div class="k">Live plans</div><div class="v">${planCount}</div></div>
+            <div class="kv"><div class="k">Setups in progress (${YEAR_NOW + 1})</div><div class="v">${SETUPS.length}</div></div>
+            <div class="kv"><div class="k">Renewal windows open</div><div class="v">${WINDOWS_OPEN}</div></div>
+            <div class="kv"><div class="k">Last activation</div><div class="v small">TriNet XI · AL · 2027<br>approved by A. Rivera, 1 Nov 2026</div></div>
+          </aside>
+        </div>
+      </div>
+      <footer>Mock for layout review only. All data is invented sample data.</footer>`;
+  }
+
+  // ---------- Shared scope bar (exchange, quarter, plan year, plan) ----------
+  function scopeBar(withPlan) {
+    const ex = EXCHANGES.find((e) => e.code === state.ex);
+    if (!ex.quarters.some(([q]) => q === state.q)) state.q = ex.quarters[0][0];
+    const st = statusOf(state.year, state.q);
+    const [cls, label] = CHIP[st];
+    const plans = st === 'LIVE' ? offering(state.year, state.q).plans : [];
+    return `<div class="filters">
+      <div class="field"><label for="ex">Exchange</label><select id="ex">${EXCHANGES.map((e) => `<option value="${e.code}" ${e.code === state.ex ? 'selected' : ''}>${e.name}</option>`).join('')}</select></div>
+      <div class="field" style="min-width:110px"><label for="q">Quarter</label><select id="q">${ex.quarters.map(([q]) => `<option ${q === state.q ? 'selected' : ''}>${q}</option>`).join('')}</select></div>
+      <div class="field" style="min-width:120px"><label for="yr">Plan year</label><select id="yr">${YEARS.map((y) => `<option ${y === state.year ? 'selected' : ''}>${y}</option>`).join('')}</select></div>
+      ${withPlan ? `<div class="field" style="min-width:300px"><label for="plan">Plan (applies to every tab)</label>
+        <input id="plan" list="planList" placeholder="Type a plan code or name" value="${esc(state.plan)}" ${plans.length ? '' : 'disabled'}>
+        <datalist id="planList">${plans.map((p) => `<option value="${p.code}">${esc(p.name)} · ${esc(p.carrier)}</option>`).join('')}</datalist></div>` : ''}
+      <span class="scope-note"><span class="chip ${cls}">${label}</span>${st === 'LIVE' ? `setup #${offering(state.year, state.q).activation.setup}` : ''}</span>
+      <span class="readonly" style="margin-left:auto"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>Read only</span>
+    </div>`;
+  }
+  function wireScope(rerender) {
+    const reset = () => { state.page = 0; state.plan = ''; state.f = {}; rerender(); };
+    app.querySelector('#ex').addEventListener('change', (e) => { state.ex = e.target.value; reset(); });
+    app.querySelector('#q').addEventListener('change', (e) => { state.q = e.target.value; reset(); });
+    app.querySelector('#yr').addEventListener('change', (e) => { state.year = +e.target.value; reset(); });
+    const plan = app.querySelector('#plan');
+    if (plan) plan.addEventListener('input', (e) => {
+      // Apply only a complete plan code (picked from the list) or an empty box
+      const v = e.target.value.trim().toUpperCase();
+      const known = offering(state.year, state.q).plans.some((p) => p.code === v);
+      if (v === '' || known) { state.plan = v; state.page = 0; rerender(); }
+    });
+  }
+  function tabsBar(tabs) {
+    return `<div class="tabs" role="tablist">${tabs.map(([id, label, n]) => `<button class="tab ${state.tab === id ? 'on' : ''}" role="tab" aria-selected="${state.tab === id}" data-tabbtn="${id}">${label}${n === undefined ? '' : `<span class="n">${n}</span>`}</button>`).join('')}</div>`;
+  }
+  function wireTabs(rerender) {
+    app.querySelectorAll('[data-tabbtn]').forEach((b) => b.addEventListener('click', () => { Object.assign(state, { tab: b.dataset.tabbtn, page: 0, sort: null, f: {} }); rerender(); }));
+  }
+  const notLive = () => {
+    const st = statusOf(state.year, state.q);
+    return st === 'LIVE' ? null : `<div class="empty">${EMPTY_SVG}${st === 'IN_SETUP' ? `The ${state.year} setup for ${state.q} is in progress. Its data appears here once it is approved and activated.` : `No ${state.year} plan year for ${state.q} yet.`}</div>`;
+  };
+  const EMPTY_SVG = '<svg width="120" height="80" viewBox="0 0 120 80" fill="none" stroke="#c5cdd8" stroke-width="2"><rect x="38" y="8" width="44" height="54" rx="3"/><path d="M60 62v12M48 74h24M46 22h28M46 32h28M46 42h18"/></svg>';
+
+  // ---------- Column-header filters ----------
+  // Per tab: filters = { columnKey: 'text' | 'select' | { type, field } }. Text = "contains", select = tick one or more values.
+  const filterSpec = (spec) => (typeof spec === 'string' ? { type: spec } : spec);
+  function applyFilters(filters, rows, planMatch) {
+    return rows.filter((r) => (!state.plan || !planMatch || planMatch(r, state.plan)) && Object.entries(filters).every(([col, spec]) => {
+      const s = filterSpec(spec); const v = state.f[col]; const field = s.field || col;
+      if (s.type === 'text') return !v || String(r[field] ?? '').toLowerCase().includes(v.trim().toLowerCase());
+      return !v || !v.length || v.includes(String(r[field]));
+    }));
+  }
+  const isActive = (col) => { const v = state.f[col]; return Array.isArray(v) ? v.length > 0 : !!(v && v.trim()); };
+  const anyActive = () => Object.keys(state.f).some(isActive) || !!state.plan;
+
+  let pop = null;
+  function closePop() { if (pop) { pop.remove(); pop = null; } }
+  document.addEventListener('mousedown', (e) => { if (pop && !pop.contains(e.target) && !e.target.closest('.funnel')) closePop(); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && pop) { const btn = pop._btn; closePop(); btn && btn.focus(); } });
+
+  function openPop(btn, col, label, spec, allRows) {
+    closePop();
+    const s = filterSpec(spec); const field = s.field || col;
+    pop = document.createElement('div');
+    pop.className = 'pop'; pop.setAttribute('role', 'dialog'); pop.setAttribute('aria-label', `Filter ${label}`); pop._btn = btn;
+    if (s.type === 'text') {
+      pop.innerHTML = `<div class="pop-title">${label} contains</div><input class="pop-input" placeholder="Type to filter" value="${esc(state.f[col] || '')}">
+        <div class="pop-foot"><a data-pclear>Clear</a></div>`;
+      const input = pop.querySelector('input');
+      input.addEventListener('input', () => { state.f[col] = input.value; state.page = 0; refresh(); });
+      setTimeout(() => input.focus(), 0);
+    } else {
+      const values = [...new Set(allRows.map((r) => String(r[field])))].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+      const chosen = new Set(state.f[col] || []);
+      pop.innerHTML = `<div class="pop-title">${label}</div>
+        ${values.length > 8 ? '<input class="pop-input" placeholder="Search values" data-vsearch>' : ''}
+        <div class="pop-list">${values.map((v) => `<label class="pop-item"><input type="checkbox" value="${esc(v)}" ${chosen.has(v) ? 'checked' : ''}> ${esc(v)}</label>`).join('')}</div>
+        <div class="pop-foot"><a data-pall>Select all</a><a data-pclear>Clear</a></div>`;
+      const sync = () => { state.f[col] = [...pop.querySelectorAll('.pop-list input:checked')].map((i) => i.value); state.page = 0; refresh(); };
+      pop.querySelectorAll('.pop-list input').forEach((i) => i.addEventListener('change', sync));
+      pop.querySelector('[data-pall]').addEventListener('click', () => { pop.querySelectorAll('.pop-list input').forEach((i) => { if (!i.closest('.pop-item').hidden) i.checked = true; }); sync(); });
+      const vs = pop.querySelector('[data-vsearch]');
+      if (vs) vs.addEventListener('input', () => pop.querySelectorAll('.pop-item').forEach((it) => { it.hidden = !it.textContent.toLowerCase().includes(vs.value.toLowerCase()); }));
+      setTimeout(() => (vs || pop.querySelector('.pop-list input') || pop).focus(), 0);
+    }
+    pop.querySelector('[data-pclear]').addEventListener('click', () => {
+      delete state.f[col]; state.page = 0;
+      pop.querySelectorAll('input').forEach((i) => { if (i.type === 'checkbox') i.checked = false; else i.value = ''; });
+      refresh();
+    });
+    document.body.appendChild(pop);
+    const r = btn.getBoundingClientRect();
+    const left = Math.min(window.scrollX + r.left - 8, window.scrollX + document.documentElement.clientWidth - pop.offsetWidth - 12);
+    pop.style.left = Math.max(12, left) + 'px';
+    pop.style.top = (window.scrollY + r.bottom + 6) + 'px';
+  }
+  function refresh() {
+    renderGrid(currentData());
+    const c = app.querySelector('[data-clear]'); if (c) c.hidden = !anyActive();
+  }
+
+  // ---------- Plans page ----------
+  let currentData = () => ({ cols: [], rows: [] });
+  const PLAN_TABS = {
+    plans: {
+      label: 'Full plans', rows: (o) => o.plans.map((p) => ({ ...p, btLabel: BT[p.bt], regionText: p.regions.join(' '), regionTags: p.regions.map((r) => `<span class="tag">${r}</span>`).join('') })),
+      planMatch: (r, c) => r.code === c,
+      filters: { code: 'text', name: 'text', btLabel: 'select', carrier: 'select', situs: 'select', regionTags: { type: 'text', field: 'regionText' } },
+      cols: [['code', 'Plan code', 'mono'], ['name', 'Plan description'], ['btLabel', 'Benefit type'], ['carrier', 'Carrier'], ['situs', 'Situs'], ['regionTags', 'Regions', 'html']],
+    },
+    bundle: {
+      label: 'Bundle plans', rows: (o) => o.bundlePlans,
+      planMatch: (r, c) => r.plan === c,
+      filters: { bundle: 'select', base: 'text', baseDesc: 'text', plan: 'text', planName: 'text', bt: 'select', carrier: 'select' },
+      cols: [['bundle', 'Bundle'], ['base', 'Base plan', 'mono'], ['baseDesc', 'Base plan description'], ['plan', 'Regional plan', 'mono'], ['planName', 'Regional plan description'], ['bt', 'Benefit type'], ['carrier', 'Carrier']],
+    },
+    defaults: {
+      label: 'Default plans', rows: (o) => o.defaults,
+      planMatch: (r, c) => r.planCodes.includes(c),
+      filters: { bundle: 'select', bt: 'select', plan: 'text', kind: 'select' },
+      cols: [['bundle', 'Bundle'], ['bt', 'Benefit type'], ['plan', 'Default plan'], ['kind', 'Use']],
+    },
+    mapping: {
+      label: 'Base to regional plan mappings', rows: (o) => o.plans.map((p) => ({ ...p, regionText: p.regions.join(' '), regionTags: p.regions.map((r) => `<span class="tag">${r}</span>`).join('') })),
+      planMatch: (r, c) => r.code === c,
+      filters: { base: 'text', baseDesc: 'text', code: 'text', name: 'text', carrier: 'select', regionTags: { type: 'text', field: 'regionText' } },
+      cols: [['base', 'Base plan', 'mono'], ['baseDesc', 'Base plan description'], ['code', 'Regional plan', 'mono'], ['name', 'Regional plan description'], ['carrier', 'Carrier'], ['regionTags', 'Regions', 'html']],
+    },
+  };
+  function plansPage() { tabbedPage('Plans', PLAN_TABS, 'plans', plansPage, true); }
+
+  // ---------- Rules and configs page ----------
+  const RULE_TABS = {
+    sets: { label: 'Rule sets', rows: (o) => o.ruleSets, filters: { id: 'text', name: 'text', kind: 'select' },
+      cols: [['id', 'Rule set', 'mono'], ['name', 'Name'], ['kind', 'Applies to'], ['from', 'Effective']] },
+    flags: { label: 'Rule flags and configs', rows: (o) => [...o.flags.map(([key, value, desc]) => ({ key, kind: 'Flag', value, desc })), ...o.configs.map(([key, value, desc]) => ({ key, kind: 'Config', value, desc }))],
+      filters: { key: 'text', kind: 'select', value: 'text', desc: 'text' },
+      cols: [['key', 'Key', 'mono'], ['kind', 'Kind'], ['value', 'Value'], ['desc', 'Description']] },
+    carrier: { label: 'Carrier rules', rows: (o) => o.carrierRules, filters: { carrier: 'select', bt: 'select', rule: 'select', primary: 'select' },
+      cols: [['carrier', 'Carrier'], ['bt', 'Benefit type'], ['rule', 'Restriction'], ['primary', 'Primary carrier']] },
+    naics: { label: 'NAICS defaults', rows: (o) => o.naics, filters: { code: 'text', bundle: 'select' },
+      cols: [['code', 'NAICS code', 'mono'], ['bundle', 'Default bundle']] },
+  };
+  function rulesPage() { tabbedPage('Rules and configs', RULE_TABS, 'sets', rulesPage, false); }
+
+  // ---------- One renderer for every tabbed, read-only page ----------
+  function tabbedPage(title, tabs, firstTab, self, withPlan) {
+    closePop();
+    if (!tabs[state.tab]) state.tab = firstTab;
+    const live = statusOf(state.year, state.q) === 'LIVE';
+    const o = live ? offering(state.year, state.q) : null;
+    const counted = (id) => {
+      if (!live) return undefined;
+      const t = tabs[id];
+      return t.rows(o).filter((r) => !state.plan || !t.planMatch || t.planMatch(r, state.plan)).length;
+    };
+    const tab = tabs[state.tab];
+    const allRows = live ? tab.rows(o) : [];
+    app.innerHTML = `${crumbs(title)}<div class="panel">${RIBBON}${scopeBar(withPlan)}
+      ${tabsBar(Object.entries(tabs).map(([id, t]) => [id, t.label, counted(id)]))}
+      ${live ? `<div class="grid-tools"><span class="small muted">Use the filter icon in a column header to filter it.</span><a data-clear ${anyActive() ? '' : 'hidden'}>Clear filters</a></div>` : ''}
+      <div id="grid"></div>${BACK}</div>`;
+    wireScope(self); wireTabs(self);
+    const clear = app.querySelector('[data-clear]');
+    if (clear) clear.addEventListener('click', () => { state.f = {}; state.plan = ''; state.page = 0; self(); });
+    currentData = () => ({ cols: tab.cols, rows: applyFilters(tab.filters, allRows, tab.planMatch), filters: tab.filters, allRows });
+    const nl = notLive();
+    if (nl) app.querySelector('#grid').innerHTML = nl; else renderGrid(currentData());
+  }
+
+  // ---------- Offering overview (quarter tiles) ----------
+  function overview() {
+    app.innerHTML = `${crumbs('Offering overview')}<div class="panel">${RIBBON}
+      <div class="filters"><div class="field"><label for="yr2">Plan year</label><select id="yr2">${YEARS.map((y) => `<option ${y === state.year ? 'selected' : ''}>${y}</option>`).join('')}</select></div></div>
+      <div class="qtiles">${EXCHANGES.flatMap((e) => e.quarters.map(([q, month]) => {
+        const st = statusOf(state.year, q); const [cls, label] = CHIP[st]; const d = dates(state.year, month);
+        const body = st === 'LIVE' ? (() => { const o = offering(state.year, q); return `<div class="counts"><div><b>${o.plans.length}</b><span>Plans</span></div><div><b>${o.carriers.length}</b><span>Carriers</span></div><div><b>${o.bundles.length}</b><span>Bundles</span></div><div><b>${o.ruleCount}</b><span>Rules</span></div></div>`; })()
+          : `<div class="qnote">${st === 'IN_SETUP' ? 'Setup in progress; shown after activation.' : `No ${state.year} plan year yet.`}</div>`;
+        return `<div class="qtile ${st === 'LIVE' ? 'click' : ''}" data-ex="${e.code}" data-q="${q}" ${st === 'LIVE' ? 'tabindex="0" role="link"' : ''}>
+          <div class="qhead"><span class="icon" aria-hidden="true">${I.plans}</span><div><div class="overline">${e.name}</div><div class="qcode">${q}</div></div><span class="chip ${cls}">${label}</span></div>
+          <div class="tile-desc">Plan year ${d.start} – ${d.end}</div>${body}</div>`;
+      })).join('')}</div>${BACK}</div>`;
+    app.querySelector('#yr2').addEventListener('change', (e) => { state.year = +e.target.value; overview(); });
+    app.querySelectorAll('.qtile.click').forEach((t) => {
+      const open = () => { Object.assign(state, { ex: t.dataset.ex, q: t.dataset.q }); go('plans', 'plans'); };
+      t.addEventListener('click', open);
+      t.addEventListener('keydown', (ev) => { if (ev.key === 'Enter') open(); });
+    });
+  }
+
+  // ---------- Carriers and audit (simple) ----------
+  function carriersPage() {
+    app.innerHTML = `${crumbs('Carriers')}<div class="panel">${RIBBON}<div id="grid"></div>${BACK}</div>`;
+    currentData = () => ({ cols: [['carrier', 'Offering carrier'], ['bpl', 'BPL carrier'], ['situs', 'Situs'], ['status', 'Status', 'html'], ['links', 'Versions', 'html']],
+      rows: CARRIERS.map(([carrier, bpl, , , situs]) => ({ carrier, bpl, situs, status: '<span class="chip live">Active</span>', links: '<a>View details</a> &nbsp; <a>History</a>' })) });
+    renderGrid(currentData());
+  }
+  function auditPage() {
+    app.innerHTML = `${crumbs('Audit log')}<div class="panel">${RIBBON}<div id="grid"></div>${BACK}</div>`;
+    currentData = () => ({ cols: [['when', 'When'], ['who', 'Who'], ['what', 'Change'], ['table', 'Record', 'mono']], rows: AUDIT.map(([when, who, what, table]) => ({ when, who, what, table })) });
+    renderGrid(currentData());
+  }
+  function placeholder() {
+    const titles = { setups: 'Setups', windows: 'Renewal windows', library: 'Validation rule library' };
+    app.innerHTML = `${crumbs(titles[state.view] || '')}<div class="panel">${RIBBON}<div class="placeholder">This tile opens the existing ${titles[state.view]} screen of the app.</div>${BACK}</div>`;
+  }
+
+  // ---------- Table ----------
+  const PAGE = 10;
+  const esc = (v) => String(v).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const FUNNEL = '<svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 4h18l-7 8.5V19l-4 2v-8.5z"/></svg>';
+  const FUNNEL_OFF = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 4h18l-7 8.5V19l-4 2v-8.5z"/></svg>';
+  function renderGrid(ds) {
+    const grid = app.querySelector('#grid');
+    let rows = ds.rows.slice();
+    if (state.sort) { const [k, dir] = state.sort; rows.sort((x, y) => String(x[k]).localeCompare(String(y[k]), undefined, { numeric: true }) * dir); }
+    const total = rows.length, pages = Math.max(1, Math.ceil(total / PAGE));
+    state.page = Math.min(state.page, pages - 1);
+    const view = rows.slice(state.page * PAGE, state.page * PAGE + PAGE);
+    const filters = ds.filters || {};
+    const arrow = (k) => state.sort && state.sort[0] === k ? (state.sort[1] > 0 ? '↑' : '↓') : '↕';
+    const head = ds.cols.map(([k, label]) => `<th aria-sort="${state.sort && state.sort[0] === k ? (state.sort[1] > 0 ? 'ascending' : 'descending') : 'none'}">
+        <span class="th-in"><button class="th-sort" data-k="${k}">${label}<span class="arrow">${arrow(k)}</span></button>
+        ${filters[k] ? `<button class="funnel ${isActive(k) ? 'on' : ''}" data-fcol="${k}" data-flabel="${label}" aria-label="Filter ${label}${isActive(k) ? ' (filtered)' : ''}" title="Filter ${label}">${isActive(k) ? FUNNEL : FUNNEL_OFF}</button>` : ''}</span></th>`).join('');
+    grid.innerHTML = `<div class="table-wrap"><table>
+        <thead><tr>${head}</tr></thead>
+        <tbody>${view.length ? view.map((r) => `<tr>${ds.cols.map(([k, , kind]) => `<td class="${kind === 'mono' ? 'mono' : ''}">${kind === 'html' ? r[k] : esc(r[k])}</td>`).join('')}</tr>`).join('')
+          : `<tr><td colspan="${ds.cols.length}"><div class="empty">${EMPTY_SVG}No records match your filters.</div></td></tr>`}</tbody>
+      </table></div>
+      ${total ? `<div class="pager"><span>${state.page * PAGE + 1} – ${Math.min(total, (state.page + 1) * PAGE)} (of ${total})</span>
+        <button aria-label="Previous page" ${state.page === 0 ? 'disabled' : ''} data-p="-1">‹</button>
+        <button aria-label="Next page" ${state.page >= pages - 1 ? 'disabled' : ''} data-p="1">›</button></div>` : ''}`;
+    grid.querySelectorAll('.th-sort').forEach((b) => b.addEventListener('click', () => { const k = b.dataset.k; state.sort = state.sort && state.sort[0] === k ? [k, -state.sort[1]] : [k, 1]; renderGrid(currentData()); }));
+    grid.querySelectorAll('.funnel').forEach((b) => b.addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (pop && pop._col === b.dataset.fcol) { closePop(); return; }
+      openPop(b, b.dataset.fcol, b.dataset.flabel, filters[b.dataset.fcol], ds.allRows || ds.rows);
+      pop._col = b.dataset.fcol;
+    }));
+    grid.querySelectorAll('[data-p]').forEach((b) => b.addEventListener('click', () => { state.page += +b.dataset.p; renderGrid(currentData()); }));
+    // keep the open popover attached to its (re-rendered) funnel
+    if (pop && pop._col) { const nb = grid.querySelector(`.funnel[data-fcol="${pop._col}"]`); if (nb) pop._btn = nb; }
+  }
+
+  render();
+})();
+</script>
+</body>
+</html>

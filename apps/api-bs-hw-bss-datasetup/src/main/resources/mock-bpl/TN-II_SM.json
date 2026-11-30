@@ -1,0 +1,24 @@
+{
+  "exchange": "TN-II",
+  "quarter": "SM",
+  "benefitTypes": [
+    { "code": "MED", "name": "Medical" },
+    { "code": "DEN", "name": "Dental" },
+    { "code": "VIS", "name": "Vision" }
+  ],
+  "carriers": [
+    { "name": "UnitedHealthcare" },
+    { "name": "Aetna" },
+    { "name": "Guardian" },
+    { "name": "EyeMed" }
+  ],
+  "plans": [
+    {"planId": "UH-2101", "planName": "UnitedHealthcare Choice Plus PPO", "benefitTypeCode": "MED", "carrierName": "UnitedHealthcare", "situs": "NY", "planCategoryCode": "PPO", "widelyAvailable": true, "bundleExclusive": false, "basePlanCode": "B-UH-2101", "basePlanDescription": "UnitedHealthcare Choice Plus PPO", "regions": [{"region": "NY", "subRegion": null, "mandatory": true}]},
+    {"planId": "UH-2102", "planName": "UnitedHealthcare Choice Plus PPO NJ", "benefitTypeCode": "MED", "carrierName": "UnitedHealthcare", "situs": "NJ", "planCategoryCode": "PPO", "widelyAvailable": true, "bundleExclusive": false, "basePlanCode": "B-UH-2102", "basePlanDescription": "UnitedHealthcare Choice Plus PPO NJ", "regions": [{"region": "NJ", "subRegion": null, "mandatory": true}]},
+    {"planId": "UH-2103", "planName": "UnitedHealthcare HSA 2800", "benefitTypeCode": "MED", "carrierName": "UnitedHealthcare", "situs": "NY", "planCategoryCode": "HSA", "widelyAvailable": true, "bundleExclusive": false, "basePlanCode": "B-UH-2103", "basePlanDescription": "UnitedHealthcare HSA 2800", "regions": [{"region": "NY", "subRegion": null, "mandatory": true}]},
+    {"planId": "UH-2104", "planName": "UnitedHealthcare HSA 2800 Dependent", "benefitTypeCode": "MED", "carrierName": "UnitedHealthcare", "situs": "NY", "planCategoryCode": "DEP", "widelyAvailable": true, "bundleExclusive": false, "associatedPlanId": "UH-2103", "basePlanCode": "B-UH-2104", "basePlanDescription": "UnitedHealthcare HSA 2800 Dependent", "regions": [{"region": "NY", "subRegion": null, "mandatory": true}]},
+    {"planId": "AE-3401", "planName": "Aetna Choice POS II", "benefitTypeCode": "MED", "carrierName": "Aetna", "situs": "NJ", "planCategoryCode": "POS", "widelyAvailable": true, "bundleExclusive": false, "basePlanCode": "B-AE-3401", "basePlanDescription": "Aetna Choice POS II", "regions": [{"region": "NJ", "subRegion": null, "mandatory": true}]},
+    {"planId": "GD-4201", "planName": "Guardian Dental PPO", "benefitTypeCode": "DEN", "carrierName": "Guardian", "situs": "NY", "planCategoryCode": "DPPO", "widelyAvailable": true, "bundleExclusive": false, "basePlanCode": "B-GD-4201", "basePlanDescription": "Guardian Dental PPO", "regions": [{"region": "NY", "subRegion": null, "mandatory": true}, {"region": "NJ", "subRegion": null, "mandatory": false}]},
+    {"planId": "EM-5301", "planName": "EyeMed Insight Vision", "benefitTypeCode": "VIS", "carrierName": "EyeMed", "situs": "NY", "planCategoryCode": "VIS", "widelyAvailable": true, "bundleExclusive": false, "basePlanCode": "B-EM-5301", "basePlanDescription": "EyeMed Insight Vision", "regions": [{"region": "NY", "subRegion": null, "mandatory": true}, {"region": "NJ", "subRegion": null, "mandatory": false}]}
+  ]
+}

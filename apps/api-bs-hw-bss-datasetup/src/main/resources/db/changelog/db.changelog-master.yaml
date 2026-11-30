@@ -1,0 +1,31 @@
+databaseChangeLog:
+  # JSON columns are native JSON on MySQL and CLOB on H2 (local/test)
+  - property:
+      name: json_type
+      value: JSON
+      dbms: mysql
+  - property:
+      name: json_type
+      value: CLOB
+      dbms: h2
+  - property:
+      name: text_type
+      value: TEXT
+      dbms: mysql
+  - property:
+      name: text_type
+      value: CLOB
+      dbms: h2
+  - include:
+      file: db/changelog/001-bss-master-setup.sql
+  - include:
+      file: db/changelog/002-workflow-additions.sql
+  - include:
+      file: db/changelog/003-shedlock.sql
+  - include:
+      file: db/changelog/004-validation.sql
+  # Seed data by context: "demo" (local, mysql) loads the large TN-III Q1 data set, "test" the small one for the tests
+  - include:
+      file: db/changelog/900-demo-seed.sql
+  - include:
+      file: db/changelog/901-test-seed.sql

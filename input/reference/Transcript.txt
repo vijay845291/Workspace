@@ -1,0 +1,608 @@
+Vijay Kudikala  1:18
+Netty.
+Yeah, sure, Krishna. Yeah, I mean, here this is complete for the new setup. So here we have added multiple steps. So where I actually want to start from the UI, Krishna, where will open, I will provide you the sample screen I created.
+Jira.
+So like when we want to start the data setup for any of the quarter, right? So we'll define the exchange and quarter and for which plan year we want to do your data setup and the effective date that we want to add. Okay, so based upon this, the request will be created and the line item will be added into the backend level.
+Okay, so if we if we find at first level, okay, the submit button will be disabled because if any of the user or anyone came in and automatically accidentally set up this process, right, then the scheduler will go and pick.
+
+Ramakrishna Vutukuri  2:09
+Okay.
+
+Vijay Kudikala  2:27
+The all the data from the BPL and save the data, and it will mess up the entire process, right? So, that's why we want to add this renewal window. OK, if we want to do the data set up for Q1, then we will open the setup. When we want to take out that Q1, Q2, or for Trinet one, Trinet 2 like that, we'll configure the entire process window here. When we enable those dates, within those dates only, we can we will enable the...
+
+Ramakrishna Vutukuri  2:32
+Yeah.
+
+Vijay Kudikala  2:51
+Button here.
+
+Ramakrishna Vutukuri  2:55
+So, are these the only screens like can you? Because for, so are you saying there is no visualization for the user and it is just a way to way for somebody to.
+Trigger the process.
+Is that what we're saying?
+
+Vijay Kudikala  3:19
+Yeah, Krishna, I mean, whenever we come to this setup screen slide, automatically, if they come in, comes into the screen.
+
+Ramakrishna Vutukuri  3:25
+Yeah, yeah, no, no, I mean, just answered it. Sorry, I mean, don't go around. I mean, it's an Sr. no question, right? Like, so are we saying there is no visualization for the user? It's just a way to trigger the process. Is that fair? Okay.
+
+Vijay Kudikala  3:41
+Right, right, yes, yeah.
+
+Ramakrishna Vutukuri  3:44
+But if you look at the data, right, see, we get the, I mean, if you look at the current process, the upstream for us is BPL, okay?
+
+Vijay Kudikala  3:57
+Right.
+
+Ramakrishna Vutukuri  3:59
+So when the data comes from BPL, the plan IDs are, see, you have two versions of plan IDs, okay? The BPL plan ID and then the corresponding Peoplesoft plan IDs, okay?
+
+Vijay Kudikala  4:02
+Yeah.
+Right, right.
+
+Ramakrishna Vutukuri  4:17
+The Peoplesoft plan IDs is where we perform where the downstream systems work on.
+
+Vijay Kudikala  4:25
+Right, mhm.
+
+Ramakrishna Vutukuri  4:25
+Okay, and then the understanding from the BPL team is that we will continue to have those Peoplesoft plan IDs. I think eventually they are going to have a mechanism in BPL to continue to generate those plan IDs even after Peoplesoft retires.
+
+Vijay Kudikala  4:40
+Mhm.
+Negative one, yeah.
+
+Ramakrishna Vutukuri  4:45
+Okay, because all our enrollments, Bss, everything works off of those, the legacy plan IDs, right? So, but the thing is, the carriers, the...
+
+Vijay Kudikala  4:45
+Right, OK.
+Yeah.
+
+Ramakrishna Vutukuri  5:04
+I mean, the how the plans are offered, there is no way for us to sync the data without modifying it.
+Like, if you go, I mean, do you do you have access to the data model? Can you pull the data model?
+
+Vijay Kudikala  5:26
+Okay, new Data model.
+
+Ramakrishna Vutukuri  5:28
+Yeah.
+
+Vijay Kudikala  5:32
+English.
+
+Ramakrishna Vutukuri  5:35
+This is not the new one. Is this the new one?
+
+Vijay Kudikala  5:40
+Yeah.
+
+Ramakrishna Vutukuri  5:44
+Looks different, so...
+
+Saket Chaudhari  5:53
+You are saying because those boxes are missing, Krishna.
+
+Ramakrishna Vutukuri  5:58
+Yeah.
+
+Vijay Kudikala  6:01
+Maybe you are in.
+
+Saket Chaudhari  6:01
+Dev.
+
+Vijay Kudikala  6:04
+Uh, you have upgraded that uh, DVD much.
+
+Ramakrishna Vutukuri  6:08
+No, uh...
+
+Vijay Kudikala  6:10
+Not children.
+
+Saket Chaudhari  6:12
+These tables are divided into three.
+
+Vijay Kudikala  6:17
+Yeah, yeah.
+
+Saket Chaudhari  6:18
+sections.
+
+Ramakrishna Vutukuri  6:23
+Yeah, so anyway, I mean, let's not worry about that. So essentially what we're seeing is the data will come from BPL and then it needs to be modified by someone. So the way it comes is on the carrier.
+The carrier ID on the Bss is not going to align with the carrier on the BPL.
+
+Vijay Kudikala  6:49
+Right, the guys are related when you're talking about.
+
+Ramakrishna Vutukuri  6:52
+Not only Kaiser anything, right? See the carrier IDs on BPL and Bss don't match, right?
+
+Vijay Kudikala  6:54
+Okay.
+Yeah.
+
+Ramakrishna Vutukuri  7:01
+So somebody has to do that categorization of those plans.
+See, they need to have the capability to add carriers for on on on Bss, meaning if you zoom in to this thing and go to the Plans section.
+
+Vijay Kudikala  7:07
+Mhm.
+And this one?
+
+Ramakrishna Vutukuri  7:29
+No, let me take a screen.
+So, can you look at this one?
+
+Vijay Kudikala  7:39
+Yeah.
+
+Ramakrishna Vutukuri  7:41
+Thayi.
+This is the offering carrier, meaning which is set up on the Bss side. This is the offering benefit plan. OK, and then we have the base plan mapping here. So all of this data has to be visualized by somebody and the offering carriers, like let's say.
+I mean, these are all the portfolios that are there on our end, Vijay. So they need to know, they need to have the ability to manage the offering carriers, the offering plans, and how they are connected. All of this has to happen on the front end.
+Then only they can do the setup C. The first step is pull the, like, let's say we perform a sync from BPL into our system. Okay, we don't do it. I mean, at least the expectation is that we don't always perform the sync. The sync is an on-demand sync.
+
+Vijay Kudikala  8:23
+The KD.
+
+Ramakrishna Vutukuri  8:45
+from BPL into Bss, right? Why? Because, I mean, we can't, I mean, at least there is no need for us to do on-demand sync from BPL. Okay, it should be, sorry, there is no reason for doing it automatically. So whenever.
+
+Vijay Kudikala  8:47
+Plate.
+
+Ramakrishna Vutukuri  9:04
+plan here is ready for us to be able to set up, meaning the plans and everything are defined on BPL. Then we perform a pull of data from BPL into Bss.
+
+Vijay Kudikala  9:16
+Ide.
+
+Ramakrishna Vutukuri  9:17
+Okay, when we perform that pull, we get the raw data from BPL.
+
+Vijay Kudikala  9:18
+Yeah.
+Yeah.
+
+Ramakrishna Vutukuri  9:25
+and that raw data has to be formatted to the data that we that we need in our system.
+
+Vijay Kudikala  9:30
+Support database, yeah.
+
+Ramakrishna Vutukuri  9:33
+Yeah, and for that, we need screens for managing all of this. We need to have screens to manage. The first step is pulling the data from BPL into our staging area or somewhere, and then...
+Allowing, allowing the user to modify that data and load it into our system.
+with proper effective dating and everything. So that is the very first step. Then only you will go into setting up the plan here. Even for, I mean, once this data is set up, then only you can do the plan here set up, right?
+
+Vijay Kudikala  10:14
+So you mean firstly we need to load the carrier information entirely, then we'll load the plan setup.
+
+Ramakrishna Vutukuri  10:17
+The carrier, yeah, the carrier plan and base plan information has to be loaded into our system for our system to be able to consume that and set up the, and then perform the plan here setup.
+
+Vijay Kudikala  10:34
+Right, yeah.
+
+Ramakrishna Vutukuri  10:34
+See, even for even when we say set up the plan here, it cannot be a back end job, Vijay. It has to be step by step, right? See, when you are setting up a plan here, the what are the different things that you have to look into, right? See, if you are you, you...
+you will be setting up the, I mean, like if you go by the flow, you have to set up the cohort. I mean, the cohort might already be there if it is already created. And then you need to set up the cohort plan here, right? Somebody has to set up the cohort plan here and corresponding to the cohort plan here, there are going to be bundles.
+
+Vijay Kudikala  11:08
+Yeah.
+
+Ramakrishna Vutukuri  11:15
+Ide.
+
+Vijay Kudikala  11:15
+Plate.
+
+Ramakrishna Vutukuri  11:17
+and somebody...
+
+Vijay Kudikala  11:17
+No question, I mean, sorry, actually I mislead the conversation at start. Actually, we have these screens for to load the carriers and to create the bundle, signed bundle exclusive and default plans creation as well, Krishna.
+
+Ramakrishna Vutukuri  11:33
+Yeah, sure.
+
+Vijay Kudikala  11:33
+Can I share my screen over once again, so that?
+Actually, I created one dummy HTML for for just to a visualization. So, at first, we have the carrier section. OK, so here, just it's a sample screen where we can add more fields to suitable into our new data model.
+
+Ramakrishna Vutukuri  11:57
+Yeah, see in this one you don't basically see you basically get the carrier from from the BPL, but then you'll you have to.
+Okay, carrier configuration. See, I think step is, I mean, this one has to be visualized a little bit different. We need to be have the capability to add a carrier on offering carrier on Bss and anything that comes from BPL, we need to be able to map those plans.
+
+Vijay Kudikala  12:21
+Mm.
+
+Ramakrishna Vutukuri  12:32
+into the corresponding offering carrier.
+
+Vijay Kudikala  12:32
+To shoot at our database.
+OK, I mean, this can be varied, but just for a sample visualization, I created this screens, Krishna. I mean, we can create a carriers and the rules and the restrictions of whatever the data model we have, yeah.
+
+Ramakrishna Vutukuri  12:48
+See the rules, and see that, that's where I think you probably, I think, see if you already have screens for this right, you have to visualize it in a way where you where things go in sequence, right?
+
+Vijay Kudikala  13:01
+Yeah, yeah.
+
+Ramakrishna Vutukuri  13:03
+See, I think the prerequisites for us to start a plan year setup is our carrier and plan information has to be sorted out first.
+
+Vijay Kudikala  13:03
+I mean.
+
+Ramakrishna Vutukuri  13:15
+Like you need to get the data from BPL, sort that data 1st and then get into the actual setup, right?
+
+Vijay Kudikala  13:23
+Yeah.
+
+Ramakrishna Vutukuri  13:26
+So, I mean, see, you every every table that we have needs to have a corresponding screen and how we tie it back to the entire process is what we need to figure out, Vijay.
+
+Vijay Kudikala  13:39
+Okay.
+Sure, Krishna, got you.
+
+Ramakrishna Vutukuri  13:43
+See, end of the day, you should not have any loose ends, like meaning every screen should have a purpose and where, and we need to exactly know where in the process this fits in. And we also need to understand whether that makes sense in the overall picture, overall bigger picture or not.
+
+Vijay Kudikala  14:05
+Yeah.
+Correct. I mean, here the image what you are seeing is only for that configuration and the data setup, but I haven't talked about the UI implementation, the configuration of the carriers and the carrier and the bundle configurations, Krishna here.
+
+Ramakrishna Vutukuri  14:22
+No, but then I think that is what, I mean, the process flow has to be, I mean, is not up, is not there yet. I mean, I think which is the reason we went into the discussion about the screens and things like that.
+
+Vijay Kudikala  14:24
+AD.
+Right.
+Mhm.
+Okay.
+
+Ramakrishna Vutukuri  14:45
+Would it make sense if we have a session on what the process should look like? Or do you guys want to take a stab at it and then set up a session to discuss it further? Because I definitely feel like that process flow is not clear. Vijay.
+
+Vijay Kudikala  15:06
+Uh, shoot Krishna, then uh, we'll set up a uh, another call and will.
+I mean, if you have any of the ideology, then if you suggest that, then we'll come up with that version as well. I mean, based upon your feedback, great. I mean, whatever you said now, then we'll take that feedback and we'll come up with that.
+
+Ramakrishna Vutukuri  15:29
+Okay, I mean, I can probably work with Saketh and give you like a rough draft of what the process should look like, but I think you guys have to spend time and mature it further.
+
+Vijay Kudikala  15:47
+Sure, sure, Krishna, that works, that helps.
+
+Ramakrishna Vutukuri  15:55
+But you understood the process, right? See, you have to get the data from the upstream, modify or clean up that data, load it into our data model, which is our pre, I mean, if you do you have that PowerPoint that was shared?
+
+Vijay Kudikala  15:57
+Right, yeah, yeah, Krishna.
+Yeah.
+
+Ramakrishna Vutukuri  16:14
+Handy, if so, can you open it?
+
+Vijay Kudikala  16:22
+Phone.
+Atul.
+
+Ramakrishna Vutukuri  16:26
+Yeah, no, just let me, let me do it.
+So if you look at this breakdown, right?
+Oh.
+
+Vijay Kudikala  17:03
+Mhm.
+
+Ramakrishna Vutukuri  17:05
+This is what we should be looking at, Vijay. The first step is getting the data in this gray area, in this brown area loaded. Okay, that will be our first step. Like if we are defining any benefit types, if we are defining any carriers.
+
+Vijay Kudikala  17:20
+From.
+
+Ramakrishna Vutukuri  17:26
+and if what those plans are, how they are connected to each other, this is the first step. This has to be completed for us to get into the actual plan year setup.
+
+Vijay Kudikala  17:38
+Okay.
+
+Ramakrishna Vutukuri  17:40
+So this piece of the information, the information for this piece, this brown piece will come from BPL. We need to get that data from BPL, do that data pull, but for that, if there are any benefit types that we don't have and their system is sending us.
+
+Vijay Kudikala  17:41
+Yeah, I mean, I missed that part.
+
+Ramakrishna Vutukuri  18:00
+We need to see, have a way to create the new benefit types, and also have the ability to map that data to a specific carrier, meaning see if, if any, if they are for all the existing data, like a one time.
+we would be already performing a data mapping, okay, for the current plans, for the new plans that come in. Whenever a new plan gets created, we need to know how that plan maps to the carriers on our end. I mean, it's not going to be.
+The system may not be able to figure it out automatically, so somebody from the business will have to perform that mapping. They have to be able to take the plans and assign them to a specific offering carrier on our end, and if that offering carrier is something new.
+that we are going to add like for example, Hi Mark, we onboarded a new carrier last year, right? So how do we deal with those scenarios? Like we should have capability to add another carrier and when we get the plans from BPL for that corresponding carrier, then we should be able to map.
+
+Vijay Kudikala  19:07
+Yeah.
+
+Ramakrishna Vutukuri  19:21
+Those planned to those per corresponding carrier, and at the same time.
+If you look at our base plan model, the base plan, current base plan model is only doing, we use one of our existing Peoplesoft plan as a base plan and we only map to 1 quarter. But in the new data model, if you look at it,
+
+Vijay Kudikala  19:32
+Mhm.
+
+Ramakrishna Vutukuri  19:47
+We are, we have a base plan and then we also connect it to all the quarter plans.
+So all of that has to be done in the first step.
+
+Vijay Kudikala  20:02
+Okay.
+
+Ramakrishna Vutukuri  20:02
+Once that initial data is set up properly, the data coming from BPL is synced into our system. For that sync itself, we have to define what the workflow should be, right? They should have the ability to add benefit type, add carriers.
+and then also have the ability to pull the plans, assign it to the carrier, and then also ensure the base plan mapping is correct in the system.
+
+Vijay Kudikala  20:33
+Okay.
+
+Ramakrishna Vutukuri  20:35
+So once all those steps are complete, then you jump, then you go to the cohort. And if you look at the cohort, the cohort has the first step is plan year, setting up the plan year, right? So when we, if it is a plan year, I mean, like, let's say we're setting up Q1 of 2027.
+
+Vijay Kudikala  20:47
+Yeah.
+
+Ramakrishna Vutukuri  20:55
+Okay, the thing is, are there anything new that needs to be updated in the 2027? So the first step is, do we just copy over what is there in Q1 and then, sorry, Q1 of 2026, and then add on top or...
+
+Vijay Kudikala  20:56
+Yes.
+
+Ramakrishna Vutukuri  21:15
+Do we start from scratch?
+
+Vijay Kudikala  21:19
+Okay.
+
+Ramakrishna Vutukuri  21:19
+You see what I'm saying? Like, if if you have rules and bundles tied to a particular cohort plan here, which is already there previously, you probably want to don't want to start over all again, right? You want to.
+carry forward what is there in the previous year.
+
+Vijay Kudikala  21:41
+Last year, yeah.
+
+Ramakrishna Vutukuri  21:43
+On top of it, you also want them to have capability to add new bundles and either also define the new rule set. Like, see, for all of this, if you go to the data model, you'll understand what these are and what corresponding tables are.
+
+Vijay Kudikala  21:59
+Yeah, I know.
+
+Ramakrishna Vutukuri  22:02
+Associated with this.
+
+Vijay Kudikala  22:03
+Gangisetty.
+Got you.
+
+Ramakrishna Vutukuri  22:07
+Yeah, see, take this image as a reference and then go step by step, Vijay. I think if you are not asking any questions and if you guys are able to come up with a process that raises so many questions because...
+When I am explaining, I have 1000 questions in terms of where the gaps are. I don't know how you guys are able to come up with things without asking a question.
+I would say, think properly and connect the dots clearly, which I don't just go and see if you guys go with the without hashing out these questions. You all will suffer during implementation.
+
+Vijay Kudikala  22:57
+No, I mean, my assumption was like earlier, I mean, firstly, we will migrate the entire over Bss data to the MySQL into new data model, then we have all the carriers and all the existing plan plans that and everything we do.
+
+Ramakrishna Vutukuri  23:12
+No, you will still do that, Vijay. You will still do that, but then...
+See, where is that? I mean, I did not see that in the process flow diagram. See, those are those are prerequisites, probably, but...
+
+Vijay Kudikala  23:24
+I mean, I, I mean, yeah, but the entire process is only to load the load the plans from BPL and how we can submit the plans. I mean, for just for the entire year, this this process was talking about, not from the carrier and the.
+The steps you are talking about, right? So then it comes from the migration itself, yeah, yeah, that is the prerequisite, so that we have added.
+
+Ramakrishna Vutukuri  23:46
+Yeah, but those are prerequisites, right?
+See, first thing is the one time you do it from BPL, but then every year, every plan year, you have to do the same activity, right? It's not like one time done on the BPL side, right? Every year you'll have new carriers, you'll have new plans that will be coming in, and you need to know how to manage all of that.
+
+Vijay Kudikala  24:14
+Yeah, English.
+Maybe I will try to add, I mean, I will try to improve this process. I just focused on the scheduler and how we can pick up the records and how can we classify new plans, going over plans, unchanged plans, then how can we suit, how can we transform the data into our setup model that, in that way, how assumed, but the carriers, I mean, we often get.
+The carriers, right? I mean, regularly, we won't get we won't onboard the new carriers, right? So, whenever the carriers are onboarding, then we can just come to here. Firstly, we'll configure that carrier here, then if any of the zip codes are needed, then we'll load either either by bulk or single.
+
+Ramakrishna Vutukuri  24:53
+No, we don't. We don't do the zip code availability thing, Vijay.
+See, we are not responsible for that. I think that zip code availability, all of that will come from BPL.
+
+Vijay Kudikala  25:08
+We checked with them, but they said we don't have that connection.
+
+Ramakrishna Vutukuri  25:11
+Right now they don't support, right now they don't support, but then the future state they are responsible for it.
+
+Vijay Kudikala  25:13
+Big.
+Okay, yeah, I mean, I assumed in that way, Krishna, but this setup process is only to do the setup for every year, data set up for every year, after the migration completes.
+
+Ramakrishna Vutukuri  25:31
+Yeah, but then even then you, I mean, we don't store any of the zip code level. Okay, you're talking about carrier zip code availability.
+
+Vijay Kudikala  25:41
+Yeah, yeah.
+
+Ramakrishna Vutukuri  25:43
+OK, that's what is confusing. I think it says zip code. OK, if you.
+OK, for that's for the carrier. OK.
+
+Vijay Kudikala  25:52
+Yeah.
+
+Ramakrishna Vutukuri  25:54
+Yeah, then you could have combined that into a single thing, right? Why do we need 2 screens for it? And see, you have the carrier.
+
+Vijay Kudikala  25:57
+Yeah, I mean, for all of the...
+For all of the carriers, we don't have the zip code availability configuration, right? For few of the carriers, we do have the, you know.
+
+Ramakrishna Vutukuri  26:07
+Yeah, exactly. So you can leave it blank for the carriers that don't have it. You can, I mean, it can be part of the carrier configuration itself, right?
+
+Vijay Kudikala  26:10
+Yeah.
+Yeah, but just for assumption I have created these screens, Krishna, but yeah, later on we can improve the screens and this entire process flow. Just for initial draft and initial version I have created for my understanding I created these screens and based upon that I created this process flow, but this entire process flow.
+
+Ramakrishna Vutukuri  26:20
+Got it.
+
+Vijay Kudikala  26:35
+Flow only talks about the data setup, not for the migration and the carrier setup and everything, so there will be that, yeah.
+
+Ramakrishna Vutukuri  26:41
+Yeah, yeah, let's think and let's say let's try to hash those as well. See what we're seeing is the look at it in in the same way how those boxes are separated, right? Like the initial setup is what we need to do. Where, I mean, see, you have to take them through a workflow, right?
+Vijay, like, let's say somebody is coming in to set up a new plan here. I think the process is supposed to be, you have to check whether there are any new benefit types that we plan to introduce, whether there are any new carriers that we plan to introduce. And then we pull the plan information from BPL.
+
+Vijay Kudikala  27:03
+Yeah.
+
+Ramakrishna Vutukuri  27:23
+And then we should allow them to map to the right carrier on the Bss side. Once they are able to do that, then you will go into the setup. Because without that, how are you going to classify whether the new plan is supposed to be part of a Kaiser California or Kaiser Colorado? How can you do that? You cannot do that, right?
+
+Vijay Kudikala  27:47
+I am, yeah, correct. I missed that step in the process flow, Krishna. The entire carrier information, I haven't considered that in this process flow. I will re-look into and come up with that. I will share that, Krishna.
+
+Ramakrishna Vutukuri  27:55
+Yeah.
+Okay.
+
+Vijay Kudikala  28:00
+And one more thing, Krishna, here, I mean, after we providing as well, just here, I will go through this, just based on this, you can review and here, just I need one suggestion here, based on our assumption I created, like, first, we will call the BPL and we will validate the response, whether...
+The all the plans are there and and all the mappings are they are provided or not, then we'll come to the classified plans when they will categorize them like new are going over unchanged plans, then it will transform into our our to suit into our database, then we'll see if the required size draft, I mean, to visualize them in our.
+
+Ramakrishna Vutukuri  28:34
+Yeah.
+So, yeah, see one other thing is, if a plan is going away, I think that information should flow in from BPL itself, Vijay. The thing is, we have to ensure that...
+
+Vijay Kudikala  28:38
+JREA.
+
+Ramakrishna Vutukuri  28:55
+See, when we perform the BPL sync, couple of things needs to happen. OK, like you said, it needs to identify what plans are going away. OK, so, or for that particular, I think that is again probably.
+Once we pull do the sync from BPL and classify the new plans on the existing plans, what do we need to do is is is another step, right? Like either that I mean, I think this is probably premature. We assume that if any plan is getting discontinued.
+That information should come from BPL. For the time being, if they do not have that capability, what we should look for is there should be some step in our process which basically allows the user to end date certain plans in our data model so that those plans don't get.
+
+Vijay Kudikala  29:39
+Plate.
+Good.
+
+Ramakrishna Vutukuri  29:56
+added into the new plan here.
+
+Vijay Kudikala  29:56
+Then, next morning, next year, yeah.
+Yeah, then after transforming the data into our database, right? So how we can, I mean, we need any of the approval, right? Like from business user, a CDM user, from any of the admins.
+
+Ramakrishna Vutukuri  30:11
+Yeah.
+No, see all of this process, all of this process has to be driven by a business user, Vijay. We will not be doing all of this and then, that's why I'm saying every step in the process has to be reviewed by a business user.
+
+Vijay Kudikala  30:22
+Okay.
+Mhm.
+Okay, so here the question is like, Krishna, so if we are saving these new records are the going away plans, right? So we don't want to directly save them in the database with the proper version. So we want to, we need one identification, right, whether.
+These, these are the new plans that are getting going where those are getting added newly, right? So, in which way we want to identify them? Can we add any of the new column or any of the group ID to plans or any of the 10 tables we need to create from after loading the data from?
+
+Ramakrishna Vutukuri  31:06
+Yeah, we can discuss all of that during the design, Vijay. For now, for process flow, I mean, this step is probably good enough saying that we need to have a staging area before we load it into our system. I think as long as you call out that we need to classify.
+
+Vijay Kudikala  31:10
+Okay.
+
+Ramakrishna Vutukuri  31:25
+Going away, new plans, all of that in the in the process. I think that is good enough for for this discussion. How we will do it, that we can discuss when we go into the design.
+
+Vijay Kudikala  31:32
+Okay.
+Okay.
+Yeah, Krishna, yeah, yeah, I got, I got, I got you, yeah, yeah, yeah.
+
+Ramakrishna Vutukuri  31:40
+You see what I'm saying? Don't go into, don't go into the that level, because see, let's align on the process at a high level what that step needs to look like. If we are clear on that, then we can move forward and finish the process. See, for somebody like, like if you are explaining this to.
+
+Vijay Kudikala  31:44
+Yeah, yeah, yeah, for no process work.
+Yeah, I mean, bye.
+
+Ramakrishna Vutukuri  31:59
+Any business user, right? Like, for example, if you talk about insurance services or someone, they have to have clearly understand, see, they are not, they are not technical, right? They have to understand what this means.
+So if we are able to create the process flow to a level where the business user can clearly understand what our thought process is, then we are good.
+
+Vijay Kudikala  32:26
+Hmm, no, why has this been send late?
+
+Ramakrishna Vutukuri  32:27
+How, how, how that, yeah?
+
+Vijay Kudikala  32:29
+Yeah, I, if you save this records as draft, then we need to activate, right? So, we have added one more step. If you don't want to add that, then we can remove this step and we can directly move to complete state, so that's the reason I have added.
+
+Ramakrishna Vutukuri  32:40
+See, um, no, but, but the thing is, but the thing is, uh, Vijay.
+All of those carrier and plan tables.
+Everything is effective dated and when you are pulling in the new information, it will be for a new effective date, right? Until you add those plans into the bundle, nothing will change.
+
+Vijay Kudikala  32:59
+Thank you.
+Yes, yeah.
+
+Ramakrishna Vutukuri  33:09
+So I don't think we need to worry about that that much. I think we can we can we can hash that out in the design, like I said.
+
+Vijay Kudikala  33:17
+Sure, sure, yeah, yeah, sure, Krishna.
+Okay, Krishna, I will re-look into it, but when you and Saketh met right, so please provide that draft version based upon that.
+
+Ramakrishna Vutukuri  33:33
+Yeah, I mean, if you want to connect, if you want to connect with us, Vijay, while you are working on this thing, please feel free to set up sessions between, with me and Saketh, so that if you have any questions or if you want us to validate your thought process, we can, we are happy to help. So feel free to set up additional time.
+
+Vijay Kudikala  33:55
+Yeah, sure, Krishna, that helps a lot, yeah.
+
+Ramakrishna Vutukuri  34:03
+All right, then, then, then let's review this and let's make changes based on the discussion Vijay, and also, like I said, let's connect closely and work closely on this one, and then, once we are done with this thing, right, once you have the process flow finished, you'll be able to.
+
+Vijay Kudikala  34:03
+I will, yeah.
+
+Ramakrishna Vutukuri  34:23
+then write the PRD with more comfort.
+
+Vijay Kudikala  34:27
+Yeah, sure, please.
+
+Ramakrishna Vutukuri  34:34
+Anything else, Rna?
+
+Atul Moglewar  34:39
+Nothing, I think.
+
+Ramakrishna Vutukuri  34:43
+All right.
+
+Atul Moglewar  34:45
+Yeah, thanks, Christian. Thanks. Bye.
+
+Ramakrishna Vutukuri  34:46
+Thank you, everyone.
+
+Vijay Kudikala  34:48
+Thank you. Bye.

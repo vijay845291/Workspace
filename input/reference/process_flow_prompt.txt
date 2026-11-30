@@ -1,0 +1,21 @@
+I'll explain you the process in step by step.
+
+firsly, we'll configure/enable the renewal window for a quarter. 
+
+then we have to check, are we onboarding any of the new benefit type, if yes, then we have to firstly create that benefit type from UI.
+
+then we have get carriers info BPL by async or scheduler and but what ever we fected from BPL carrier info is not suitable for us. 
+EX: Kaiser is the one carrier at BPL side. but BSS side, we have 4 to 5 carriers based on region,. like Kaiser CA, Kaiser Na etc.
+so after loading the BPL carrier info, then we have to create the our own BSS carrier from UI. and map them to corresponding carrier. and do tight coupled to BPL carrier and BSS Carrier. so have to perform the mapping.
+
+same way, after loading all the plans from BPL, we have to map the carrier as per BSS corresponding carrier. from BPL we'll get the different carrier id. BSS should have the different carrier id. so we should have capability to map the corresponding BSS carrier to all the plans.
+
+then we have base to regional base plan mapping, this also comes from BPL, but we have to them corretly from UI. at our BSS side, one plan is mapping to all the quarter plans, we'll get that feature in future, we need to think in that aspect. and have the capability to change the base plan desc and base plans for each plan.
+
+and upto here, all this data should be staging area. i mean those are not finalized.
+
+so. after completing all the above process. we want to open to new plan year, we have to create offering rules, configure bundle, bundle assignment, naices bundle, bundle life and disability.
+
+then 
+
+ and based on effdt and enddt concept we'll update all the plans. like whether its a fresh load or any going away or new or unchanged plans. like we have to categorised them. and update them to corresponding table.

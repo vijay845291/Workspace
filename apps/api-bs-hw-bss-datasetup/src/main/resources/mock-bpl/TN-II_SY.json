@@ -1,0 +1,190 @@
+{
+  "exchange": "TN-II",
+  "quarter": "SY",
+  "benefitTypes": [
+    {
+      "code": "MED",
+      "name": "Medical"
+    },
+    {
+      "code": "DEN",
+      "name": "Dental"
+    },
+    {
+      "code": "VIS",
+      "name": "Vision"
+    },
+    {
+      "code": "LTD",
+      "name": "Long-Term Disability"
+    }
+  ],
+  "carriers": [
+    {
+      "name": "UnitedHealthcare"
+    },
+    {
+      "name": "Aetna"
+    },
+    {
+      "name": "Guardian"
+    },
+    {
+      "name": "EyeMed"
+    }
+  ],
+  "plans": [
+    {
+      "planId": "UH-7101",
+      "planName": "UnitedHealthcare Choice Plus PPO",
+      "benefitTypeCode": "MED",
+      "carrierName": "UnitedHealthcare",
+      "situs": "NY",
+      "planCategoryCode": "PPO",
+      "widelyAvailable": true,
+      "bundleExclusive": false,
+      "basePlanCode": "B-UH-2101",
+      "basePlanDescription": "UnitedHealthcare Choice Plus PPO",
+      "regions": [
+        {
+          "region": "NY",
+          "subRegion": null,
+          "mandatory": true
+        }
+      ]
+    },
+    {
+      "planId": "UH-7103",
+      "planName": "UnitedHealthcare HSA 2800",
+      "benefitTypeCode": "MED",
+      "carrierName": "UnitedHealthcare",
+      "situs": "NY",
+      "planCategoryCode": "HSA",
+      "widelyAvailable": true,
+      "bundleExclusive": false,
+      "basePlanCode": "B-UH-2103",
+      "basePlanDescription": "UnitedHealthcare HSA 2800",
+      "regions": [
+        {
+          "region": "NY",
+          "subRegion": null,
+          "mandatory": true
+        }
+      ]
+    },
+    {
+      "planId": "UH-2201",
+      "planName": "UnitedHealthcare Navigate HMO",
+      "benefitTypeCode": "MED",
+      "carrierName": "UnitedHealthcare",
+      "situs": "MA",
+      "planCategoryCode": "HMO",
+      "widelyAvailable": true,
+      "bundleExclusive": false,
+      "basePlanCode": "B-UH-2201",
+      "basePlanDescription": "UnitedHealthcare Navigate HMO",
+      "regions": [
+        {
+          "region": "MA",
+          "subRegion": null,
+          "mandatory": true
+        }
+      ]
+    },
+    {
+      "planId": "AE-7401",
+      "planName": "Aetna Choice POS II",
+      "benefitTypeCode": "MED",
+      "carrierName": "Aetna",
+      "situs": "NJ",
+      "planCategoryCode": "POS",
+      "widelyAvailable": true,
+      "bundleExclusive": false,
+      "basePlanCode": "B-AE-3401",
+      "basePlanDescription": "Aetna Choice POS II",
+      "regions": [
+        {
+          "region": "NJ",
+          "subRegion": null,
+          "mandatory": true
+        }
+      ]
+    },
+    {
+      "planId": "GD-7201",
+      "planName": "Guardian Dental PPO",
+      "benefitTypeCode": "DEN",
+      "carrierName": "Guardian",
+      "situs": "NY",
+      "planCategoryCode": "DPPO",
+      "widelyAvailable": true,
+      "bundleExclusive": false,
+      "basePlanCode": "B-GD-4201",
+      "basePlanDescription": "Guardian Dental PPO",
+      "regions": [
+        {
+          "region": "NY",
+          "subRegion": null,
+          "mandatory": true
+        }
+      ]
+    },
+    {
+      "planId": "GD-4202",
+      "planName": "Guardian Dental DHMO",
+      "benefitTypeCode": "DEN",
+      "carrierName": "Guardian",
+      "situs": "MA",
+      "planCategoryCode": "DHMO",
+      "widelyAvailable": true,
+      "bundleExclusive": false,
+      "basePlanCode": "B-GD-4202",
+      "basePlanDescription": "Guardian Dental DHMO",
+      "regions": [
+        {
+          "region": "MA",
+          "subRegion": null,
+          "mandatory": true
+        }
+      ]
+    },
+    {
+      "planId": "EM-7301",
+      "planName": "EyeMed Insight Vision",
+      "benefitTypeCode": "VIS",
+      "carrierName": "EyeMed",
+      "situs": "NY",
+      "planCategoryCode": "VIS",
+      "widelyAvailable": true,
+      "bundleExclusive": false,
+      "basePlanCode": "B-EM-5301",
+      "basePlanDescription": "EyeMed Insight Vision",
+      "regions": [
+        {
+          "region": "NY",
+          "subRegion": null,
+          "mandatory": true
+        }
+      ]
+    },
+    {
+      "planId": "GD-9201",
+      "planName": "Guardian Long-Term Disability 60%",
+      "benefitTypeCode": "LTD",
+      "carrierName": "Guardian",
+      "situs": "NY",
+      "planCategoryCode": "LTD",
+      "widelyAvailable": false,
+      "bundleExclusive": false,
+      "basePlanCode": "B-GD-9201",
+      "basePlanDescription": "Guardian Long-Term Disability 60%",
+      "regions": [
+        {
+          "region": "NY",
+          "subRegion": null,
+          "mandatory": true
+        }
+      ]
+    }
+  ]
+}

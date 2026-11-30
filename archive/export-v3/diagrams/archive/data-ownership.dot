@@ -1,0 +1,42 @@
+// Data ownership and flow (E2E)
+digraph Ownership {
+  graph [rankdir=LR, fontname="Helvetica", nodesep=0.3, ranksep=0.9, pad=0.3, compound=true,
+         labelloc=t, label=<<FONT POINT-SIZE="18"><B>Data ownership and flow</B></FONT><BR/><FONT POINT-SIZE="11">Each data set has one owner (system of record); everyone else reads</FONT><BR/> >];
+  node [shape=box, style="rounded,filled", fontname="Helvetica", fontsize=10, margin="0.12,0.06", fillcolor="white"];
+  edge [fontname="Helvetica", fontsize=9, color="#475569"];
+
+  subgraph cluster_bpl {
+    label=<<B>Benefit Plan Library</B><BR/><FONT POINT-SIZE="9">owner: BPL team · APM0002359</FONT>>; style="rounded,filled"; fillcolor="#F0FDF4"; color="#16A34A";
+    b1 [label="Plan definitions\n(legacy plan ID, name, attributes)", color="#16A34A"];
+    b2 [label="BPL carriers (company level)", color="#16A34A"];
+    b3 [label="Benefit types", color="#16A34A"];
+    b4 [label="Regions · base plans", color="#16A34A"];
+  }
+  subgraph cluster_bss {
+    label=<<B>BSS Data Setup</B><BR/><FONT POINT-SIZE="9">owner: H&amp;W · APM0002504 · Aurora MySQL</FONT>>; style="rounded,filled"; fillcolor="#EFF6FF"; color="#2F6FED";
+    s1 [label="Offering plans per quarter\n+ setup_request_id (activation)", color="#2F6FED"];
+    s2 [label="Offering carriers · BPL→BSS carrier map\nZIP availability", color="#2F6FED"];
+    s3 [label="Benefit type mapping", color="#2F6FED"];
+    s4 [label="Plan-year configuration\nrules · bundles · defaults", color="#2F6FED"];
+    s5 [label="Setup requests · approvals\naudit · reports", color="#2F6FED"];
+  }
+  subgraph cluster_ps {
+    label=<<B>PeopleSoft HR</B><BR/><FONT POINT-SIZE="9">owner: HR / Admin &amp; Transactional</FONT>>; style="rounded,filled"; fillcolor="#F8FAFC"; color="#64748B";
+    p1 [label="Plan-to-employee enrollment", color="#64748B"];
+  }
+  subgraph cluster_cons {
+    label=<<B>Consumers (read only)</B>>; style="rounded,filled"; fillcolor="#FAF5FF"; color="#7C3AED";
+    c1 [label="Plan mapping", color="#7C3AED"];
+    c2 [label="Bundle management / propensity", color="#7C3AED"];
+    c3 [label="BSS core · quoting · enrollment", color="#7C3AED"];
+  }
+
+  b1 -> s1 [label="read-only copy at load"];
+  b2 -> s2 [label="mapped by users"];
+  b3 -> s3 [label="copied / mapped"];
+  b4 -> s1;
+  s1 -> c1 [label="active-plan view"];
+  s4 -> c2 [label="effective-dated"];
+  s1 -> c3;
+  p1 -> s5 [label="read via facade\n(reconciliation C-05)", style=dashed];
+}

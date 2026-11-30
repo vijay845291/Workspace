@@ -1,0 +1,163 @@
+// Benefit Plan Lifecycle - BSS yearly data setup, process flow V4 (29-Nov-2026)
+// Builds on V3: one lane per phase, a phase spine on the left, an exceptions lane.
+// New in V4: explicit renewal window (max 3 months), where BPL data is kept until activation,
+// carrier-change warning (BR-15, warn first), checks shown before "Complete", bulk work in Phase 03,
+// benefit-type create and unused-carrier removal, comparisons (same quarter last year + most recent
+// quarter), one-transaction activation, and the read-only live offering afterwards (FR-46).
+// Sources: PRD v1.2, E2E, TDD 2026.11.29, decisions D-24..D-28, questions Q-01..Q-17.
+// Render: dot -Tsvg bss-setup-process-flow-v4.dot -o bss-setup-process-flow-v4.svg
+digraph BenefitPlanLifecycleV4 {
+  graph [rankdir=LR, newrank=true, fontname="Helvetica", nodesep=0.18, ranksep=0.30, pad=0.3,
+         labelloc=t, label=<<FONT POINT-SIZE="26" COLOR="#1E293B"><B>Benefit Plan Lifecycle · v4</B></FONT><BR/><FONT POINT-SIZE="13" COLOR="#334155">Renewal window  →  BPL intake  →  Foundation  →  Plan mapping  →  Plan-year setup  →  Review  →  Activation  →  Live offering</FONT><BR/><FONT POINT-SIZE="10" COLOR="#64748B">One setup = one exchange, OE quarter and plan year. Each phase shows its checks; "Complete" stays unavailable while a blocking check fails.</FONT><BR/> >];
+  node  [shape=box, style="rounded,filled", fillcolor="white", fontname="Helvetica", fontsize=10, margin="0.08,0.04", height=0.7];
+  edge  [color="#1E3A8A", arrowsize=0.7, penwidth=1.2, fontname="Helvetica", fontsize=9];
+
+  // =====================================================================
+  // Exceptions and controlled retry
+  // =====================================================================
+  subgraph cluster_ex {
+    Zex [shape=point, style=invis, width=0.01];
+    label=""; style="rounded,filled"; fillcolor="#FDECEC"; color="#DC2626";
+    HEX [shape=box, style="filled", fillcolor="#FDECEC", color="#FDECEC", fontcolor="#1E293B", width=2.3, height=1.55,
+         label=<<TABLE BORDER="0" CELLSPACING="0"><TR><TD ALIGN="LEFT"><B>Exceptions</B></TD></TR><TR><TD ALIGN="LEFT"><B>controlled retry</B></TD></TR><TR><TD ALIGN="LEFT"><FONT POINT-SIZE="9">All state changes go through</FONT></TD></TR><TR><TD ALIGN="LEFT"><FONT POINT-SIZE="9">POST …/transitions</FONT></TD></TR></TABLE>>];
+    E1 [color="#DC2626", label=<<TABLE BORDER="0" CELLSPACING="1"><TR><TD BGCOLOR="#DC2626" STYLE="rounded"><FONT COLOR="white" POINT-SIZE="9"><B>E1</B></FONT></TD><TD ALIGN="LEFT"><B>Intake failure</B></TD></TR><TR><TD></TD><TD ALIGN="LEFT">BPL down or invalid · nothing loaded</TD></TR><TR><TD></TD><TD ALIGN="LEFT">Failed · Admin RETRY → Pending</TD></TR></TABLE>>];
+    E2 [color="#DC2626", label=<<TABLE BORDER="0" CELLSPACING="1"><TR><TD BGCOLOR="#DC2626" STYLE="rounded"><FONT COLOR="white" POINT-SIZE="9"><B>E2</B></FONT></TD><TD ALIGN="LEFT"><B>Blocking check fails</B></TD></TR><TR><TD></TD><TD ALIGN="LEFT">Checks panel links to the records</TD></TR><TR><TD></TD><TD ALIGN="LEFT">Fix · checks re-run automatically</TD></TR></TABLE>>];
+    ERP [color="#DC2626", label=<<TABLE BORDER="0" CELLSPACING="1"><TR><TD BGCOLOR="#B45309" STYLE="rounded"><FONT COLOR="white" POINT-SIZE="9"><B>↻</B></FONT></TD><TD ALIGN="LEFT"><B>BPL changed after the pull</B></TD></TR><TR><TD></TD><TD ALIGN="LEFT">Approval blocked · Admin RE_PULL</TD></TR><TR><TD></TD><TD ALIGN="LEFT">Unchanged work kept · back to 03</TD></TR></TABLE>>];
+    E3 [color="#DC2626", label=<<TABLE BORDER="0" CELLSPACING="1"><TR><TD BGCOLOR="#DC2626" STYLE="rounded"><FONT COLOR="white" POINT-SIZE="9"><B>E3</B></FONT></TD><TD ALIGN="LEFT"><B>Approval returned</B></TD></TR><TR><TD></TD><TD ALIGN="LEFT">Back to Phase 02, 03 or 04</TD></TR><TR><TD></TD><TD ALIGN="LEFT">Reason required · work kept</TD></TR></TABLE>>];
+    E4 [color="#DC2626", label=<<TABLE BORDER="0" CELLSPACING="1"><TR><TD BGCOLOR="#DC2626" STYLE="rounded"><FONT COLOR="white" POINT-SIZE="9"><B>E4</B></FONT></TD><TD ALIGN="LEFT"><B>Activation failure</B></TD></TR><TR><TD></TD><TD ALIGN="LEFT">One transaction rolls back</TD></TR><TR><TD></TD><TD ALIGN="LEFT">Nothing changes · Admin RETRY</TD></TR></TABLE>>];
+    EC [color="#64748B", label=<<TABLE BORDER="0" CELLSPACING="1"><TR><TD BGCOLOR="#64748B" STYLE="rounded"><FONT COLOR="white" POINT-SIZE="9"><B>✕</B></FONT></TD><TD ALIGN="LEFT"><B>Cancel (Admin)</B></TD></TR><TR><TD></TD><TD ALIGN="LEFT">Setup's plans removed (never active)</TD></TR><TR><TD></TD><TD ALIGN="LEFT">Report of config changed · scope freed</TD></TR></TABLE>>];
+    LEG [color="#94A3B8", label=<<TABLE BORDER="0" CELLSPACING="2"><TR><TD COLSPAN="2" ALIGN="LEFT"><B>Legend</B></TD></TR><TR><TD BGCOLOR="#DC2626" STYLE="rounded"><FONT COLOR="white" POINT-SIZE="9"><B>E1</B></FONT></TD><TD ALIGN="LEFT"><FONT POINT-SIZE="9">Exception point</FONT></TD></TR><TR><TD BGCOLOR="#FDE68A" STYLE="rounded"><FONT POINT-SIZE="9"> Status </FONT></TD><TD ALIGN="LEFT"><FONT POINT-SIZE="9">Setup status</FONT></TD></TR><TR><TD BGCOLOR="#DBEAFE" STYLE="rounded"><FONT POINT-SIZE="9"> Bulk </FONT></TD><TD ALIGN="LEFT"><FONT POINT-SIZE="9">Works on many plans at once</FONT></TD></TR><TR><TD><FONT POINT-SIZE="11"><B>◇</B></FONT></TD><TD ALIGN="LEFT"><FONT POINT-SIZE="9">User decision</FONT></TD></TR></TABLE>>];
+    E1 -> E2 -> ERP -> E3 -> E4 -> EC -> LEG [style=invis];
+  }
+
+  // =====================================================================
+  // 07 LIVE OFFERING (read only, FR-46)
+  // =====================================================================
+  subgraph cluster_07 {
+    Z07 [shape=point, style=invis, width=0.01];
+    label=""; style="rounded,filled"; fillcolor="#ECFDF5"; color="#ECFDF5";
+    H07 [shape=box, style="filled", fillcolor="#16A34A", color="#16A34A", fontcolor="white", width=2.3, height=1.55,
+         label=<<TABLE BORDER="0" CELLSPACING="0" CELLPADDING="1"><TR><TD ALIGN="LEFT"><FONT POINT-SIZE="22"><B>✓</B></FONT></TD></TR><TR><TD ALIGN="LEFT"><B>LIVE OFFERING</B></TD></TR><TR><TD ALIGN="LEFT"><FONT POINT-SIZE="9">Every role · read only</FONT></TD></TR><TR><TD ALIGN="LEFT"><FONT POINT-SIZE="8.5">Source: <B>active-plan view</B></FONT></TD></TR><TR><TD ALIGN="LEFT"><FONT POINT-SIZE="8.5">Downstream products notified</FONT></TD></TR></TABLE>>];
+    L1 [color="#16A34A", label=<<TABLE BORDER="0" CELLSPACING="1"><TR><TD ALIGN="LEFT"><B>Home · Offering overview</B></TD></TR><TR><TD ALIGN="LEFT">Tile per exchange &amp; quarter</TD></TR><TR><TD ALIGN="LEFT">Live · Setup in progress · Not set up</TD></TR></TABLE>>];
+    L2 [color="#16A34A", label=<<TABLE BORDER="0" CELLSPACING="1"><TR><TD ALIGN="LEFT"><B>Plans · Rules and configs</B></TD></TR><TR><TD ALIGN="LEFT">Plan picker across tabs</TD></TR><TR><TD ALIGN="LEFT">Column filters · no edits</TD></TR></TABLE>>];
+    L3 [color="#16A34A", label=<<TABLE BORDER="0" CELLSPACING="1"><TR><TD ALIGN="LEFT"><B>Nightly validation</B></TD></TR><TR><TD ALIGN="LEFT">All quarters and plan years</TD></TR><TR><TD ALIGN="LEFT">Alerts on changes made outside</TD></TR></TABLE>>];
+    L1 -> L2 -> L3;
+  }
+
+  // =====================================================================
+  // 06 ACTIVATE & RECONCILE
+  // =====================================================================
+  subgraph cluster_06 {
+    Z06 [shape=point, style=invis, width=0.01];
+    label=""; style="rounded,filled"; fillcolor="#E5F1F5"; color="#E5F1F5";
+    H06 [shape=box, style="filled", fillcolor="#3C7F98", color="#3C7F98", fontcolor="white", width=2.3, height=1.55,
+         label=<<TABLE BORDER="0" CELLSPACING="0" CELLPADDING="1"><TR><TD ALIGN="LEFT"><FONT POINT-SIZE="22"><B>06</B></FONT></TD></TR><TR><TD ALIGN="LEFT"><B>ACTIVATE &amp; RECONCILE</B></TD></TR><TR><TD ALIGN="LEFT"><FONT POINT-SIZE="9">Scheduler · run lock</FONT></TD></TR><TR><TD ALIGN="LEFT"><FONT POINT-SIZE="8.5">Status: <B>Activating → Completed</B></FONT></TD></TR><TR><TD ALIGN="LEFT"><FONT POINT-SIZE="8.5">Writes: <B>one transaction</B></FONT></TD></TR><TR><TD HEIGHT="6"></TD></TR><TR><TD ALIGN="LEFT" BGCOLOR="white" STYLE="rounded" CELLPADDING="3"><FONT COLOR="#1E293B" POINT-SIZE="9.5"><B>✓ Exit: report stored</B></FONT></TD></TR></TABLE>>];
+    S11 [color="#3C7F98", label=<<TABLE BORDER="0" CELLSPACING="1"><TR><TD ALIGN="LEFT"><B>Activate (one transaction)</B></TD><TD BGCOLOR="#DC2626" STYLE="rounded"><FONT COLOR="white" POINT-SIZE="9"><B>E4</B></FONT></TD></TR><TR><TD ALIGN="LEFT" COLSPAN="2">1. Fingerprint = approved one</TD></TR><TR><TD ALIGN="LEFT" COLSPAN="2">2. Confirmed going-away plans end on</TD></TR><TR><TD ALIGN="LEFT" COLSPAN="2">    the last day of the current plan year</TD></TR><TR><TD ALIGN="LEFT" COLSPAN="2">3. Renamed plans take their new names</TD></TR><TR><TD ALIGN="LEFT" COLSPAN="2">4. activated_at set → all new plans</TD></TR><TR><TD ALIGN="LEFT" COLSPAN="2">    visible together (BR-06)</TD></TR></TABLE>>];
+    S11e [color="#3C7F98", label=<<TABLE BORDER="0" CELLSPACING="1"><TR><TD ALIGN="LEFT"><B>Publish event</B></TD></TR><TR><TD ALIGN="LEFT">hw-bss-setup-activated</TD></TR><TR><TD ALIGN="LEFT">retried until acknowledged</TD></TR></TABLE>>];
+    S12 [color="#3C7F98", label=<<TABLE BORDER="0" CELLSPACING="1"><TR><TD ALIGN="LEFT"><B>Reconcile</B></TD></TR><TR><TD ALIGN="LEFT">REC-01 … REC-06</TD></TR><TR><TD ALIGN="LEFT">Comparison = approved one</TD></TR></TABLE>>];
+    END [color="#3C7F98", label=<<TABLE BORDER="0" CELLSPACING="1"><TR><TD><FONT COLOR="#16A34A" POINT-SIZE="16"><B>✔</B></FONT></TD><TD ALIGN="LEFT"><B>Setup complete</B></TD></TR><TR><TD></TD><TD BGCOLOR="#BBF7D0" STYLE="rounded"><FONT POINT-SIZE="9">Completed</FONT></TD></TR></TABLE>>];
+    S11 -> S11e -> S12 -> END;
+  }
+
+  // =====================================================================
+  // 05 REVIEW & APPROVE
+  // =====================================================================
+  subgraph cluster_05 {
+    Z05 [shape=point, style=invis, width=0.01];
+    label=""; style="rounded,filled"; fillcolor="#FDF3DC"; color="#FDF3DC";
+    H05 [shape=box, style="filled", fillcolor="#D99A0B", color="#D99A0B", fontcolor="white", width=2.3, height=1.55,
+         label=<<TABLE BORDER="0" CELLSPACING="0" CELLPADDING="1"><TR><TD ALIGN="LEFT"><FONT POINT-SIZE="22"><B>05</B></FONT></TD></TR><TR><TD ALIGN="LEFT"><B>REVIEW &amp; APPROVE</B></TD></TR><TR><TD ALIGN="LEFT"><FONT POINT-SIZE="9">System · CDM / Business reviewer</FONT></TD></TR><TR><TD ALIGN="LEFT"><FONT POINT-SIZE="8.5">Status: <B>Awaiting approval</B></FONT></TD></TR><TR><TD ALIGN="LEFT"><FONT POINT-SIZE="8.5">Writes: <B>nothing (locked)</B></FONT></TD></TR><TR><TD HEIGHT="6"></TD></TR><TR><TD ALIGN="LEFT" BGCOLOR="white" STYLE="rounded" CELLPADDING="3"><FONT COLOR="#1E293B" POINT-SIZE="9.5"><B>✓ Exit: approved</B></FONT></TD></TR></TABLE>>];
+    S10a [color="#D99A0B", label=<<TABLE BORDER="0" CELLSPACING="1"><TR><TD ALIGN="LEFT"><B>Full validation</B></TD><TD BGCOLOR="#DC2626" STYLE="rounded"><FONT COLOR="white" POINT-SIZE="9"><B>E2</B></FONT></TD></TR><TR><TD ALIGN="LEFT" COLSPAN="2">Every rule of the library</TD></TR><TR><TD ALIGN="LEFT" COLSPAN="2">Unexplained differences block</TD></TR></TABLE>>];
+    S10b [color="#D99A0B", label=<<TABLE BORDER="0" CELLSPACING="1"><TR><TD ALIGN="LEFT"><B>Preview &amp; comparisons</B></TD></TR><TR><TD ALIGN="LEFT">Same quarter last year</TD></TR><TR><TD ALIGN="LEFT">Most recent quarter of the exchange</TD></TR><TR><TD ALIGN="LEFT"><FONT POINT-SIZE="8.5">(Q1 ↔ Q4 of previous year · SY ↔ SM)</FONT></TD></TR><TR><TD BGCOLOR="#FDE68A" STYLE="rounded"><FONT POINT-SIZE="9">Awaiting approval</FONT></TD></TR></TABLE>>];
+    DA  [shape=diamond, color="#D99A0B", width=1.7, height=1.0, label=<<B>Approve?</B><BR/><FONT POINT-SIZE="8.5">approver ≠ creator</FONT>>];
+    AP  [color="#16A34A", fillcolor="#DCFCE7", label=<<TABLE BORDER="0" CELLSPACING="1"><TR><TD ALIGN="LEFT"><B>Approved</B></TD></TR><TR><TD ALIGN="LEFT">BPL unchanged since the pull</TD></TR><TR><TD ALIGN="LEFT">Fingerprint stored</TD></TR></TABLE>>];
+    RJ  [color="#DC2626", fillcolor="#FEE2E2", label=<<TABLE BORDER="0" CELLSPACING="1"><TR><TD BGCOLOR="#DC2626" STYLE="rounded"><FONT COLOR="white" POINT-SIZE="9"><B>E3</B></FONT></TD><TD ALIGN="LEFT"><B>Return</B></TD></TR><TR><TD ALIGN="LEFT" COLSPAN="2">Reason + target phase</TD></TR></TABLE>>];
+    S10a -> S10b -> DA;
+    DA -> AP [label=<<B>Yes</B>>];
+    DA -> RJ [label=<<B>No</B>>, color="#DC2626"];
+    { rank=same; RJ -> AP [style=invis]; }
+  }
+
+  // =====================================================================
+  // 04 PLAN-YEAR SETUP
+  // =====================================================================
+  subgraph cluster_04 {
+    Z04 [shape=point, style=invis, width=0.01];
+    label=""; style="rounded,filled"; fillcolor="#E6F6F2"; color="#E6F6F2";
+    H04 [shape=box, style="filled", fillcolor="#159A8C", color="#159A8C", fontcolor="white", width=2.3, height=1.55,
+         label=<<TABLE BORDER="0" CELLSPACING="0" CELLPADDING="1"><TR><TD ALIGN="LEFT"><FONT POINT-SIZE="22"><B>04</B></FONT></TD></TR><TR><TD ALIGN="LEFT"><B>PLAN-YEAR SETUP</B></TD></TR><TR><TD ALIGN="LEFT"><FONT POINT-SIZE="9">CDM / Business</FONT></TD></TR><TR><TD ALIGN="LEFT"><FONT POINT-SIZE="8.5">Status: <B>Configuring</B></FONT></TD></TR><TR><TD ALIGN="LEFT"><FONT POINT-SIZE="8.5">Writes: <B>live, dated from the</B></FONT></TD></TR><TR><TD ALIGN="LEFT"><FONT POINT-SIZE="8.5"><B>first day of the new plan year</B></FONT></TD></TR><TR><TD HEIGHT="4"></TD></TR><TR><TD ALIGN="LEFT" BGCOLOR="white" STYLE="rounded" CELLPADDING="3"><FONT COLOR="#1E293B" POINT-SIZE="9.5"><B>✓ Exit: setup complete</B></FONT></TD></TR></TABLE>>];
+    P4  [color="#159A8C", fillcolor="#F0FDFA", label=<<TABLE BORDER="0" CELLSPACING="1"><TR><TD ALIGN="LEFT"><B>Prior year continues</B></TD></TR><TR><TD ALIGN="LEFT">Nothing copied (BR-03)</TD></TR><TR><TD ALIGN="LEFT">Change = end on the last day of</TD></TR><TR><TD ALIGN="LEFT">the current plan year + new version</TD></TR></TABLE>>];
+    S5  [color="#159A8C", label=<<TABLE BORDER="0" CELLSPACING="1"><TR><TD ALIGN="LEFT"><B>Cohort card</B></TD></TR><TR><TD ALIGN="LEFT">Add the new plan year first</TD></TR><TR><TD ALIGN="LEFT"><FONT POINT-SIZE="8.5">unlocks the other sections</FONT></TD></TR></TABLE>>];
+    S6  [color="#159A8C", label=<<TABLE BORDER="0" CELLSPACING="1"><TR><TD ALIGN="LEFT"><B>Section tabs</B></TD></TR><TR><TD ALIGN="LEFT"><FONT POINT-SIZE="9">Rules: sets · flags · configs ·</FONT></TD></TR><TR><TD ALIGN="LEFT"><FONT POINT-SIZE="9">carrier rules · primaries</FONT></TD></TR><TR><TD ALIGN="LEFT"><FONT POINT-SIZE="9">Bundles: cohort bundles · bundle plans</FONT></TD></TR><TR><TD ALIGN="LEFT"><FONT POINT-SIZE="9">(CSV) · NAICS defaults</FONT></TD></TR><TR><TD ALIGN="LEFT"><FONT POINT-SIZE="9">Disability &amp; life · Supplemental</FONT></TD></TR></TABLE>>];
+    S9  [color="#159A8C", label=<<TABLE BORDER="0" CELLSPACING="1"><TR><TD ALIGN="LEFT"><B>Checks before Complete</B></TD><TD BGCOLOR="#DC2626" STYLE="rounded"><FONT COLOR="white" POINT-SIZE="9"><B>E2</B></FONT></TD></TR><TR><TD ALIGN="LEFT" COLSPAN="2">COH · RUL · BUN · NAI · DIS · SUP · DAT</TD></TR><TR><TD ALIGN="LEFT" COLSPAN="2">+ re-check Phases 02 and 03</TD></TR></TABLE>>];
+    P4 -> S5 -> S6 -> S9;
+  }
+
+  // =====================================================================
+  // 03 PLAN MAPPING
+  // =====================================================================
+  subgraph cluster_03 {
+    Z03 [shape=point, style=invis, width=0.01];
+    label=""; style="rounded,filled"; fillcolor="#EAF2FF"; color="#EAF2FF";
+    H03 [shape=box, style="filled", fillcolor="#2F6FED", color="#2F6FED", fontcolor="white", width=2.3, height=1.55,
+         label=<<TABLE BORDER="0" CELLSPACING="0" CELLPADDING="1"><TR><TD ALIGN="LEFT"><FONT POINT-SIZE="22"><B>03</B></FONT></TD></TR><TR><TD ALIGN="LEFT"><B>PLAN MAPPING</B></TD></TR><TR><TD ALIGN="LEFT"><FONT POINT-SIZE="9">CDM / Business</FONT></TD></TR><TR><TD ALIGN="LEFT"><FONT POINT-SIZE="8.5">Status: <B>Mapping</B></FONT></TD></TR><TR><TD ALIGN="LEFT"><FONT POINT-SIZE="8.5">Writes: <B>setup's plans (inactive)</B></FONT></TD></TR><TR><TD ALIGN="LEFT"><FONT POINT-SIZE="8.5"><B>+ going-away decisions</B></FONT></TD></TR><TR><TD HEIGHT="4"></TD></TR><TR><TD ALIGN="LEFT" BGCOLOR="white" STYLE="rounded" CELLPADDING="3"><FONT COLOR="#1E293B" POINT-SIZE="9.5"><B>✓ Exit: all plans mapped</B></FONT></TD></TR></TABLE>>];
+    S3t [color="#2F6FED", label=<<TABLE BORDER="0" CELLSPACING="1"><TR><TD ALIGN="LEFT"><B>Work screen</B></TD></TR><TR><TD ALIGN="LEFT">Tiles: Unresolved · Going away ·</TD></TR><TR><TD ALIGN="LEFT">Renamed · New · Continuing ·</TD></TR><TR><TD ALIGN="LEFT">Base mappings · Carrier changed</TD></TR><TR><TD ALIGN="LEFT"><FONT POINT-SIZE="8.5">Blocker panel filters to the plans</FONT></TD></TR></TABLE>>];
+    S3 [color="#2F6FED", label=<<TABLE BORDER="0" CELLSPACING="1"><TR><TD ALIGN="LEFT"><B>Assign offering carriers</B></TD></TR><TR><TD ALIGN="LEFT">Select all of a BPL carrier</TD></TR><TR><TD ALIGN="LEFT">→ one carrier of that BPL carrier</TD></TR><TR><TD BGCOLOR="#DBEAFE" STYLE="rounded"><FONT POINT-SIZE="9">Bulk</FONT></TD></TR></TABLE>>];
+    S3b [color="#2F6FED", label=<<TABLE BORDER="0" CELLSPACING="1"><TR><TD ALIGN="LEFT"><B>Going away</B></TD></TR><TR><TD ALIGN="LEFT">Confirm · Keep (one reason)</TD></TR><TR><TD ALIGN="LEFT">Ends on the last day of the</TD></TR><TR><TD ALIGN="LEFT">current plan year (read only)</TD></TR><TR><TD BGCOLOR="#DBEAFE" STYLE="rounded"><FONT POINT-SIZE="9">Bulk</FONT></TD></TR></TABLE>>];
+    S4 [color="#2F6FED", label=<<TABLE BORDER="0" CELLSPACING="1"><TR><TD ALIGN="LEFT"><B>Base to regional mappings</B></TD></TR><TR><TD ALIGN="LEFT">Per plan · selected plans ·</TD></TR><TR><TD ALIGN="LEFT">CSV upload with per-row results</TD></TR><TR><TD BGCOLOR="#DBEAFE" STYLE="rounded"><FONT POINT-SIZE="9">Bulk</FONT></TD></TR></TABLE>>];
+    S4c [color="#2F6FED", label=<<TABLE BORDER="0" CELLSPACING="1"><TR><TD ALIGN="LEFT"><B>Checks before Complete</B></TD><TD BGCOLOR="#DC2626" STYLE="rounded"><FONT COLOR="white" POINT-SIZE="9"><B>E2</B></FONT></TD></TR><TR><TD ALIGN="LEFT" COLSPAN="2">PLN · NAM · REG · BAS · BPL</TD></TR><TR><TD ALIGN="LEFT" COLSPAN="2">+ re-check Phase 02 (FND)</TD></TR><TR><TD ALIGN="LEFT" COLSPAN="2"><FONT POINT-SIZE="8.5">Carrier changed = warning (BR-15)</FONT></TD></TR></TABLE>>];
+    S3t -> S3 -> S3b -> S4 -> S4c;
+  }
+
+  // =====================================================================
+  // 02 FOUNDATION
+  // =====================================================================
+  subgraph cluster_02 {
+    Z02 [shape=point, style=invis, width=0.01];
+    label=""; style="rounded,filled"; fillcolor="#EEEBFF"; color="#EEEBFF";
+    H02 [shape=box, style="filled", fillcolor="#6D4AE0", color="#6D4AE0", fontcolor="white", width=2.3, height=1.55,
+         label=<<TABLE BORDER="0" CELLSPACING="0" CELLPADDING="1"><TR><TD ALIGN="LEFT"><FONT POINT-SIZE="22"><B>02</B></FONT></TD></TR><TR><TD ALIGN="LEFT"><B>FOUNDATION</B></TD></TR><TR><TD ALIGN="LEFT"><FONT POINT-SIZE="9">CDM / Business</FONT></TD></TR><TR><TD ALIGN="LEFT"><FONT POINT-SIZE="8.5">Status: <B>Mapping</B></FONT></TD></TR><TR><TD ALIGN="LEFT"><FONT POINT-SIZE="8.5">Writes: <B>live reference data</B></FONT></TD></TR><TR><TD HEIGHT="6"></TD></TR><TR><TD ALIGN="LEFT" BGCOLOR="white" STYLE="rounded" CELLPADDING="3"><FONT COLOR="#1E293B" POINT-SIZE="9.5"><B>✓ Exit: foundation ready</B></FONT></TD></TR></TABLE>>];
+    D1  [shape=diamond, color="#6D4AE0", width=1.8, height=1.0, label=<<B>New benefit</B><BR/><B>type in BPL?</B>>];
+    Y1  [color="#6D4AE0", label=<<TABLE BORDER="0" CELLSPACING="1"><TR><TD ALIGN="LEFT"><B>Map · keep · or create</B></TD></TR><TR><TD ALIGN="LEFT">a BSS type and map to it</TD></TR></TABLE>>];
+    N1  [color="#6D4AE0", label=<<TABLE BORDER="0" CELLSPACING="1"><TR><TD ALIGN="LEFT"><B>Reuse existing</B></TD></TR><TR><TD ALIGN="LEFT">benefit types</TD></TR></TABLE>>];
+    D2  [shape=diamond, color="#6D4AE0", width=1.8, height=1.0, label=<<B>BPL carrier without</B><BR/><B>offering carrier?</B>>];
+    Y2  [color="#6D4AE0", label=<<TABLE BORDER="0" CELLSPACING="1"><TR><TD ALIGN="LEFT"><B>Create offering carrier</B></TD></TR><TR><TD ALIGN="LEFT">Unique name · ZIP optional</TD></TR><TR><TD ALIGN="LEFT"><FONT POINT-SIZE="8.5">plans get a suggestion again</FONT></TD></TR></TABLE>>];
+    N2  [color="#6D4AE0", label=<<TABLE BORDER="0" CELLSPACING="1"><TR><TD ALIGN="LEFT"><B>Reuse carrier mapping</B></TD></TR><TR><TD ALIGN="LEFT">Rename (history kept)</TD></TR><TR><TD ALIGN="LEFT">Remove an unused carrier</TD></TR></TABLE>>];
+    F02 [color="#6D4AE0", label=<<TABLE BORDER="0" CELLSPACING="1"><TR><TD ALIGN="LEFT"><B>Checks before Complete</B></TD><TD BGCOLOR="#DC2626" STYLE="rounded"><FONT COLOR="white" POINT-SIZE="9"><B>E2</B></FONT></TD></TR><TR><TD ALIGN="LEFT" COLSPAN="2">FND-01 … FND-06 block</TD></TR><TR><TD ALIGN="LEFT" COLSPAN="2"><FONT POINT-SIZE="8.5">Phase 03 counts shown as information</FONT></TD></TR></TABLE>>];
+    D1 -> Y1 [label=<<B>Yes</B>>];
+    D1 -> N1 [label=<<B>No</B>>];
+    Y1 -> D2; N1 -> D2;
+    { rank=same; N1 -> Y1 [style=invis]; }
+    D2 -> Y2 [label=<<B>Yes</B>>];
+    D2 -> N2 [label=<<B>No</B>>];
+    Y2 -> F02; N2 -> F02;
+    { rank=same; N2 -> Y2 [style=invis]; }
+  }
+
+  // =====================================================================
+  // 01 PULL & LOAD (includes the renewal window and the setup request)
+  // =====================================================================
+  subgraph cluster_01 {
+    Z01 [shape=point, style=invis, width=0.01];
+    label=""; style="rounded,filled"; fillcolor="#EAF2FF"; color="#EAF2FF";
+    H01 [shape=box, style="filled", fillcolor="#1D4ED8", color="#1D4ED8", fontcolor="white", width=2.3, height=1.55,
+         label=<<TABLE BORDER="0" CELLSPACING="0" CELLPADDING="1"><TR><TD ALIGN="LEFT"><FONT POINT-SIZE="22"><B>01</B></FONT></TD></TR><TR><TD ALIGN="LEFT"><B>WINDOW · PULL &amp; LOAD</B></TD></TR><TR><TD ALIGN="LEFT"><FONT POINT-SIZE="9">Admin · CDM · Scheduler</FONT></TD></TR><TR><TD ALIGN="LEFT"><FONT POINT-SIZE="8.5">Status: <B>Pending → In progress</B></FONT></TD></TR><TR><TD ALIGN="LEFT"><FONT POINT-SIZE="8.5">Writes: <B>setup's plans, hidden</B></FONT></TD></TR><TR><TD HEIGHT="6"></TD></TR><TR><TD ALIGN="LEFT" BGCOLOR="white" STYLE="rounded" CELLPADDING="3"><FONT COLOR="#1E293B" POINT-SIZE="9.5"><B>✓ Exit: BPL data loaded</B></FONT></TD></TR></TABLE>>];
+    S01w [color="#1D4ED8", label=<<TABLE BORDER="0" CELLSPACING="1"><TR><TD ALIGN="LEFT"><B>Admin opens renewal window</B></TD></TR><TR><TD ALIGN="LEFT">Exchange · quarter · plan year</TD></TR><TR><TD ALIGN="LEFT">At most 3 months · none pre-created</TD></TR></TABLE>>];
+    S01a [color="#1D4ED8", label=<<TABLE BORDER="0" CELLSPACING="1"><TR><TD ALIGN="LEFT"><B>Create setup (Admin / CDM)</B></TD></TR><TR><TD ALIGN="LEFT">Window open · one per scope</TD></TR><TR><TD ALIGN="LEFT">First day of the new plan year</TD></TR><TR><TD BGCOLOR="#BFDBFE" STYLE="rounded"><FONT POINT-SIZE="9">Pending</FONT></TD></TR></TABLE>>];
+    S01b [color="#1D4ED8", label=<<TABLE BORDER="0" CELLSPACING="1"><TR><TD ALIGN="LEFT"><B>Scheduler picks it up</B></TD></TR><TR><TD ALIGN="LEFT">Oldest first · run lock</TD></TR><TR><TD BGCOLOR="#FDE68A" STYLE="rounded"><FONT POINT-SIZE="9">In progress</FONT></TD></TR></TABLE>>];
+    S01c [color="#1D4ED8", label=<<TABLE BORDER="0" CELLSPACING="1"><TR><TD ALIGN="LEFT"><B>Read BPL (read only)</B></TD><TD BGCOLOR="#DC2626" STYLE="rounded"><FONT COLOR="white" POINT-SIZE="9"><B>E1</B></FONT></TD></TR><TR><TD ALIGN="LEFT" COLSPAN="2">Check the whole response</TD></TR><TR><TD ALIGN="LEFT" COLSPAN="2">Snapshot file + SHA-256 kept</TD></TR></TABLE>>];
+    S01d [color="#1D4ED8", label=<<TABLE BORDER="0" CELLSPACING="1"><TR><TD ALIGN="LEFT"><B>Load &amp; classify (one transaction)</B></TD></TR><TR><TD ALIGN="LEFT">New → plan rows tagged with the setup</TD></TR><TR><TD ALIGN="LEFT">Renamed → name row from the new year</TD></TR><TR><TD ALIGN="LEFT">Going away → proposal list on the setup</TD></TR><TR><TD ALIGN="LEFT">Continuing → nothing · carrier change warns</TD></TR><TR><TD ALIGN="LEFT">Carrier suggested: same plan in another</TD></TR><TR><TD ALIGN="LEFT">quarter · only mapping · availability</TD></TR><TR><TD BGCOLOR="#E5E7EB" STYLE="rounded"><FONT POINT-SIZE="9">Hidden until activation (BR-06)</FONT></TD></TR></TABLE>>];
+    S01w -> S01a -> S01b -> S01c -> S01d;
+  }
+
+  // ---------------------------------------------------------------------
+  // Phase spine: headers share one column; each header starts its lane.
+  // ---------------------------------------------------------------------
+  { rank=same; H01; H02; H03; H04; H05; H06; H07; HEX; }
+  { rank=same; Z01; Z02; Z03; Z04; Z05; Z06; Z07; Zex; }
+  H01 -> S01w; H02 -> D1; H03 -> S3t; H04 -> P4; H05 -> S10a; H06 -> S11; H07 -> L1;
+  HEX -> E1 [style=invis];
+  edge [color="#334155", penwidth=2.2, arrowsize=0.9];
+  H01 -> H02; H02 -> H03; H03 -> H04; H04 -> H05; H05 -> H06; H06 -> H07;
+  H07 -> HEX [style=invis];
+}

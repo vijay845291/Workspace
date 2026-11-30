@@ -1,0 +1,25 @@
+{
+  "exchange": "TN-IV",
+  "quarter": "8Y",
+  "benefitTypes": [
+    { "code": "MED", "name": "Medical" },
+    { "code": "DEN", "name": "Dental" },
+    { "code": "VIS", "name": "Vision" },
+    { "code": "LIFE", "name": "Basic Life" }
+  ],
+  "carriers": [
+    { "name": "Florida Blue" },
+    { "name": "Humana" },
+    { "name": "Davis Vision" },
+    { "name": "MetLife" }
+  ],
+  "plans": [
+    {"planId": "FB-2301", "planName": "Florida Blue BlueOptions PPO", "benefitTypeCode": "MED", "carrierName": "Florida Blue", "situs": "FL", "planCategoryCode": "PPO", "widelyAvailable": true, "bundleExclusive": false, "basePlanCode": "B-FB-2301", "basePlanDescription": "Florida Blue BlueOptions PPO", "regions": [{"region": "FL-N", "subRegion": null, "mandatory": true}, {"region": "FL-S", "subRegion": null, "mandatory": true}]},
+    {"planId": "FB-2302", "planName": "Florida Blue BlueCare HMO", "benefitTypeCode": "MED", "carrierName": "Florida Blue", "situs": "FL", "planCategoryCode": "HMO", "widelyAvailable": true, "bundleExclusive": false, "basePlanCode": "B-FB-2302", "basePlanDescription": "Florida Blue BlueCare HMO", "regions": [{"region": "FL-S", "subRegion": null, "mandatory": true}]},
+    {"planId": "FB-2303", "planName": "Florida Blue HSA 3200", "benefitTypeCode": "MED", "carrierName": "Florida Blue", "situs": "FL", "planCategoryCode": "HSA", "widelyAvailable": true, "bundleExclusive": false, "basePlanCode": "B-FB-2303", "basePlanDescription": "Florida Blue HSA 3200", "regions": [{"region": "FL-N", "subRegion": null, "mandatory": true}, {"region": "FL-S", "subRegion": null, "mandatory": true}]},
+    {"planId": "HU-2401", "planName": "Humana Gold PPO", "benefitTypeCode": "MED", "carrierName": "Humana", "situs": "GA", "planCategoryCode": "PPO", "widelyAvailable": true, "bundleExclusive": false, "basePlanCode": "B-HU-2401", "basePlanDescription": "Humana Gold PPO", "regions": [{"region": "GA", "subRegion": null, "mandatory": true}]},
+    {"planId": "HU-4301", "planName": "Humana Dental PPO", "benefitTypeCode": "DEN", "carrierName": "Humana", "situs": "FL", "planCategoryCode": "DPPO", "widelyAvailable": true, "bundleExclusive": false, "basePlanCode": "B-HU-4301", "basePlanDescription": "Humana Dental PPO", "regions": [{"region": "FL-N", "subRegion": null, "mandatory": true}, {"region": "FL-S", "subRegion": null, "mandatory": true}]},
+    {"planId": "DV-5401", "planName": "Davis Vision Select", "benefitTypeCode": "VIS", "carrierName": "Davis Vision", "situs": "FL", "planCategoryCode": "VIS", "widelyAvailable": true, "bundleExclusive": false, "basePlanCode": "B-DV-5401", "basePlanDescription": "Davis Vision Select", "regions": [{"region": "FL-N", "subRegion": null, "mandatory": true}, {"region": "FL-S", "subRegion": null, "mandatory": true}]},
+    {"planId": "ML-9002", "planName": "MetLife Basic Life 2x Salary", "benefitTypeCode": "LIFE", "carrierName": "MetLife", "situs": "FL", "planCategoryCode": "LIFE", "widelyAvailable": false, "bundleExclusive": true, "basePlanCode": "B-ML-9002", "basePlanDescription": "MetLife Basic Life 2x Salary", "regions": [{"region": "FL-N", "subRegion": null, "mandatory": true}]}
+  ]
+}

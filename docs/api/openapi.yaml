@@ -1,0 +1,2286 @@
+openapi: 3.1.0
+info:
+  title: BSS Data Setup API
+  version: v1.1
+  summary: Consolidated, resource-oriented contract (WO-05), with the Phase 02 and 03 redesign deltas (WO-11).
+  description: |
+    Yearly BSS benefit-plan data setup: renewal windows, the setup workflow, plans, offering carriers,
+    plan-year configuration, validation and the live offering.
+
+    **Status:** v1 (WO-05, 28-Nov-2026) is implemented. v1.1 (WO-11, 29-Nov-2026) adds the deltas of the
+    approved Phase 02 and 03 redesign (decision D-28): bulk going-away decisions, a list on the manual
+    going-away POST, bulk base plan changes, the `base-mappings` CSV upload, removal of an unused offering
+    carrier, a stricter benefit-type create, and the carrier-changed marker on plans. Each changed operation
+    says "v1.1" in its description. The review notes and the change log are in `docs/api/API design.md`;
+    the screen design is `docs/design/Benefit types, carriers and plan mapping.md`.
+
+    **Conventions**
+    - Paths name business things, never screens. Variations are query parameters.
+    - **Scope** (where a resource supports it), exactly one of:
+      - `setupRequestId`: the data as one setup sees it, on its plan-year start date;
+      - `exchange` + `quarter` + `planYear`: the live offering of one exchange and OE quarter, on its plan-year
+        start date. Only a quarter whose plan year is LIVE answers; otherwise 404 (PRD BR-06, FR-46).
+      Giving both scopes is a 400.
+    - **Date:** `asOf` (yyyy-MM-dd). Defaults are stated per operation.
+    - **Related data:** `include=a,b`. Each resource has a fixed, documented list. An unknown include value or
+      an unknown filter gives 400. Every include is loaded set-based (one query per include, never one per row).
+    - **One response shape per resource.** Fields that come from an include, or that only exist in the setup
+      scope, are absent otherwise.
+    - **Field changes are PATCH** on the resource. Writes that belong to a setup carry `setupRequestId`; the
+      change is dated from that setup's plan-year start date (PRD BR-02, BR-03) and audited against it (BR-12).
+    - **Workflow state changes** go through `POST /v1/setups/{id}/transitions` only.
+    - **Errors** are RFC 7807 `application/problem+json` with `type = urn:bss-setup:error:<code>` (TDD 8.5).
+    - **Roles** per operation are in `x-permission` (the permission checked) and `x-roles` (the roles holding
+      it, PRD section 4 and TDD 14.4).
+    - Lists that can grow large are paged (`page`, `size`, `sort`); the others return a plain array, as today.
+  license:
+    name: Proprietary
+    identifier: LicenseRef-Proprietary
+servers:
+- url: /api-bs-hw-bss-datasetup
+  description: Context path of the service (local port 8080)
+security:
+- X-User-Id: []
+  X-User-Role: []
+tags:
+- name: Renewal windows
+  description: PRD FR-01
+- name: Setups
+  description: PRD FR-02, FR-03, workflow FR-21 to FR-34
+- name: Plans
+  description: PRD FR-10 to FR-13, FR-30, FR-46
+- name: Offering carriers
+  description: PRD FR-08, FR-46
+- name: Benefit types
+  description: PRD FR-07
+- name: Configuration
+  description: PRD FR-15 to FR-19, FR-46 (plan-year configuration tables)
+- name: Uploads
+  description: PRD FR-35
+- name: Live offering
+  description: PRD FR-46
+- name: Validation
+  description: PRD FR-40 to FR-42
+- name: Audit
+  description: PRD FR-36
+paths:
+  # ---------------------------------------------------------------- 1. Renewal windows
+  /v1/renewal-windows:
+    get:
+      tags: [Renewal windows]
+      operationId: listRenewalWindows
+      summary: List renewal windows
+      x-permission: bss-setup:read
+      x-roles: [ADMIN, CDM, BUSINESS, VIEWER]
+      responses:
+        "200":
+          description: All windows, newest plan year first.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/RenewalWindow" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+    post:
+      tags: [Renewal windows]
+      operationId: createRenewalWindow
+      summary: Open a renewal window
+      description: At most three months long (PRD FR-01). 409 `duplicate` when the scope already has a window.
+      x-permission: bss-setup:window:write
+      x-roles: [ADMIN]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/RenewalWindowRequest" }
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RenewalWindow" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { $ref: "#/components/responses/Conflict" }
+  /v1/renewal-windows/{id}:
+    patch:
+      tags: [Renewal windows]
+      operationId: changeRenewalWindow
+      summary: Change a window's open and close dates
+      description: Does not affect setups already created (PRD FR-01).
+      x-permission: bss-setup:window:write
+      x-roles: [ADMIN]
+      parameters:
+      - $ref: "#/components/parameters/IdPath"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/RenewalWindowDates" }
+      responses:
+        "200":
+          description: Changed
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RenewalWindow" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  # ---------------------------------------------------------------- 2. Setups and workflow
+  /v1/setups:
+    get:
+      tags: [Setups]
+      operationId: listSetupRequests
+      summary: List setups with filters (PRD FR-03)
+      x-permission: bss-setup:read
+      x-roles: [ADMIN, CDM, BUSINESS, VIEWER]
+      parameters:
+      - name: exchange
+        in: query
+        schema: { type: string, examples: [TN-III] }
+      - name: quarter
+        in: query
+        description: OE quarter.
+        schema: { type: string, examples: [Q1] }
+      - name: planYear
+        in: query
+        schema: { type: integer, format: int32, minimum: 1000, maximum: 9999 }
+      - name: status
+        in: query
+        schema: { $ref: "#/components/schemas/SetupStatus" }
+      - $ref: "#/components/parameters/Page"
+      - $ref: "#/components/parameters/Size"
+      - $ref: "#/components/parameters/Sort"
+      responses:
+        "200":
+          description: One page of setups (default sort createdAt descending, size 20). Includes are not available on the list.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SetupPage" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+    post:
+      tags: [Setups]
+      operationId: createSetupRequest
+      summary: Create a setup (PRD FR-02, BR-01)
+      x-permission: bss-setup:request:create
+      x-roles: [ADMIN, CDM]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SetupRequestCreate" }
+      responses:
+        "201":
+          description: Created in status PENDING, phase P01.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SetupRequest" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409":
+          description: "`window-not-open` or `scope-already-open`."
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/Problem" }
+  /v1/setups/{id}:
+    get:
+      tags: [Setups]
+      operationId: getSetupRequest
+      summary: One setup, with optional related data
+      description: |
+        Replaces today's `GET .../going-away` and `GET .../phase-history`. The UI polls this operation, so it
+        never runs validation; the computed reports (checks, preview) are under `/reports/{kind}`.
+      x-permission: bss-setup:read
+      x-roles: [ADMIN, CDM, BUSINESS, VIEWER]
+      parameters:
+      - $ref: "#/components/parameters/IdPath"
+      - name: include
+        in: query
+        description: |
+          - `loadSummary`: classification, carrier suggestions, renames, new benefit types, open issues and counts of the load (FR-05).
+          - `goingAway`: the going-away list with source and decision (FR-12).
+          - `phaseHistory`: phase and status changes, oldest first (FR-03).
+          - `carrierMapping`: the carrier mapping of the setup's BPL snapshot: each BPL carrier with its new plans, the
+            new plans still without an offering carrier and the offering carriers mapped to it (FR-08; replaces
+            `GET /setup-requests/{id}/bpl-carriers` before v1.3, decision D-32).
+        style: form
+        explode: false
+        schema:
+          type: array
+          uniqueItems: true
+          items: { type: string, enum: [loadSummary, goingAway, phaseHistory, carrierMapping] }
+      responses:
+        "200":
+          description: The setup.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SetupRequest" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /v1/setups/{id}/transitions:
+    post:
+      tags: [Setups]
+      operationId: transitionSetupRequest
+      summary: Apply a workflow event to a setup
+      description: |
+        One endpoint for every user-driven state change (decided 28-Nov-2026). The state machine (TDD 8.1.2)
+        and today's guards and error codes are kept.
+
+        | Event | Body fields | Permission | Today's endpoint |
+        |---|---|---|---|
+        | COMPLETE_PHASE | `phase` (P02, P03, P04) | bss-setup:phase:complete (Admin, CDM, Business) | POST .../phases/{phase}/complete |
+        | APPROVE | none | bss-setup:request:approve (CDM, Business; not the creator, BR-10) | POST .../approve |
+        | RETURN | `targetPhase` (P02, P03, P04), `reason` | bss-setup:request:approve (CDM, Business) | POST .../return |
+        | RETRY | none | bss-setup:request:admin (Admin) | POST .../retry |
+        | CANCEL | `reason` | bss-setup:request:admin (Admin) | POST .../cancel |
+        | RE_PULL | none | bss-setup:request:admin (Admin) | POST .../re-pull |
+        | RESOLVE_ISSUE | `issueId`, `reason` | bss-setup:request:admin (Admin) | POST .../issues/resolve |
+
+        A field that the event does not use is a 400. The response is the setup after the event; APPROVE answers
+        202 because activation continues in the background (status ACTIVATING). After CANCEL the cancel report
+        is at `GET .../reports/cancel`.
+      x-permission: depends on the event (see the table)
+      x-roles: [ADMIN, CDM, BUSINESS]
+      x-roles-by-event:
+        COMPLETE_PHASE: [ADMIN, CDM, BUSINESS]
+        APPROVE: [CDM, BUSINESS]
+        RETURN: [CDM, BUSINESS]
+        RETRY: [ADMIN]
+        CANCEL: [ADMIN]
+        RE_PULL: [ADMIN]
+        RESOLVE_ISSUE: [ADMIN]
+      parameters:
+      - $ref: "#/components/parameters/IdPath"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/TransitionRequest" }
+            examples:
+              completePhase:
+                value: { event: COMPLETE_PHASE, phase: P03 }
+              return:
+                value: { event: RETURN, targetPhase: P04, reason: "Bundle plans for KP-2201 are missing" }
+              resolveIssue:
+                value: { event: RESOLVE_ISSUE, issueId: "RETURNING_PLAN:KP-2201", reason: "BPL confirmed the plan returns" }
+      responses:
+        "200":
+          description: The event was applied.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SetupRequest" }
+        "202":
+          description: APPROVE accepted; the setup is ACTIVATING.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SetupRequest" }
+        "400":
+          description: "`validation-failed` (unknown event, missing or extra field) or `reason-required`."
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/Problem" }
+        "403":
+          description: "`forbidden` (the role does not allow the event) or `approver-is-creator`."
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/Problem" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409":
+          description: "`invalid-transition` (the state does not allow the event), `phase-out-of-order` or `bpl-changed`."
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/Problem" }
+        "422": { $ref: "#/components/responses/ChecksFailed" }
+        "423": { $ref: "#/components/responses/Locked" }
+        "503": { $ref: "#/components/responses/BplUnavailable" }
+  /v1/setups/{id}/reports/{kind}:
+    get:
+      tags: [Setups]
+      operationId: getSetupReport
+      summary: One report of a setup
+      description: |
+        Separate from `GET /v1/setups/{id}` because `checks` and `preview` can run the rule engine
+        (seconds, read-only datasource), and the stored reports are large; the setup itself is polled.
+
+        | Kind | Content | When it answers |
+        |---|---|---|
+        | `validation` | Stored full-validation report (FR-24) | 404 until full validation has run |
+        | `reconciliation` | Stored reconciliation report (FR-31) | 404 until reconciliation has run |
+        | `cancel` | Configuration changed during a cancelled setup (FR-33) | 409 `invalid-transition` unless CANCELLED |
+        | `preview` | Counts, plan lists, configuration changes, comparisons and warnings (FR-25) | Any time; uses the stored validation report, otherwise runs the checks without storing them |
+        | `checks` | The checks of one phase, run now and not stored (FR-21) | Needs `phase` |
+
+        **`checks` for the blocker panel (v1.1, design section 4.1).** The UI calls `checks` when a Benefit types and carriers or
+        Plan mapping tab opens, one second after each successful change on the tab, and on "Re-check", and keeps
+        "Complete phase" disabled while the answer has a blocking FAIL or ERROR. The server gate on
+        COMPLETE_PHASE stays authoritative. The answer:
+        - lists every check of the phase, passing ones included (`checks`), and the blocking FAIL and ERROR
+          results again in `blockingFailures`;
+        - selects the same rules as COMPLETE_PHASE: `P02` runs the P02 rules, `P03` runs the P02 **and** P03
+          rules (decision DD-4), `P04` runs the P02 to P04 rules (FR-22);
+        - answers in any status, so Phase 02 can preview the Phase 03 checks (information only).
+        Measured on setup #1 (1,163 plans): P02 about 0.02 s, P03 1.1 to 1.4 s.
+      x-permission: bss-setup:read
+      x-roles: [ADMIN, CDM, BUSINESS, VIEWER]
+      parameters:
+      - $ref: "#/components/parameters/IdPath"
+      - name: kind
+        in: path
+        required: true
+        schema: { type: string, enum: [validation, reconciliation, cancel, preview, checks] }
+      - name: phase
+        in: query
+        description: Required for `checks`, not allowed for the other kinds.
+        schema: { $ref: "#/components/schemas/Phase" }
+      responses:
+        "200":
+          description: "`Report` for validation, reconciliation and checks; `CancelReport`; `Preview`."
+          content:
+            application/json:
+              schema:
+                oneOf:
+                - $ref: "#/components/schemas/Report"
+                - $ref: "#/components/schemas/CancelReport"
+                - $ref: "#/components/schemas/Preview"
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+  /v1/setups/{id}/validation-runs:
+    get:
+      tags: [Validation]
+      operationId: listValidationRuns
+      summary: Stored validation runs of a setup, newest first (PRD FR-40)
+      x-permission: bss-setup:read
+      x-roles: [ADMIN, CDM, BUSINESS, VIEWER]
+      parameters:
+      - $ref: "#/components/parameters/IdPath"
+      - name: limit
+        in: query
+        schema: { type: integer, format: int32, minimum: 1, maximum: 500, default: 50 }
+      responses:
+        "200":
+          description: Run summaries.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/RunSummary" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    post:
+      tags: [Validation]
+      operationId: startValidationRun
+      summary: Run validation now for all rules or one area, read only (PRD FR-41)
+      x-permission: bss-setup:validation:run
+      x-roles: [ADMIN, CDM, BUSINESS]
+      parameters:
+      - $ref: "#/components/parameters/IdPath"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/RunRequest" }
+      responses:
+        "201":
+          description: The stored run's report.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Report" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+  /v1/validation-runs/{runId}:
+    get:
+      tags: [Validation]
+      operationId: getValidationRun
+      summary: One stored run with its results and offending rows
+      x-permission: bss-setup:read
+      x-roles: [ADMIN, CDM, BUSINESS, VIEWER]
+      parameters:
+      - name: runId
+        in: path
+        required: true
+        schema: { type: integer, format: int64 }
+      responses:
+        "200":
+          description: The run.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RunDetail" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  # ---------------------------------------------------------------- 3. Plans
+  /v1/plans:
+    get:
+      tags: [Plans]
+      operationId: listPlans
+      summary: Plans in one scope
+      description: |
+        One collection for every plan list. Replaces `GET /active-plans`, `GET /setups/{id}/plans`,
+        `GET /setups/{id}/base-mappings` and `GET /live-offering/{exchange}/{quarter}/{planYear}/plans`.
+
+        | Scope | What is listed | Date | Used by |
+        |---|---|---|---|
+        | `setupRequestId` | The setup's classified plans (New, Continuing, Continuing – renamed, Going away); setup fields filled | the setup's plan-year start date | Plan mapping screens (FR-10 to FR-13) |
+        | `exchange` + `quarter` + `planYear` | The quarter's live plans; 404 unless the quarter is LIVE in that plan year | the quarter's plan-year start date | Live offering (FR-46) |
+        | `quarter` (+ `asOf`) | Active plans of the quarter, read from the active-plan view only; optional `state`, `region` and `bundle` filters | `asOf`, default today | Downstream products (FR-30): the BSS transactional service (main consumer, TDD use case 8), plan mapping, bundles |
+
+        Callers holding only `bss-setup:active-plans:read` (service accounts) may use only the third scope,
+        with `status=ACTIVE`; anything else is 403.
+
+        The Plan mapping work table (design 4.3, decision DD-8) reads every page of the setup scope with
+        `size=1000&include=regions,baseMapping` and filters, sorts and pages in the browser. Setup #1
+        (1,163 plans): two calls, about 0.13 s and 730 KB together.
+      x-permission: bss-setup:read or bss-setup:active-plans:read
+      x-roles: [ADMIN, CDM, BUSINESS, VIEWER, SERVICE]
+      parameters:
+      - $ref: "#/components/parameters/SetupRequestIdScope"
+      - $ref: "#/components/parameters/ExchangeScope"
+      - $ref: "#/components/parameters/QuarterScope"
+      - $ref: "#/components/parameters/PlanYearScope"
+      - name: asOf
+        in: query
+        description: Only with the `quarter` scope without `planYear`. Default today.
+        schema: { type: string, format: date }
+      - name: state
+        in: query
+        description: |
+          Consumer scope only (`quarter` without `planYear`). Plans offered in this state (two-letter code), for the BSS
+          transactional service (decision D-30). The matching rule (situs state, plan regions in the state) is agreed with the
+          transactional team when the api-bss APIs are migrated (TDD OI-30). Planned; not built yet.
+        schema: { type: string, pattern: "^[A-Za-z]{2}$" }
+      - name: region
+        in: query
+        description: |
+          Consumer scope only. Plans offered in this BPL region or sub-region code (for example CA-N). Planned (D-30); not built yet.
+        schema: { type: string, maxLength: 10 }
+      - name: bundle
+        in: query
+        description: |
+          Consumer scope only. Bundle code: the regional plans of the base plans this bundle offers in the quarter
+          (bundle → base plans → regional plans). Combine with `state` or `region` for one employee. Planned (D-30); not built yet.
+        schema: { type: string, maxLength: 10 }
+      - name: status
+        in: query
+        description: ACTIVE = visible in the active-plan view; PENDING = created by a setup that is not activated yet (BR-06). Default all in the setup scope, ACTIVE otherwise.
+        schema: { type: string, enum: [ACTIVE, PENDING] }
+      - name: classification
+        in: query
+        description: Setup scope only.
+        schema: { $ref: "#/components/schemas/Classification" }
+      - name: unresolved
+        in: query
+        description: Setup scope only. true = new plans that still have no offering carrier.
+        schema: { type: boolean, default: false }
+      - name: search
+        in: query
+        description: Plan code or name contains the text (ignoring case).
+        schema: { type: string, maxLength: 100 }
+      - name: include
+        in: query
+        description: |
+          - `carrier`: the offering carrier's id and name.
+          - `regions`: region rows in effect on the scope date.
+          - `baseMapping`: the base plan mapping in effect on the scope date (FR-13).
+          - `nameHistory`: every name row with its dates.
+        style: form
+        explode: false
+        schema:
+          type: array
+          uniqueItems: true
+          items: { type: string, enum: [carrier, regions, baseMapping, nameHistory] }
+      - $ref: "#/components/parameters/Page"
+      - $ref: "#/components/parameters/PlanSize"
+      - $ref: "#/components/parameters/Sort"
+      responses:
+        "200":
+          description: One page of plans, sorted by plan code unless `sort` is given.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PlanPage" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    patch:
+      tags: [Plans]
+      operationId: bulkChangePlans
+      summary: Change several new plans of a setup at once (bulk carrier assignment FR-10, bulk base plan FR-13)
+      description: |
+        Replaces `POST /setups/{id}/plans/assign-carrier`. All plans change or none (one transaction);
+        one audit entry per plan and table.
+
+        | Field in `changes` | Rule |
+        |---|---|
+        | `offeringCarrierId` | The carrier must be mapped to every plan's BPL carrier (400 `carrier-not-allowed`, `plans` lists the plans that block). The base plan mapping carrier changes too (AC-15). |
+        | `baseMapping` (**v1.1**, decision DD-10 b) | Sets the same base plan code and base plan description on every listed plan's base plan mapping that starts on the plan-year start date (FR-13, AC-18). The offering plan description and the mapping carrier are not changed. |
+
+        `changes` holds one or both fields. Every plan must be a new plan of the setup (400 `validation-failed`,
+        `plans` lists the others). Plan codes not in the setup give 404, with `plans`.
+      x-permission: bss-setup:phase:edit
+      x-roles: [ADMIN, CDM, BUSINESS]
+      parameters:
+      - $ref: "#/components/parameters/SetupRequestIdRequired"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PlanBulkChange" }
+            examples:
+              assignCarrier:
+                value: { planCodes: [AE-1102, AE-1103], changes: { offeringCarrierId: 7 } }
+              setBasePlan:
+                value: { planCodes: [AE-1102, AE-1103], changes: { baseMapping: { basePlanCode: "B-AETX-EPO-S2000", basePlanDescription: "Aetna TX Open Access EPO Silver 2000" } } }
+      responses:
+        "200":
+          description: The changed plans.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/Plan" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "423": { $ref: "#/components/responses/Locked" }
+  /v1/plans/{code}:
+    patch:
+      tags: [Plans]
+      operationId: changePlan
+      summary: Change one plan of a setup (PRD FR-10 to FR-13)
+      description: |
+        Replaces `PATCH /setups/{id}/plans/{planCode}`, `PUT .../plans/{planCode}/new-name` and
+        `PATCH .../base-mappings/{planCode}`. Plan codes are unique across quarters (BR-13).
+
+        | Field | Allowed for | Rule |
+        |---|---|---|
+        | `offeringCarrierId`, `name`, `planCategoryCode`, `widelyAvailable`, `bundleExclusive`, `associatedPlanCode`, `regions` | New plans | FR-10, FR-11; code, quarter and dates are read only |
+        | `baseMapping` | New plans | FR-13 |
+        | `newName` | Continuing plans | FR-12, BR-05; equal to the current name removes the rename |
+
+        A field not allowed for the plan's classification is a 400. The response honours `include`.
+        A continuing plan whose BPL carrier changed (`previousBplCarrier` set) keeps its offering carrier and
+        cannot take `offeringCarrierId` in v1.1 (decision DD-5 a; assignment comes with DD-5 b).
+      x-permission: bss-setup:phase:edit
+      x-roles: [ADMIN, CDM, BUSINESS]
+      parameters:
+      - $ref: "#/components/parameters/PlanCodePath"
+      - $ref: "#/components/parameters/SetupRequestIdRequired"
+      - name: include
+        in: query
+        description: Same list as `GET /v1/plans`.
+        style: form
+        explode: false
+        schema:
+          type: array
+          uniqueItems: true
+          items: { type: string, enum: [carrier, regions, baseMapping, nameHistory] }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PlanChange" }
+      responses:
+        "200":
+          description: The plan after the change, as the setup sees it.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Plan" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "423": { $ref: "#/components/responses/Locked" }
+
+  # ---------------------------------------------------------------- 4. Offering carriers and availability
+  /v1/offering-carriers:
+    get:
+      tags: [Offering carriers]
+      operationId: listOfferingCarriers
+      summary: Offering carriers, optionally in one scope
+      description: |
+        Replaces `GET /offering-carriers` and `GET /live-offering/{exchange}/{quarter}/{planYear}/carriers`.
+
+        | Scope | What is listed |
+        |---|---|
+        | none | Every offering carrier |
+        | `setupRequestId` | Every offering carrier; names and counts on the setup's plan-year start date |
+        | `exchange` + `quarter` + `planYear` | Carriers used by the quarter's live plans; 404 unless LIVE |
+      x-permission: bss-setup:read
+      x-roles: [ADMIN, CDM, BUSINESS, VIEWER]
+      parameters:
+      - $ref: "#/components/parameters/SetupRequestIdScope"
+      - $ref: "#/components/parameters/ExchangeScope"
+      - $ref: "#/components/parameters/QuarterScope"
+      - $ref: "#/components/parameters/PlanYearScope"
+      - name: bplCarrier
+        in: query
+        description: Only carriers mapped to this BPL carrier.
+        schema: { type: string }
+      - name: include
+        in: query
+        description: |
+          - `nameHistory`: every name row with its dates (FR-08).
+          - `planCount`: number of plans using the carrier in the scope; needs a scope.
+        style: form
+        explode: false
+        schema:
+          type: array
+          uniqueItems: true
+          items: { type: string, enum: [nameHistory, planCount] }
+      responses:
+        "200":
+          description: Carriers sorted by name.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/OfferingCarrier" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    post:
+      tags: [Offering carriers]
+      operationId: createOfferingCarrier
+      summary: Create an offering carrier with a unique name (PRD FR-08)
+      x-permission: bss-setup:phase:edit
+      x-roles: [ADMIN, CDM, BUSINESS]
+      parameters:
+      - $ref: "#/components/parameters/SetupRequestIdRequired"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/OfferingCarrierCreate" }
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/OfferingCarrier" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "423": { $ref: "#/components/responses/Locked" }
+  /v1/offering-carriers/{id}:
+    get:
+      tags: [Offering carriers]
+      operationId: getOfferingCarrier
+      summary: One offering carrier, with optional availability
+      description: Replaces `GET /offering-carriers/{id}/availability` (as `include=availability`).
+      x-permission: bss-setup:read
+      x-roles: [ADMIN, CDM, BUSINESS, VIEWER]
+      parameters:
+      - $ref: "#/components/parameters/IdPath"
+      - $ref: "#/components/parameters/SetupRequestIdScope"
+      - name: asOf
+        in: query
+        description: Date for names and availability rows. Default the setup's plan-year start date with `setupRequestId`, otherwise today.
+        schema: { type: string, format: date }
+      - name: include
+        in: query
+        description: |
+          - `nameHistory`: every name row with its dates.
+          - `availability`: ZIP, county and state rows in effect on `asOf` (FR-08).
+        style: form
+        explode: false
+        schema:
+          type: array
+          uniqueItems: true
+          items: { type: string, enum: [nameHistory, availability] }
+      responses:
+        "200":
+          description: The carrier.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/OfferingCarrier" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    patch:
+      tags: [Offering carriers]
+      operationId: changeOfferingCarrier
+      summary: Rename or remap an offering carrier (name history kept, PRD FR-08)
+      x-permission: bss-setup:phase:edit
+      x-roles: [ADMIN, CDM, BUSINESS]
+      parameters:
+      - $ref: "#/components/parameters/IdPath"
+      - $ref: "#/components/parameters/SetupRequestIdRequired"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/OfferingCarrierChange" }
+      responses:
+        "200":
+          description: Changed
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/OfferingCarrier" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "423": { $ref: "#/components/responses/Locked" }
+    delete:
+      tags: [Offering carriers]
+      operationId: removeOfferingCarrier
+      summary: Remove an offering carrier that nothing uses (PRD FR-08, decision DD-9 b)
+      description: |
+        **New in v1.1** (design A8). A method on the existing item path. Removes a carrier created by mistake,
+        for example "aetna" next to "Aetna Texas", so that it no longer appears in every carrier list.
+
+        - Allowed only when no row on any date refers to the carrier: plans (any quarter), base plan mappings,
+          availability rows, carrier rules or bundle plans. Otherwise 409 `carrier-in-use`; the problem's
+          `references` gives the count per table, for example `{ "offering_benefit_plan": 3 }`.
+        - The carrier and its name rows are deleted, not ended: no data ever referred to it, so there is no
+          history to keep. The audit entry holds the removed carrier and its names (BR-12).
+        - Phase 02 must be editable for the setup (the same rule as create and rename); 423 while locked.
+      x-permission: bss-setup:phase:edit
+      x-roles: [ADMIN, CDM, BUSINESS]
+      parameters:
+      - $ref: "#/components/parameters/IdPath"
+      - $ref: "#/components/parameters/SetupRequestIdRequired"
+      responses:
+        "204": { description: Removed }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409":
+          description: "`carrier-in-use`: some data refers to the carrier; `references` gives the count per table."
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/Problem" }
+        "423": { $ref: "#/components/responses/Locked" }
+  /v1/offering-carriers/{id}/availability:
+    post:
+      tags: [Offering carriers]
+      operationId: addCarrierAvailability
+      summary: Add one availability row, effective the setup's plan-year start date (PRD FR-08)
+      description: |
+        A sub-collection, not a configuration table: availability belongs to one carrier, is not tied to a
+        cohort, and a change re-runs the carrier suggestion for unresolved plans (BR-09). Read it with
+        `GET /v1/offering-carriers/{id}?include=availability`.
+      x-permission: bss-setup:phase:edit
+      x-roles: [ADMIN, CDM, BUSINESS]
+      parameters:
+      - $ref: "#/components/parameters/IdPath"
+      - $ref: "#/components/parameters/SetupRequestIdRequired"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AvailabilityCreate" }
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Availability" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "423": { $ref: "#/components/responses/Locked" }
+  /v1/offering-carriers/{id}/availability/{availabilityId}:
+    delete:
+      tags: [Offering carriers]
+      operationId: removeCarrierAvailability
+      summary: Remove an availability row (ended the day before the plan-year start date, or deleted if it starts then; BR-03)
+      x-permission: bss-setup:phase:edit
+      x-roles: [ADMIN, CDM, BUSINESS]
+      parameters:
+      - $ref: "#/components/parameters/IdPath"
+      - name: availabilityId
+        in: path
+        required: true
+        schema: { type: integer, format: int64 }
+      - $ref: "#/components/parameters/SetupRequestIdRequired"
+      responses:
+        "204": { description: Removed }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "423": { $ref: "#/components/responses/Locked" }
+
+  # ---------------------------------------------------------------- 5. Benefit types
+  /v1/benefit-types:
+    get:
+      tags: [Benefit types]
+      operationId: listBenefitTypes
+      summary: Benefit types; with a setup, marked new or in BSS with the setup's plan counts (PRD FR-07)
+      x-permission: bss-setup:read
+      x-roles: [ADMIN, CDM, BUSINESS, VIEWER]
+      parameters:
+      - $ref: "#/components/parameters/SetupRequestIdScope"
+      responses:
+        "200":
+          description: Benefit types by display sequence.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/BenefitType" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    post:
+      tags: [Benefit types]
+      operationId: createBenefitType
+      summary: Create a BSS benefit type, for example as a mapping target (PRD FR-07, decision DD-2 b)
+      description: |
+        **v1.1** (design A7): `setupRequestId` is required, so the create is audited against the setup (BR-12),
+        follows the Phase 02 edit rule and gives 423 while the setup is locked; `code` and `name` are required
+        and `code` is 2 to 10 capital letters or digits. 409 `duplicate` when the code exists.
+
+        "Create a BSS benefit type and map to it" in the Map dialog is two calls: this POST, then
+        `PATCH /v1/benefit-types/{code}` of the new BPL type with `mappedBenefitTypeCode` = the new code. A new
+        type is a valid target (it is not itself mapped, FND-03). If the PATCH fails, the created type stays and
+        is offered as a target; nothing else changes. A created type is not marked `newInSetup`.
+      x-permission: bss-setup:phase:edit
+      x-roles: [ADMIN, CDM, BUSINESS]
+      parameters:
+      - $ref: "#/components/parameters/SetupRequestIdRequired"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/BenefitTypeCreate" }
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/BenefitType" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "423": { $ref: "#/components/responses/Locked" }
+  /v1/benefit-types/{code}:
+    patch:
+      tags: [Benefit types]
+      operationId: changeBenefitType
+      summary: Map a BPL benefit type to a BSS benefit type, or clear the mapping (BR-08)
+      description: Replaces `PATCH /benefit-types/{code}/mapping`. The target must exist and must not itself be mapped.
+      x-permission: bss-setup:phase:edit
+      x-roles: [ADMIN, CDM, BUSINESS]
+      parameters:
+      - name: code
+        in: path
+        required: true
+        schema: { type: string, maxLength: 10 }
+      - $ref: "#/components/parameters/SetupRequestIdRequired"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/BenefitTypeChange" }
+      responses:
+        "200":
+          description: Changed
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/BenefitType" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "423": { $ref: "#/components/responses/Locked" }
+
+  # ---------------------------------------------------------------- 6. Plan-year configuration
+  /v1/{group}:
+    get:
+      tags: [Configuration]
+      operationId: readConfigGroup
+      summary: One plan-year configuration screen with its parent rows and their parts (decision D-31)
+      description: |
+        Six groups replace the 17 table resources (`/v1/config-resources`, `/v1/{resource}`). The tables are unchanged.
+
+        | Group | Parent rows | Parts (keys) |
+        |---|---|---|
+        | `cohorts` | cohort | `planYears` |
+        | `rule-sets` | offering rule set | `flags`, `configs` |
+        | `carrier-rules` | carrier rule | `primaries` |
+        | `bundles` | bundle | `plans`, `quarters`, `naicsDefaults` (through a quarter), `disabilityOptions`, `defaultPlans` |
+        | `disability-options` | disability option | `plans` |
+        | `supplements` | offering rule set (read only here) | `excessOptions`, `voluntaryPlanTypes` |
+
+        | Scope | Rows |
+        |---|---|
+        | `setupRequestId` | Every row of the setup's cohort, on every date. Nothing is split into the current and the new plan year: each dated row has `status` ACTIVE, FUTURE or EXPIRED (today). |
+        | `exchange` + `quarter` + `planYear` | The quarter's rows in effect on its plan-year start date; 404 unless LIVE. |
+
+        One query per table of the group. Any other scope is a 400.
+      x-permission: bss-setup:read
+      x-roles: [ADMIN, CDM, BUSINESS, VIEWER]
+      parameters:
+      - $ref: "#/components/parameters/ConfigGroupPath"
+      - $ref: "#/components/parameters/SetupRequestIdScope"
+      - $ref: "#/components/parameters/ExchangeScope"
+      - $ref: "#/components/parameters/QuarterScope"
+      - $ref: "#/components/parameters/PlanYearScope"
+      responses:
+        "200":
+          description: The group's metadata (forms and tables) and its parent rows with their parts.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ConfigGroup" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    post:
+      tags: [Configuration]
+      operationId: createConfigParent
+      summary: Add a parent row, effective the setup's plan-year start date (BR-02)
+      description: Not for supplements (its rule sets are added on the Rule sets screen; 409).
+      x-permission: bss-setup:phase:edit
+      x-roles: [ADMIN, CDM, BUSINESS]
+      parameters:
+      - $ref: "#/components/parameters/ConfigGroupPath"
+      - $ref: "#/components/parameters/SetupRequestIdRequired"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ConfigRowValues" }
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ConfigRow" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "423": { $ref: "#/components/responses/Locked" }
+  /v1/{group}/{id}:
+    patch:
+      tags: [Configuration]
+      operationId: changeConfigParent
+      summary: Change a parent row by the change rule (TDD 8.1.5, BR-03)
+      description: A row already in effect ends the day before the plan-year start date and a changed copy starts on it; a row that starts on that date changes in place.
+      x-permission: bss-setup:phase:edit
+      x-roles: [ADMIN, CDM, BUSINESS]
+      parameters:
+      - $ref: "#/components/parameters/ConfigGroupPath"
+      - $ref: "#/components/parameters/IdPath"
+      - $ref: "#/components/parameters/SetupRequestIdRequired"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ConfigRowValues" }
+      responses:
+        "200":
+          description: The row in effect from the plan-year start date.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ConfigRow" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "423": { $ref: "#/components/responses/Locked" }
+    delete:
+      tags: [Configuration]
+      operationId: deleteConfigParent
+      summary: Delete a parent row that starts on the plan-year start date, or an undated one, with its parts
+      x-permission: bss-setup:phase:edit
+      x-roles: [ADMIN, CDM, BUSINESS]
+      parameters:
+      - $ref: "#/components/parameters/ConfigGroupPath"
+      - $ref: "#/components/parameters/IdPath"
+      - $ref: "#/components/parameters/SetupRequestIdRequired"
+      responses:
+        "204": { description: Deleted }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "423": { $ref: "#/components/responses/Locked" }
+  /v1/{group}/{id}/end:
+    post:
+      tags: [Configuration]
+      operationId: endConfigParent
+      summary: End a parent row the day before the plan-year start date, with its parts (BR-02)
+      x-permission: bss-setup:phase:edit
+      x-roles: [ADMIN, CDM, BUSINESS]
+      parameters:
+      - $ref: "#/components/parameters/ConfigGroupPath"
+      - $ref: "#/components/parameters/IdPath"
+      - $ref: "#/components/parameters/SetupRequestIdRequired"
+      responses:
+        "204": { description: Ended }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "423": { $ref: "#/components/responses/Locked" }
+  /v1/{group}/{id}/{part}:
+    post:
+      tags: [Configuration]
+      operationId: createConfigPartRow
+      summary: Add a row to one part of a parent row, effective the setup's plan-year start date
+      description: The link to the parent comes from the URL. NAICS defaults name the bundle quarter (cohortBundleId), which must belong to the bundle (400).
+      x-permission: bss-setup:phase:edit
+      x-roles: [ADMIN, CDM, BUSINESS]
+      parameters:
+      - $ref: "#/components/parameters/ConfigGroupPath"
+      - $ref: "#/components/parameters/IdPath"
+      - $ref: "#/components/parameters/ConfigPartPath"
+      - $ref: "#/components/parameters/SetupRequestIdRequired"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ConfigRowValues" }
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ConfigRow" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "423": { $ref: "#/components/responses/Locked" }
+  /v1/{group}/{id}/{part}/{partId}:
+    patch:
+      tags: [Configuration]
+      operationId: changeConfigPartRow
+      summary: Change a part row by the change rule (BR-03); 404 when it does not belong to the parent
+      x-permission: bss-setup:phase:edit
+      x-roles: [ADMIN, CDM, BUSINESS]
+      parameters:
+      - $ref: "#/components/parameters/ConfigGroupPath"
+      - $ref: "#/components/parameters/IdPath"
+      - $ref: "#/components/parameters/ConfigPartPath"
+      - $ref: "#/components/parameters/ConfigPartRowPath"
+      - $ref: "#/components/parameters/SetupRequestIdRequired"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ConfigRowValues" }
+      responses:
+        "200":
+          description: The row in effect from the plan-year start date.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ConfigRow" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "423": { $ref: "#/components/responses/Locked" }
+    delete:
+      tags: [Configuration]
+      operationId: deleteConfigPartRow
+      summary: Delete a part row that starts on the plan-year start date, or an undated one
+      x-permission: bss-setup:phase:edit
+      x-roles: [ADMIN, CDM, BUSINESS]
+      parameters:
+      - $ref: "#/components/parameters/ConfigGroupPath"
+      - $ref: "#/components/parameters/IdPath"
+      - $ref: "#/components/parameters/ConfigPartPath"
+      - $ref: "#/components/parameters/ConfigPartRowPath"
+      - $ref: "#/components/parameters/SetupRequestIdRequired"
+      responses:
+        "204": { description: Deleted }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "423": { $ref: "#/components/responses/Locked" }
+  /v1/{group}/{id}/{part}/{partId}/end:
+    post:
+      tags: [Configuration]
+      operationId: endConfigPartRow
+      summary: End a part row the day before the plan-year start date (BR-02)
+      x-permission: bss-setup:phase:edit
+      x-roles: [ADMIN, CDM, BUSINESS]
+      parameters:
+      - $ref: "#/components/parameters/ConfigGroupPath"
+      - $ref: "#/components/parameters/IdPath"
+      - $ref: "#/components/parameters/ConfigPartPath"
+      - $ref: "#/components/parameters/ConfigPartRowPath"
+      - $ref: "#/components/parameters/SetupRequestIdRequired"
+      responses:
+        "204": { description: Ended }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "423": { $ref: "#/components/responses/Locked" }
+
+  # ---------------------------------------------------------------- 7. Uploads
+  /v1/uploads:
+    post:
+      tags: [Uploads]
+      operationId: uploadCsv
+      summary: Upload a CSV file into one target (PRD FR-35)
+      description: |
+        Replaces `POST /bundle-plans/upload` and `POST /offering-carriers/availability/upload`. Its own endpoint
+        because it is multipart, processes many rows in one call and answers with a result per row.
+        A separate path (not `/v1/{resource}/upload`) because availability is not a configuration table and
+        `/v1/{resource}/upload` would clash with `/v1/{resource}/{id}`.
+
+        | `target` | Rows | Phase that must be editable |
+        |---|---|---|
+        | `bundle-plans` | Bundle plans (FR-18) | 04 |
+        | `carrier-availability` | Offering carrier ZIP availability (FR-08) | 02 |
+        | `base-mappings` (**v1.1**, decision DD-10 b) | Base plan corrections of the setup's new plans (FR-13) | 03 |
+
+        Wrong file type, empty file, over 5 MB or a missing column: 400 `upload-rejected` before any row is
+        processed. Send `Accept: text/csv` to receive the row results as a file.
+
+        **`base-mappings`** (design G1). Columns `plan_code`, `base_plan_code`, `base_plan_description`
+        (header row required; names ignore case and spaces at either end; other columns are ignored). Each row
+        changes the base plan mapping that starts on the plan-year start date of one new plan of the setup;
+        the mapping carrier and the offering plan description stay. Rows are processed one by one: accepted
+        rows are saved even when other rows are rejected, with one audit entry per accepted row (UPLOAD).
+
+        | Result | When |
+        |---|---|
+        | REJECTED | `plan_code` is not a plan of this setup; the plan is not a new plan of this setup (FR-13); the plan code is on an earlier line of the file; `base_plan_code` or `base_plan_description` is empty; `base_plan_code` is longer than 32 or the description longer than 255 characters |
+        | SKIPPED | Both values equal the mapping already in effect on the plan-year start date ("No change") |
+        | ACCEPTED | Otherwise; the mapping is changed |
+
+        Plan codes are matched ignoring case and spaces at either end. Uploading the same file again gives
+        SKIPPED for every row accepted the first time, so a retry is safe.
+      x-permission: bss-setup:phase:edit
+      x-roles: [ADMIN, CDM, BUSINESS]
+      parameters:
+      - name: target
+        in: query
+        required: true
+        schema: { type: string, enum: [bundle-plans, carrier-availability, base-mappings] }
+      - $ref: "#/components/parameters/SetupRequestIdRequired"
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file:
+                  type: string
+                  contentMediaType: text/csv
+      responses:
+        "200":
+          description: Every row with its result.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/UploadResult" }
+            text/csv:
+              schema:
+                type: string
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "423": { $ref: "#/components/responses/Locked" }
+
+  # ---------------------------------------------------------------- 8. Live offering
+  /v1/offerings:
+    get:
+      tags: [Live offering]
+      operationId: getOfferings
+      summary: Home-page tiles for one plan year, with the plan years to choose from (PRD FR-46)
+      description: |
+        Replaces `GET /live-offering/years` and `GET /live-offering?planYear=`. A read model of its own: status,
+        counts and activating setup per exchange and OE quarter are fields no other resource has. A quarter in
+        setup shows nothing of that setup (BR-06). Opening a tile uses `GET /v1/plans`,
+        `GET /v1/offering-carriers` and the configuration groups (`GET /v1/{group}`) with `exchange` + `quarter` + `planYear`.
+      x-permission: bss-setup:read
+      x-roles: [ADMIN, CDM, BUSINESS, VIEWER]
+      parameters:
+      - name: planYear
+        in: query
+        description: Default `defaultYear` (the plan year in effect today).
+        schema: { type: integer, format: int32, minimum: 1000, maximum: 9999 }
+      responses:
+        "200":
+          description: Tiles for the plan year.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Offerings" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+
+  # ---------------------------------------------------------------- 9. Validation rule library
+  /v1/validation-rules:
+    get:
+      tags: [Validation]
+      operationId: listValidationRules
+      summary: The rule library, latest version of each rule (PRD FR-42)
+      x-permission: bss-setup:read
+      x-roles: [ADMIN, CDM, BUSINESS, VIEWER]
+      responses:
+        "200":
+          description: Rules by ID.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/ValidationRule" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+    post:
+      tags: [Validation]
+      operationId: createValidationRule
+      summary: Add a rule as DRAFT version 1
+      x-permission: bss-setup:rule:write
+      x-roles: [ADMIN]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/RuleDefinition" }
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Rule" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { $ref: "#/components/responses/Conflict" }
+  /v1/validation-rules/{ruleId}:
+    get:
+      tags: [Validation]
+      operationId: getValidationRule
+      summary: One rule, optionally with every version
+      description: Replaces `GET /validation-rules/{ruleId}/versions` (as `include=versions`).
+      x-permission: bss-setup:read
+      x-roles: [ADMIN, CDM, BUSINESS, VIEWER]
+      parameters:
+      - $ref: "#/components/parameters/RuleIdPath"
+      - name: include
+        in: query
+        description: "`versions`: every version, newest first."
+        style: form
+        explode: false
+        schema:
+          type: array
+          uniqueItems: true
+          items: { type: string, enum: [versions] }
+      responses:
+        "200":
+          description: The rule.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ValidationRule" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    patch:
+      tags: [Validation]
+      operationId: changeValidationRule
+      summary: Change a rule's definition (new DRAFT version), approve it or retire it
+      description: |
+        Replaces `PUT /validation-rules/{ruleId}`, `POST .../approve` and `POST .../retire`. Send either
+        definition fields or `status`, not both (400).
+
+        | Body | Effect | Permission |
+        |---|---|---|
+        | definition fields | New DRAFT version from the latest version with the given fields changed; an approved version is never edited | bss-setup:rule:write |
+        | `status: APPROVED` | Latest DRAFT becomes live; 403 `forbidden` when the approver wrote the draft (second-Admin rule) | bss-setup:rule:approve |
+        | `status: RETIRED` | Rule is no longer used | bss-setup:rule:write |
+      x-permission: bss-setup:rule:write, or bss-setup:rule:approve for status APPROVED
+      x-roles: [ADMIN]
+      parameters:
+      - $ref: "#/components/parameters/RuleIdPath"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/RuleChange" }
+      responses:
+        "200":
+          description: The version written or changed.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Rule" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+  /v1/validation-rules/test-runs:
+    post:
+      tags: [Validation]
+      operationId: testValidationRule
+      summary: Test a saved rule or an unsaved draft against a setup; nothing is stored (PRD FR-42)
+      description: |
+        Replaces `POST /validation-rules/{ruleId}/test-run` and `POST /validation-rules/test`. Its own endpoint
+        because it runs SQL through the read-only datasource (up to 30 seconds) and returns rows that are not a
+        rule. Send exactly one of `ruleId` and `draft`.
+      x-permission: bss-setup:rule:write
+      x-roles: [ADMIN]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/RuleTestRun" }
+      responses:
+        "200":
+          description: The result of the run.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CheckResult" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  # ---------------------------------------------------------------- 10. Audit
+  /v1/audit-log:
+    get:
+      tags: [Audit]
+      operationId: searchAuditLog
+      summary: History of any setup or record, newest first, with old and new values (PRD FR-36, BR-12)
+      x-permission: bss-setup:read
+      x-roles: [ADMIN, CDM, BUSINESS, VIEWER]
+      parameters:
+      - $ref: "#/components/parameters/SetupRequestIdScope"
+      - name: table
+        in: query
+        schema: { type: string }
+      - name: key
+        in: query
+        schema: { type: string }
+      - name: actor
+        in: query
+        schema: { type: string }
+      - name: action
+        in: query
+        schema: { $ref: "#/components/schemas/AuditAction" }
+      - name: from
+        in: query
+        schema: { type: string, format: date-time }
+      - name: to
+        in: query
+        schema: { type: string, format: date-time }
+      - $ref: "#/components/parameters/Page"
+      - $ref: "#/components/parameters/Size"
+      - $ref: "#/components/parameters/Sort"
+      responses:
+        "200":
+          description: One page of entries (default size 50).
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AuditPage" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+
+components:
+  securitySchemes:
+    X-User-Id:
+      type: apiKey
+      description: Caller's user id (local and test; DCP AuthZ in deployed environments, TDD 14.4).
+      name: X-User-Id
+      in: header
+    X-User-Role:
+      type: apiKey
+      description: ADMIN, CDM, BUSINESS, VIEWER or SERVICE
+      name: X-User-Role
+      in: header
+
+  parameters:
+    IdPath:
+      name: id
+      in: path
+      required: true
+      schema: { type: integer, format: int64 }
+    PlanCodePath:
+      name: code
+      in: path
+      required: true
+      description: Plan code, unique across quarters (BR-13).
+      schema: { type: string, maxLength: 24, examples: [KP-2201] }
+    RuleIdPath:
+      name: ruleId
+      in: path
+      required: true
+      schema: { type: string, pattern: "^[A-Z]{3}-\\d{2}$", examples: [PLN-01] }
+    ConfigGroupPath:
+      name: group
+      in: path
+      required: true
+      description: A plan-year configuration screen (decision D-31).
+      schema: { type: string, enum: [cohorts, rule-sets, carrier-rules, bundles, disability-options, supplements] }
+    ConfigPartPath:
+      name: part
+      in: path
+      required: true
+      description: The path of one of the group's parts (see ConfigGroup.parts).
+      schema:
+        type: string
+        enum: [plan-years, flags, configs, primaries, plans, quarters, naics-defaults, disability-options, default-plans,
+               excess-options, voluntary-plan-types]
+    ConfigPartRowPath:
+      name: partId
+      in: path
+      required: true
+      schema: { type: integer, format: int64 }
+    SetupRequestIdScope:
+      name: setupRequestId
+      in: query
+      description: Setup scope. Not allowed together with the quarter scope.
+      schema: { type: integer, format: int64 }
+    SetupRequestIdRequired:
+      name: setupRequestId
+      in: query
+      required: true
+      description: The setup the change belongs to; dates the change from its plan-year start date and audits it against it. 423 while the setup is AWAITING_APPROVAL or ACTIVATING.
+      schema: { type: integer, format: int64 }
+    ExchangeScope:
+      name: exchange
+      in: query
+      description: Quarter scope. Must match the quarter (PRD Appendix A); 400 otherwise.
+      schema: { type: string, examples: [TN-III] }
+    QuarterScope:
+      name: quarter
+      in: query
+      description: Quarter scope. OE quarter code; codes are unique across exchanges.
+      schema: { type: string, examples: [Q1] }
+    PlanYearScope:
+      name: planYear
+      in: query
+      description: Quarter scope. The plan year whose live offering is read; the quarter must be LIVE in it (404 otherwise).
+      schema: { type: integer, format: int32, minimum: 1000, maximum: 9999 }
+    Page:
+      name: page
+      in: query
+      description: Zero-based page number.
+      schema: { type: integer, format: int32, minimum: 0, default: 0 }
+    Size:
+      name: size
+      in: query
+      schema: { type: integer, format: int32, minimum: 1, maximum: 200 }
+    PlanSize:
+      name: size
+      in: query
+      description: Default 50. Up to 1000 so that downstream products can read a quarter in one call.
+      schema: { type: integer, format: int32, minimum: 1, maximum: 1000, default: 50 }
+    Sort:
+      name: sort
+      in: query
+      description: "`field,asc` or `field,desc`; repeatable."
+      schema:
+        type: array
+        items: { type: string }
+
+  responses:
+    BadRequest:
+      description: "`validation-failed`, `reason-required`, `carrier-not-allowed` or `upload-rejected`; also an unknown include, filter or scope combination."
+      content:
+        application/problem+json:
+          schema: { $ref: "#/components/schemas/Problem" }
+    Forbidden:
+      description: "`forbidden`: the role does not allow the action."
+      content:
+        application/problem+json:
+          schema: { $ref: "#/components/schemas/Problem" }
+    NotFound:
+      description: "`not-found`: unknown setup, plan or record, a quarter that is not LIVE, or a report that does not exist yet."
+      content:
+        application/problem+json:
+          schema: { $ref: "#/components/schemas/Problem" }
+    Conflict:
+      description: "`duplicate`, `invalid-transition`, `stale-update` or `carrier-in-use` (v1.1)."
+      content:
+        application/problem+json:
+          schema: { $ref: "#/components/schemas/Problem" }
+    ChecksFailed:
+      description: "`exit-checks-failed`: a blocking check failed; `checks` lists the failures."
+      content:
+        application/problem+json:
+          schema: { $ref: "#/components/schemas/Problem" }
+    Locked:
+      description: "`edits-locked`: the setup is AWAITING_APPROVAL or ACTIVATING (PRD FR-23)."
+      content:
+        application/problem+json:
+          schema: { $ref: "#/components/schemas/Problem" }
+    BplUnavailable:
+      description: "`bpl-unavailable`: BPL could not be read (RETRY, RE_PULL)."
+      content:
+        application/problem+json:
+          schema: { $ref: "#/components/schemas/Problem" }
+
+  schemas:
+    # ---------- errors and paging
+    Problem:
+      type: object
+      description: RFC 7807 problem (TDD 8.5).
+      required: [type, title, status]
+      properties:
+        type: { type: string, format: uri, examples: ["urn:bss-setup:error:exit-checks-failed"] }
+        title: { type: string }
+        status: { type: integer, format: int32 }
+        detail: { type: string }
+        instance: { type: string }
+        errors:
+          type: object
+          description: Field name to message, for `validation-failed`.
+          additionalProperties: { type: string }
+        checks:
+          type: array
+          description: Failed checks, for `exit-checks-failed`.
+          items: { $ref: "#/components/schemas/CheckResult" }
+        plans:
+          type: array
+          description: "v1.1: the plan codes that blocked an all-or-nothing request (`carrier-not-allowed`, `duplicate`, `not-found` or `validation-failed` on a bulk plan or going-away write). The UI lists them."
+          items: { type: string }
+        references:
+          type: object
+          description: "v1.1: for `carrier-in-use`, the number of rows per table that refer to the carrier."
+          additionalProperties: { type: integer, format: int64 }
+    PageMetadata:
+      type: object
+      properties:
+        size: { type: integer, format: int64 }
+        number: { type: integer, format: int64 }
+        totalElements: { type: integer, format: int64 }
+        totalPages: { type: integer, format: int64 }
+
+    # ---------- shared enums
+    Phase:
+      type: string
+      enum: [P01, P02, P03, P04, P05, P06]
+    UserPhase:
+      type: string
+      description: Phases a user completes or returns to.
+      enum: [P02, P03, P04]
+    SetupStatus:
+      type: string
+      enum: [PENDING, IN_PROGRESS, MAPPING, CONFIGURING, AWAITING_APPROVAL, ACTIVATING, COMPLETED, RETURNED, FAILED, CANCELLED]
+    Classification:
+      type: string
+      enum: [NEW, CONTINUING, CONTINUING_RENAMED, GOING_AWAY]
+    SuggestionSource:
+      type: string
+      enum: [OTHER_QUARTER, SINGLE_MAPPING, AVAILABILITY_STATE, UNRESOLVED, MANUAL]
+    Severity:
+      type: string
+      enum: [BLOCKING, WARNING, INFO]
+    Stage:
+      type: string
+      enum: [LOAD, P02, P03, P04, P05, P06, NIGHTLY]
+    AuditAction:
+      type: string
+      enum: [CREATE, UPDATE, DELETE, STATUS, PHASE, UPLOAD]
+
+    # ---------- renewal windows
+    RenewalWindow:
+      type: object
+      properties:
+        id: { type: integer, format: int64 }
+        exchange: { type: string }
+        openEnrollmentQuarter: { type: string }
+        planYear: { type: integer, format: int32 }
+        openDate: { type: string, format: date }
+        closeDate: { type: string, format: date }
+        state: { type: string, enum: [OPENS_LATER, OPEN, CLOSED] }
+    RenewalWindowRequest:
+      type: object
+      required: [exchange, openEnrollmentQuarter, planYear, openDate, closeDate]
+      properties:
+        exchange: { type: string, minLength: 1 }
+        openEnrollmentQuarter: { type: string, minLength: 1 }
+        planYear: { type: integer, format: int32 }
+        openDate: { type: string, format: date }
+        closeDate: { type: string, format: date }
+    RenewalWindowDates:
+      type: object
+      required: [openDate, closeDate]
+      properties:
+        openDate: { type: string, format: date }
+        closeDate: { type: string, format: date }
+
+    # ---------- setup requests
+    SetupRequestCreate:
+      type: object
+      required: [exchange, openEnrollmentQuarter, planYear, planYearStartDate]
+      properties:
+        exchange: { type: string, minLength: 1, examples: [TN-III] }
+        openEnrollmentQuarter: { type: string, minLength: 1, examples: [Q1] }
+        planYear: { type: integer, format: int32, examples: [2027] }
+        planYearStartDate: { type: string, format: date, examples: ["2027-01-01"] }
+    SetupRequest:
+      type: object
+      properties:
+        id: { type: integer, format: int64 }
+        exchange: { type: string }
+        openEnrollmentQuarter: { type: string }
+        planYear: { type: integer, format: int32 }
+        planYearStartDate: { type: string, format: date }
+        planYearEndDate: { type: string, format: date }
+        status: { $ref: "#/components/schemas/SetupStatus" }
+        currentPhase: { $ref: "#/components/schemas/Phase" }
+        returnedToPhase: { $ref: "#/components/schemas/Phase" }
+        returnReason: { type: string }
+        attemptNo: { type: integer, format: int32 }
+        failureCause: { type: string }
+        createdBy: { type: string }
+        createdAt: { type: string, format: date-time }
+        bplPulledAt: { type: string, format: date-time }
+        approvedBy: { type: string }
+        approvedAt: { type: string, format: date-time }
+        activatedAt: { type: string, format: date-time }
+        completedAt: { type: string, format: date-time }
+        loadSummary:
+          description: Only with `include=loadSummary`.
+          allOf: [{ $ref: "#/components/schemas/LoadSummary" }]
+        goingAwayPlans:
+          type: array
+          description: Only with `include=goingAway`.
+          items: { $ref: "#/components/schemas/GoingAwayEntry" }
+        phaseHistory:
+          type: array
+          description: Only with `include=phaseHistory`; oldest first.
+          items: { $ref: "#/components/schemas/AuditEntry" }
+        carrierMappings:
+          type: array
+          description: Only with `include=carrierMapping`.
+          items: { $ref: "#/components/schemas/CarrierMapping" }
+    SetupPage:
+      type: object
+      properties:
+        content:
+          type: array
+          items: { $ref: "#/components/schemas/SetupRequest" }
+        page: { $ref: "#/components/schemas/PageMetadata" }
+    LoadSummary:
+      type: object
+      properties:
+        classification:
+          type: object
+          description: Plan code to classification.
+          additionalProperties: { $ref: "#/components/schemas/Classification" }
+        carrierSuggestion:
+          type: object
+          additionalProperties: { $ref: "#/components/schemas/SuggestionSource" }
+        bplCarrierOf:
+          type: object
+          additionalProperties: { type: string }
+        renamedTo:
+          type: object
+          additionalProperties: { type: string }
+        newBenefitTypes:
+          type: array
+          items: { type: string }
+        unmappedBplCarriers:
+          type: array
+          items: { type: string }
+        unresolvedPlans:
+          type: array
+          items: { type: string }
+        issues:
+          type: array
+          items: { $ref: "#/components/schemas/Issue" }
+        counts:
+          type: object
+          additionalProperties: { type: integer, format: int64 }
+    Issue:
+      type: object
+      properties:
+        id:
+          type: string
+          description: "New: `<code>:<planCode>`, given by the server, used as `issueId` in RESOLVE_ISSUE (open choice C-2)."
+          examples: ["RETURNING_PLAN:KP-2201"]
+        code:
+          type: string
+          description: |
+            RETURNING_PLAN (BPL-06), ASSOCIATED_PLAN_MISSING (BPL-07), ATTRIBUTE_CHANGED (BPL-05: benefit type,
+            situs or category differ) and, **v1.1** (decision DD-5 a), CARRIER_CHANGED (BPL-05: a continuing plan's
+            BPL carrier differs from the BPL carrier of its offering carrier; the message names both, for
+            example "BPL carrier changed from EyeMed to VSP; the plan keeps its offering carrier (BR-15)").
+          examples: [RETURNING_PLAN, CARRIER_CHANGED]
+        planCode: { type: string }
+        message: { type: string }
+    TransitionRequest:
+      type: object
+      required: [event]
+      description: A field that the event does not use is rejected with 400 by the service.
+      properties:
+        event:
+          type: string
+          enum: [COMPLETE_PHASE, APPROVE, RETURN, RETRY, CANCEL, RE_PULL, RESOLVE_ISSUE]
+        phase:
+          description: COMPLETE_PHASE only.
+          allOf: [{ $ref: "#/components/schemas/UserPhase" }]
+        targetPhase:
+          description: RETURN only.
+          allOf: [{ $ref: "#/components/schemas/UserPhase" }]
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 1000
+          description: Required for RETURN, CANCEL and RESOLVE_ISSUE.
+        issueId:
+          type: string
+          description: RESOLVE_ISSUE only; the `id` of an issue in the load summary.
+      allOf:
+      - if: { properties: { event: { const: COMPLETE_PHASE } } }
+        then: { properties: { event: true, phase: true }, required: [phase] }
+      - if: { properties: { event: { const: RETURN } } }
+        then: { properties: { event: true, targetPhase: true, reason: true }, required: [targetPhase, reason] }
+      - if: { properties: { event: { const: CANCEL } } }
+        then: { properties: { event: true, reason: true }, required: [reason] }
+      - if: { properties: { event: { const: RESOLVE_ISSUE } } }
+        then: { properties: { event: true, issueId: true, reason: true }, required: [issueId, reason] }
+    GoingAwayEntry:
+      type: object
+      properties:
+        planCode: { type: string }
+        source: { type: string, enum: [MISSING_FROM_BPL, MANUAL] }
+        decision: { type: string, enum: [PENDING, CONFIRMED, KEPT] }
+        reason: { type: string }
+        decidedBy: { type: string }
+        decidedAt: { type: string, format: date-time }
+    GoingAwayChange:
+      type: object
+      description: |
+        A going-away action for the listed plans, with one reason for all; sent as a plan change (FR-12, BR-07,
+        decision D-32, replaces the four `/setups/{id}/going-away` operations). All plans change or none.
+        `END` ends continuing plans manually (reason required; listed as Confirmed); `CONFIRM`, `KEEP` (reason
+        required) and `RESET` decide plans in the going-away list; `REMOVE` takes manually ended plans off it.
+      required: [action]
+      additionalProperties: false
+      properties:
+        action: { type: string, enum: [END, CONFIRM, KEEP, RESET, REMOVE] }
+        reason: { type: [string, "null"], maxLength: 1000 }
+
+    # ---------- reports
+    CheckResult:
+      type: object
+      properties:
+        checkId: { type: string, description: "Rule ID; its prefix names the area (FND = Benefit types and carriers, PLN, NAM, REG, BAS = Plan mapping)." }
+        severity: { $ref: "#/components/schemas/Severity" }
+        result: { type: string, enum: [PASS, FAIL, WARN, INFO, NOT_RUN, ERROR] }
+        description: { type: string, description: "The rule title in plain wording, shown to the user." }
+        fix: { type: string }
+        expected: {}
+        actual: {}
+        rowCount: { type: integer, format: int32 }
+        rows:
+          type: array
+          description: |
+            Up to 500 offending rows. Each row names its record with one of these keys, which the UI uses as the
+            link target of the blocker panel (design A4): `planCode` (filters the Plan mapping table),
+            `bplCarrier` (filters the carriers table of Benefit types and carriers), `carrierId`, `benefitTypeCode`. Other keys
+            are details, for example `decision` or `problem`.
+          items:
+            type: object
+            additionalProperties: true
+    Report:
+      type: object
+      properties:
+        stage: { type: string }
+        runAt: { type: string, format: date-time }
+        runId: { type: integer, format: int64 }
+        checks:
+          type: array
+          items: { $ref: "#/components/schemas/CheckResult" }
+        blockingFailures:
+          type: array
+          items: { $ref: "#/components/schemas/CheckResult" }
+    CancelReport:
+      type: object
+      properties:
+        setupRequestId: { type: integer, format: int64 }
+        reason: { type: string }
+        cancelledBy: { type: string }
+        cancelledAt: { type: string, format: date-time }
+        configurationLeftInPlace:
+          type: array
+          items: { $ref: "#/components/schemas/AuditEntry" }
+    Preview:
+      type: object
+      properties:
+        counts:
+          type: object
+          additionalProperties: { type: integer, format: int64 }
+        newPlans:
+          type: array
+          items: { $ref: "#/components/schemas/Plan" }
+        continuingPlans:
+          type: array
+          items: { type: string }
+        renamedPlans:
+          type: array
+          items: { $ref: "#/components/schemas/RenamedPlan" }
+        goingAwayPlans:
+          type: array
+          items: { $ref: "#/components/schemas/GoingAwayEntry" }
+        configurationChanges:
+          type: array
+          items: { $ref: "#/components/schemas/AuditEntry" }
+        comparisons:
+          type: array
+          items: { $ref: "#/components/schemas/CheckResult" }
+        warnings:
+          type: array
+          items: { $ref: "#/components/schemas/CheckResult" }
+        goingAwayShare: { $ref: "#/components/schemas/CheckResult" }
+        validationReport: { $ref: "#/components/schemas/Report" }
+    RenamedPlan:
+      type: object
+      properties:
+        planCode: { type: string }
+        currentName: { type: string }
+        newName: { type: string }
+
+    # ---------- plans
+    Plan:
+      type: object
+      description: One shape for every plan list. Setup fields are present only in the setup scope; include fields only when asked.
+      properties:
+        code: { type: string, examples: [KP-2201] }
+        openEnrollmentQuarter: { type: string }
+        name: { type: string, description: Name in effect on the scope date. }
+        benefitTypeCode: { type: string }
+        offeringCarrierId: { type: [integer, "null"], format: int64 }
+        situs: { type: string }
+        planCategoryCode: { type: string }
+        widelyAvailable: { type: boolean }
+        bundleExclusive: { type: boolean }
+        associatedPlanCode: { type: [string, "null"] }
+        effectiveDate: { type: string, format: date }
+        endDate: { type: string, format: date }
+        setupRequestId: { type: [integer, "null"], format: int64, description: The setup that created the plan. }
+        status: { type: string, enum: [ACTIVE, PENDING] }
+        classification:
+          description: Setup scope only.
+          allOf: [{ $ref: "#/components/schemas/Classification" }]
+        newName: { type: [string, "null"], description: "Setup scope only: the name from the plan-year start date of a renamed plan (today `renamedTo`)." }
+        bplCarrier: { type: string, description: "Setup scope only: the plan's BPL carrier in the setup's BPL snapshot." }
+        previousBplCarrier:
+          type: [string, "null"]
+          description: |
+            v1.1, setup scope only (decision DD-5 a): for a continuing plan whose BPL carrier changed, the BPL carrier
+            of its current offering carrier (for example "EyeMed" when `bplCarrier` is "VSP"); null otherwise. The
+            plan keeps its offering carrier, and the load records issue CARRIER_CHANGED (BPL-05 warning). Assigning a
+            carrier of the new BPL carrier (BR-15) is decision DD-5 b, after a data-model review.
+        suggestionSource:
+          description: Setup scope only.
+          allOf: [{ $ref: "#/components/schemas/SuggestionSource" }]
+        carrier:
+          description: Only with `include=carrier`.
+          allOf: [{ $ref: "#/components/schemas/CarrierRef" }]
+        regions:
+          type: array
+          description: Only with `include=regions`.
+          items: { $ref: "#/components/schemas/PlanRegion" }
+        baseMapping:
+          description: Only with `include=baseMapping`.
+          allOf: [{ $ref: "#/components/schemas/BaseMapping" }]
+        nameHistory:
+          type: array
+          description: Only with `include=nameHistory`.
+          items: { $ref: "#/components/schemas/NameRow" }
+    PlanPage:
+      type: object
+      properties:
+        content:
+          type: array
+          items: { $ref: "#/components/schemas/Plan" }
+        page: { $ref: "#/components/schemas/PageMetadata" }
+    PlanRegion:
+      type: object
+      properties:
+        region: { type: string, maxLength: 10 }
+        subRegion: { type: string, maxLength: 10 }
+        mandatory: { type: boolean }
+    BaseMapping:
+      type: object
+      properties:
+        basePlanCode: { type: string }
+        offeringCarrierId: { type: integer, format: int64 }
+        basePlanDescription: { type: string }
+        offeringPlanDescription: { type: string }
+        effectiveDate: { type: string, format: date }
+    BaseMappingChange:
+      type: object
+      properties:
+        basePlanCode: { type: string, maxLength: 32, pattern: "\\S" }
+        basePlanDescription: { type: string, maxLength: 255 }
+        offeringPlanDescription: { type: string, maxLength: 255 }
+    NameRow:
+      type: object
+      properties:
+        name: { type: string }
+        effectiveDate: { type: string, format: date }
+        endDate: { type: string, format: date }
+    PlanChange:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        offeringCarrierId: { type: integer, format: int64 }
+        name: { type: string, maxLength: 255, pattern: "\\S" }
+        planCategoryCode: { type: string, maxLength: 10 }
+        widelyAvailable: { type: boolean }
+        bundleExclusive: { type: boolean }
+        associatedPlanCode: { type: string, maxLength: 24, description: Empty string clears it. }
+        regions:
+          type: array
+          description: Replaces the plan's regions.
+          items: { $ref: "#/components/schemas/PlanRegion" }
+        baseMapping: { $ref: "#/components/schemas/BaseMappingChange" }
+        newName: { type: string, maxLength: 255, pattern: "\\S" }
+        goingAway:
+          description: A going-away action, sent on its own (D-32).
+          allOf: [{ $ref: "#/components/schemas/GoingAwayChange" }]
+    PlanBulkChange:
+      type: object
+      required: [planCodes, changes]
+      additionalProperties: false
+      properties:
+        planCodes:
+          type: array
+          minItems: 1
+          uniqueItems: true
+          items: { type: string }
+        changes:
+          type: object
+          description: "New plans: `offeringCarrierId`, `baseMapping` or both (v1.1). Any listed plan: `goingAway` on its own (D-32)."
+          minProperties: 1
+          additionalProperties: false
+          properties:
+            offeringCarrierId: { type: integer, format: int64 }
+            baseMapping: { $ref: "#/components/schemas/BaseMappingBulkChange" }
+            goingAway: { $ref: "#/components/schemas/GoingAwayChange" }
+    BaseMappingBulkChange:
+      type: object
+      description: "v1.1 (decision DD-10 b): the same base plan code and description for every listed new plan."
+      required: [basePlanCode, basePlanDescription]
+      additionalProperties: false
+      properties:
+        basePlanCode: { type: string, minLength: 1, maxLength: 32, pattern: "\\S" }
+        basePlanDescription: { type: string, minLength: 1, maxLength: 255, pattern: "\\S" }
+
+    # ---------- carriers
+    CarrierRef:
+      type: object
+      properties:
+        id: { type: integer, format: int64 }
+        name: { type: string }
+    OfferingCarrier:
+      type: object
+      description: One shape for every carrier list (replaces CarrierView and LiveCarrier).
+      properties:
+        id: { type: integer, format: int64 }
+        name: { type: string, description: Name in effect on the scope date. }
+        bplCarrier: { type: string }
+        exclMedPlan: { type: [string, "null"] }
+        nameHistory:
+          type: array
+          description: Only with `include=nameHistory` (today always sent as `names`).
+          items: { $ref: "#/components/schemas/NameRow" }
+        planCount: { type: integer, format: int64, description: Only with `include=planCount`. }
+        availability:
+          type: array
+          description: Only with `include=availability` on the item.
+          items: { $ref: "#/components/schemas/Availability" }
+    OfferingCarrierCreate:
+      type: object
+      required: [name, bplCarrier]
+      properties:
+        name: { type: string, maxLength: 255, pattern: "\\S" }
+        bplCarrier: { type: string, maxLength: 255, pattern: "\\S" }
+        exclMedPlan: { type: [string, "null"], maxLength: 4 }
+    OfferingCarrierChange:
+      type: object
+      minProperties: 1
+      properties:
+        name: { type: string, maxLength: 255, pattern: "\\S" }
+        bplCarrier: { type: string, maxLength: 255, pattern: "\\S" }
+        exclMedPlan: { type: [string, "null"], maxLength: 4 }
+    CarrierMapping:
+      type: object
+      description: One BPL carrier of a setup as the Benefit types and carriers screen shows it (FR-08).
+      properties:
+        bplCarrier: { type: string, description: The carrier's name as BPL sends it. }
+        newPlanCount: { type: integer, format: int64, description: New plans this BPL carrier sends. }
+        newPlansWithoutCarrier: { type: integer, format: int64, description: New plans still without an offering carrier. }
+        mappedOfferingCarriers:
+          type: array
+          description: The offering carriers of BSS mapped to this BPL carrier.
+          items: { $ref: "#/components/schemas/CarrierRef" }
+    Availability:
+      type: object
+      properties:
+        id: { type: integer, format: int64 }
+        offeringCarrierId: { type: integer, format: int64 }
+        postalCode: { type: [string, "null"] }
+        county: { type: [string, "null"] }
+        stateCode: { type: string }
+        effectiveDate: { type: string, format: date }
+        endDate: { type: string, format: date }
+    AvailabilityCreate:
+      type: object
+      required: [stateCode]
+      properties:
+        postalCode: { type: string, pattern: "^$|^\\d{5}(-\\d{4})?$" }
+        county: { type: string, maxLength: 50 }
+        stateCode: { type: string, pattern: "^\\s*[A-Za-z]{2}\\s*$" }
+
+    # ---------- benefit types
+    BenefitType:
+      type: object
+      properties:
+        code: { type: string }
+        name: { type: string }
+        displaySequence: { type: integer, format: int32 }
+        mappedBenefitTypeCode: { type: [string, "null"] }
+        newInSetup: { type: boolean, description: With `setupRequestId`. }
+        setupPlans: { type: integer, format: int64, description: With `setupRequestId`. }
+    BenefitTypeCreate:
+      type: object
+      description: "v1.1 (design A7): code and name required."
+      required: [code, name]
+      additionalProperties: false
+      properties:
+        code: { type: string, pattern: "^[A-Z0-9]{2,10}$", examples: [VISP] }
+        name: { type: string, minLength: 1, maxLength: 100, pattern: "\\S", examples: [Vision Premium] }
+        displaySequence: { type: [integer, "null"], format: int32, minimum: 0, description: Display order; optional. }
+    BenefitTypeChange:
+      type: object
+      required: [mappedBenefitTypeCode]
+      properties:
+        mappedBenefitTypeCode: { type: [string, "null"], maxLength: 10, description: null clears the mapping. }
+
+    # ---------- configuration
+    ConfigGroup:
+      type: object
+      properties:
+        group: { type: string, enum: [cohorts, rule-sets, carrier-rules, bundles, disability-options, supplements] }
+        rootEditable: { type: boolean, description: false for supplements (rule sets are written on the Rule sets screen). }
+        root: { $ref: "#/components/schemas/ConfigPart" }
+        parts:
+          type: array
+          items: { $ref: "#/components/schemas/ConfigPart" }
+        items:
+          type: array
+          description: Parent rows; each carries one array of ConfigRow per part, under the part's key.
+          items: { $ref: "#/components/schemas/ConfigRow" }
+    ConfigPart:
+      type: object
+      properties:
+        key: { type: string, examples: [plans] }
+        path: { type: string, examples: [plans] }
+        mode: { type: string, enum: [VERSIONED, IDENTITY, UNDATED] }
+        dated: { type: boolean }
+        linkJson: { type: [string, "null"], description: "The column that points to the parent; taken from the URL, so forms leave it out." }
+        uploadTarget: { type: [string, "null"], description: "The target of POST /v1/uploads for this part, when CSV upload is allowed." }
+        columns:
+          type: array
+          items: { $ref: "#/components/schemas/ConfigColumn" }
+    ConfigColumn:
+      type: object
+      properties:
+        name: { type: string }
+        json: { type: string }
+        type: { type: string, enum: [STRING, LONG, INT, BOOLEAN, DATE] }
+        required: { type: boolean }
+        maxLength: { type: [integer, "null"], format: int32 }
+        refTable: { type: [string, "null"] }
+    ConfigRow:
+      type: object
+      description: Column values by JSON name (from ConfigPart.columns), plus `id` and, for dated rows and cohort plan years, `status`.
+      properties:
+        id: { type: integer, format: int64 }
+        status: { type: string, enum: [ACTIVE, FUTURE, EXPIRED], description: "Today: in effect, starting later, or ended." }
+      additionalProperties: true
+    ConfigRowValues:
+      type: object
+      description: Column values by JSON name.
+      additionalProperties: true
+
+    # ---------- uploads
+    UploadResult:
+      type: object
+      properties:
+        fileName: { type: string }
+        accepted: { type: integer, format: int64 }
+        skipped: { type: integer, format: int64 }
+        rejected: { type: integer, format: int64 }
+        rows:
+          type: array
+          items:
+            type: object
+            properties:
+              line: { type: integer, format: int32 }
+              result: { type: string, enum: [ACCEPTED, SKIPPED, REJECTED] }
+              reason: { type: [string, "null"] }
+              values:
+                type: object
+                additionalProperties: { type: string }
+
+    # ---------- live offering
+    Offerings:
+      type: object
+      properties:
+        planYear: { type: integer, format: int32, examples: [2027] }
+        availableYears:
+          type: array
+          items: { type: integer, format: int32 }
+        defaultYear: { type: [integer, "null"], format: int32 }
+        tiles:
+          type: array
+          items: { $ref: "#/components/schemas/OfferingTile" }
+    OfferingTile:
+      type: object
+      properties:
+        exchange: { type: string }
+        quarter: { type: string }
+        planYear: { type: integer, format: int32 }
+        status: { type: string, enum: [LIVE, IN_SETUP, NOT_SET_UP] }
+        planYearStartDate: { type: [string, "null"], format: date }
+        planYearEndDate: { type: [string, "null"], format: date }
+        counts:
+          description: LIVE only.
+          type: [object, "null"]
+          properties:
+            plans: { type: integer, format: int64 }
+            carriers: { type: integer, format: int64 }
+            bundles: { type: integer, format: int64 }
+            rules: { type: integer, format: int64 }
+        activation:
+          description: LIVE only; null when the plan year was not activated by a setup (migrated data).
+          type: [object, "null"]
+          properties:
+            setupRequestId: { type: integer, format: int64 }
+            approvedBy: { type: string }
+            approvedAt: { type: string, format: date-time }
+            activatedAt: { type: string, format: date-time }
+
+    # ---------- validation
+    RunRequest:
+      type: object
+      required: [stage]
+      properties:
+        stage: { $ref: "#/components/schemas/Stage" }
+        area: { type: [string, "null"], description: "One rule area, or null for all." }
+    RunSummary:
+      type: object
+      properties:
+        id: { type: integer, format: int64 }
+        setupRequestId: { type: integer, format: int64 }
+        trigger: { type: string, enum: [LOAD, PHASE, MANUAL, FULL, ACTIVATION, NIGHTLY] }
+        stage: { $ref: "#/components/schemas/Stage" }
+        area: { type: string }
+        startedBy: { type: string }
+        startedAt: { type: string, format: date-time }
+        outcome: { type: string }
+        blockingFailures: { type: integer, format: int32 }
+        warnings: { type: integer, format: int32 }
+        passed: { type: integer, format: int32 }
+    RunDetail:
+      type: object
+      properties:
+        run: { $ref: "#/components/schemas/RunSummary" }
+        report: { $ref: "#/components/schemas/Report" }
+    RuleDefinition:
+      type: object
+      required: [ruleId, area, title, severity, stages]
+      properties:
+        ruleId: { type: string, pattern: "^[A-Z]{3}-\\d{2}$" }
+        area: { type: string, minLength: 1 }
+        title: { type: string, minLength: 1 }
+        fix: { type: string }
+        severity: { $ref: "#/components/schemas/Severity" }
+        stages:
+          type: array
+          minItems: 1
+          uniqueItems: true
+          items: { $ref: "#/components/schemas/Stage" }
+        sql: { type: string, description: SELECT returning the offending rows; parsed and run read-only before save. }
+        owner: { type: string }
+    RuleChange:
+      type: object
+      minProperties: 1
+      description: Either definition fields (any of them) or `status`, not both.
+      properties:
+        area: { type: string, minLength: 1 }
+        title: { type: string, minLength: 1 }
+        fix: { type: string }
+        severity: { $ref: "#/components/schemas/Severity" }
+        stages:
+          type: array
+          minItems: 1
+          uniqueItems: true
+          items: { $ref: "#/components/schemas/Stage" }
+        sql: { type: string }
+        owner: { type: string }
+        status: { type: string, enum: [APPROVED, RETIRED] }
+    Rule:
+      type: object
+      description: One version of a rule.
+      properties:
+        pk: { type: integer, format: int64 }
+        ruleId: { type: string }
+        version: { type: integer, format: int32 }
+        area: { type: string }
+        title: { type: string }
+        fix: { type: string }
+        severity: { $ref: "#/components/schemas/Severity" }
+        stages:
+          type: array
+          items: { $ref: "#/components/schemas/Stage" }
+        kind: { type: string, enum: [SQL, BUILT_IN] }
+        sql: { type: string }
+        owner: { type: string }
+        status: { type: string, enum: [DRAFT, APPROVED, RETIRED] }
+        createdBy: { type: string }
+        createdAt: { type: string, format: date-time }
+        approvedBy: { type: string }
+        approvedAt: { type: string, format: date-time }
+    ValidationRule:
+      type: object
+      description: A rule as the library shows it (replaces RuleView).
+      properties:
+        rule: { $ref: "#/components/schemas/Rule" }
+        liveVersion: { type: [integer, "null"], format: int32 }
+        versions:
+          type: array
+          description: Only with `include=versions`.
+          items: { $ref: "#/components/schemas/Rule" }
+    RuleTestRun:
+      type: object
+      required: [setupRequestId]
+      properties:
+        setupRequestId: { type: integer, format: int64 }
+        ruleId: { type: string, pattern: "^[A-Z]{3}-\\d{2}$", description: A saved rule (its latest version). }
+        draft: { $ref: "#/components/schemas/RuleDefinition" }
+      oneOf:
+      - required: [ruleId]
+      - required: [draft]
+
+    # ---------- audit
+    AuditEntry:
+      type: object
+      properties:
+        id: { type: integer, format: int64 }
+        setupRequestId: { type: [integer, "null"], format: int64 }
+        table: { type: string }
+        key: { type: string }
+        action: { $ref: "#/components/schemas/AuditAction" }
+        oldValue: {}
+        newValue: {}
+        actor: { type: string }
+        actorRole: { type: string }
+        actedAt: { type: string, format: date-time }
+    AuditPage:
+      type: object
+      properties:
+        content:
+          type: array
+          items: { $ref: "#/components/schemas/AuditEntry" }
+        page: { $ref: "#/components/schemas/PageMetadata" }

@@ -1,0 +1,373 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Plan-year setup (mock)</title>
+<style>
+  :root {
+    --bg: #f3f5f8; --card: #ffffff; --line: #e3e7ee; --line-strong: #cfd6e1;
+    --text: #1f2a37; --muted: #5f6b7a; --faint: #8a95a3;
+    --primary: #2b5fb4; --primary-soft: #e8effa; --primary-ink: #1d4a93;
+    --live: #2f7d4f; --live-soft: #e7f4ec;
+    --setup: #a8650f; --setup-soft: #fdf1df;
+    --none: #6b7684; --none-soft: #eef1f5;
+    --red: #b42b2b; --red-soft: #fbeaea;
+    --radius: 6px; --shadow: 0 1px 2px rgba(16, 24, 40, .06);
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.45 "Segoe UI", system-ui, -apple-system, Helvetica, Arial, sans-serif; }
+  header.app { background: #fff; border-bottom: 1px solid var(--line); padding: 10px 24px; display: flex; align-items: center; gap: 18px; }
+  header.app b { font-size: 15px; }
+  header.app nav a { color: var(--muted); text-decoration: none; margin-right: 14px; font-size: 13px; }
+  header.app .spacer { flex: 1; }
+  .mockbar { background: #fff8e6; border-bottom: 1px solid #f0dfb5; padding: 8px 24px; font-size: 13px; color: #6b5310; display: flex; gap: 16px; align-items: center; flex-wrap: wrap; }
+  .mockbar .seg button { border: 1px solid #e2cf9b; background: #fff; padding: 3px 10px; font: inherit; cursor: pointer; }
+  .mockbar .seg button:first-child { border-radius: 14px 0 0 14px; }
+  .mockbar .seg button:last-child { border-radius: 0 14px 14px 0; border-left: 0; }
+  .mockbar .seg button.on { background: #f5e3b3; font-weight: 600; }
+  main { max-width: 1320px; margin: 0 auto; padding: 18px 24px 40px; }
+  .setup-head { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; margin-bottom: 10px; }
+  .setup-head h1 { font-size: 20px; margin: 0; }
+  .chip { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; white-space: nowrap; }
+  .chip::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+  .chip::before { width: 8px; height: 8px; }
+  .chip.live::before { background: var(--live); }
+  .chip.start::before { background: var(--primary); }
+  .chip.ended { color: var(--muted); } .chip.ended::before { background: var(--none); }
+  .chip.setup { background: var(--setup-soft); color: var(--setup); }
+  .phases { display: flex; gap: 2px; border-bottom: 1px solid var(--line); margin-bottom: 16px; overflow-x: auto; }
+  .phases a { padding: 8px 14px; color: var(--muted); text-decoration: none; border-bottom: 2px solid transparent; white-space: nowrap; font-size: 13.5px; }
+  .phases a.on { color: var(--primary-ink); border-color: var(--primary); font-weight: 600; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); }
+  .sections { display: flex; gap: 0; border-bottom: 1px solid var(--line); padding: 0 12px; overflow-x: auto; }
+  .sections button { border: 0; background: none; padding: 12px 14px 10px; font: inherit; color: var(--muted); cursor: pointer; border-bottom: 2px solid transparent; white-space: nowrap; }
+  .sections button.on { color: var(--text); border-color: var(--primary); font-weight: 600; }
+  .sections .n { display: inline-block; margin-left: 6px; min-width: 20px; padding: 0 6px; border-radius: 10px; background: var(--none-soft); color: var(--muted); font-size: 11.5px; font-weight: 600; text-align: center; }
+  .sections button.on .n { background: var(--primary-soft); color: var(--primary-ink); }
+  .head { display: flex; align-items: flex-start; gap: 16px; padding: 16px 20px 6px; flex-wrap: wrap; }
+  .head h2 { margin: 0; font-size: 16px; }
+  .head p { margin: 2px 0 0; color: var(--muted); font-size: 13px; max-width: 760px; }
+  .head .spacer { flex: 1; }
+  .api { font: 12px ui-monospace, Consolas, monospace; color: var(--faint); margin-top: 4px; }
+  .btn { border: 1px solid var(--line-strong); background: #fff; color: var(--text); padding: 6px 12px; border-radius: var(--radius); font: inherit; font-size: 13px; cursor: pointer; white-space: nowrap; }
+  .btn:hover { border-color: var(--primary); }
+  .btn.primary { background: var(--primary); border-color: var(--primary); color: #fff; font-weight: 600; }
+  .btn.sm { padding: 3px 9px; font-size: 12.5px; }
+  .btn.link { border: 0; background: none; color: var(--primary-ink); padding: 3px 4px; }
+  .btn.danger { color: var(--red); }
+  .toolbar { display: flex; gap: 8px; align-items: center; padding: 8px 20px 12px; flex-wrap: wrap; }
+  .toolbar input[type=search] { border: 1px solid var(--line-strong); border-radius: var(--radius); padding: 6px 10px; font: inherit; font-size: 13px; width: 260px; }
+  .filter { border: 1px solid var(--line); background: #fff; border-radius: 14px; padding: 3px 10px; font: inherit; font-size: 12.5px; color: var(--muted); cursor: pointer; }
+  .filter.on { background: var(--primary-soft); border-color: #c9d8f2; color: var(--primary-ink); font-weight: 600; }
+  .filter .c { margin-left: 4px; color: var(--faint); font-weight: 400; }
+  .notice { margin: 4px 20px 12px; padding: 9px 12px; border-radius: var(--radius); font-size: 13px; display: flex; gap: 12px; align-items: center; }
+  .notice.warn { background: var(--setup-soft); color: #6d4309; border: 1px solid #f1d9ae; }
+  .notice.info { background: var(--primary-soft); color: var(--primary-ink); border: 1px solid #cddcf3; }
+  .notice .spacer { flex: 1; }
+  table { width: 100%; border-collapse: collapse; }
+  th { text-align: left; font-size: 12px; font-weight: 600; color: var(--muted); padding: 8px 12px; border-bottom: 1px solid var(--line); background: #fafbfc; position: sticky; top: 0; }
+  td.d { white-space: nowrap; }
+  td { padding: 8px 12px; border-bottom: 1px solid var(--line); vertical-align: top; font-size: 13.5px; }
+  tr.click { cursor: pointer; }
+  tr.click:hover td { background: #f7f9fc; }
+  tr.dim td { color: var(--faint); }
+  td.num, th.num { text-align: right; }
+  td.act { text-align: right; white-space: nowrap; }
+  .mono { font-family: ui-monospace, Consolas, monospace; font-size: 12.5px; }
+  .sub { display: block; color: var(--faint); font-size: 12px; }
+  .table-wrap { max-height: 560px; overflow: auto; border-top: 1px solid var(--line); }
+  .foot { padding: 10px 20px; color: var(--faint); font-size: 12.5px; }
+  /* master / detail */
+  .md { display: grid; grid-template-columns: minmax(260px, 340px) 1fr; border-top: 1px solid var(--line); min-height: 420px; }
+  .md .list { border-right: 1px solid var(--line); }
+  .md .list .item { padding: 11px 16px; border-bottom: 1px solid var(--line); cursor: pointer; }
+  .md .list .item:hover { background: #f7f9fc; }
+  .md .list .item.on { background: var(--primary-soft); box-shadow: inset 3px 0 0 var(--primary); }
+  .md .list .item b { display: block; font-size: 13.5px; }
+  .md .list .item span { color: var(--muted); font-size: 12.5px; }
+  .md .detail { padding: 4px 0 12px; min-width: 0; }
+  .part { margin-top: 10px; }
+  .part h3 { font-size: 14px; margin: 0; padding: 8px 20px; display: flex; align-items: center; gap: 10px; }
+  .part h3 .c { color: var(--faint); font-weight: 400; font-size: 12.5px; }
+  .part h3 .spacer { flex: 1; }
+  .facts { display: flex; gap: 28px; padding: 10px 20px 4px; flex-wrap: wrap; }
+  .facts div { font-size: 13px; }
+  .facts div > span:first-child { display: block; color: var(--faint); font-size: 11.5px; text-transform: uppercase; letter-spacing: .03em; }
+  .toggle { display: inline-block; width: 30px; height: 17px; border-radius: 9px; background: var(--line-strong); position: relative; vertical-align: middle; }
+  .toggle::after { content: ""; position: absolute; top: 2px; left: 2px; width: 13px; height: 13px; border-radius: 50%; background: #fff; }
+  .toggle.on { background: var(--live); }
+  .toggle.on::after { left: 15px; }
+  .ro .edit-only { display: none !important; }
+  @media (max-width: 860px) { .md { grid-template-columns: 1fr; } .md .list { border-right: 0; } }
+</style>
+</head>
+<body>
+<header class="app">
+  <b>BSS Data Setup</b>
+  <nav><a href="#">Home</a><a href="#">Setups</a><a href="#">Plans</a><a href="#">Carriers</a><a href="#">Rules and configs</a><a href="#">Validation rules</a><a href="#">Audit</a></nav>
+  <span class="spacer"></span><span style="color: var(--muted); font-size: 13px">CDM user</span>
+</header>
+
+<div class="mockbar">
+  <span><b>Mock for approval.</b> Six screens instead of 17 sub-tabs; one list with a status (Active, Future, Expired) instead of the "New plan year / Current year" switch.</span>
+  <span class="seg" role="group" aria-label="Show as">
+    <button type="button" class="on" data-mode="edit">Phase 04 (editable)</button><button type="button" data-mode="ro">Rules and configs page (read only)</button>
+  </span>
+</div>
+
+<main id="page">
+  <div class="setup-head">
+    <h1>TN-III · Q1 · plan year 2027</h1>
+    <span class="chip setup">Plan-year setup</span>
+    <span style="color: var(--muted); font-size: 13px">New plan year starts 1 Jan 2027 · today 29 Nov 2026</span>
+  </div>
+  <nav class="phases edit-only" aria-label="Phases">
+    <a href="#">Overview</a><a href="#">Benefit types and carriers</a><a href="#">Plan mapping</a><a href="#" class="on">Plan-year setup</a><a href="#">Validation</a><a href="#">Review</a><a href="#">History</a>
+  </nav>
+
+  <section class="card">
+    <div class="sections" role="tablist" id="tabs"></div>
+    <div id="view"></div>
+  </section>
+</main>
+
+<script>
+const NEW_YEAR = '2027-01-01', TODAY = '2026-11-29', OPEN = '9999-12-31';
+const day = (d) => d === OPEN ? '—' : new Date(d + 'T00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+function status(r) {
+  if (r.end < TODAY) return ['ended', 'Expired'];
+  if (r.eff > TODAY) return ['start', 'Future'];
+  return ['live', 'Active'];
+}
+const chip = (r) => { const [c, t] = status(r); return `<span class="chip ${c}">${t}</span>`; };
+const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (m) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[m]));
+
+// ---------------------------------------------------------------- data (demo data of the app, TN-III Q1)
+const carriers = { 1: 'Kaiser California', 2: 'Kaiser Colorado', 3: 'Kaiser Mid-Atlantic', 4: 'UnitedHealthcare New York', 5: 'UnitedHealthcare New Jersey',
+  6: 'UnitedHealthcare Texas', 7: 'Aetna Texas', 8: 'Aetna Illinois', 9: 'Blue Shield of California', 10: 'Cigna', 11: 'Delta Dental', 12: 'Guardian', 13: 'MetLife', 14: 'VSP', 15: 'EyeMed' };
+const cohorts = [
+  { quarter: 'Q1', eff: '2025-01-01', end: '2025-12-31' },
+  { quarter: 'Q1', eff: '2026-01-01', end: '2026-12-31' },
+];
+const ruleSets = [{ id: 1, name: 'Exchange rules', quarter: 'Q1', eff: '2025-01-01', end: OPEN,
+  flags: [
+    ['ALLOW_DEPENDENT_PLANS', true, 'Dependent plans can be offered', '2025-01-01', OPEN],
+    ['REQUIRE_MEDICAL', true, 'A medical plan is required', '2025-01-01', OPEN],
+    ['ALLOW_HSA_PLANS', true, 'HSA-qualified plans can be offered', '2025-01-01', OPEN],
+    ['ALLOW_MULTIPLE_MED_CARRIERS', true, 'Clients can offer medical plans of more than one carrier', '2025-01-01', OPEN],
+    ['ALLOW_DENTAL_WITHOUT_MEDICAL', false, 'Dental can be offered without medical', '2025-01-01', OPEN],
+    ['ALLOW_VISION_WITHOUT_MEDICAL', false, 'Vision can be offered without medical', '2025-01-01', OPEN],
+    ['ALLOW_PLAN_DESELECTION', true, 'Clients can deselect plans of a bundle', '2025-01-01', OPEN],
+    ['REQUIRE_LTD', true, 'Long-term disability is required', '2025-01-01', '2025-12-31'],
+    ['REQUIRE_LTD', false, 'Long-term disability is required', '2026-01-01', OPEN],
+    ['OFFER_VOLUNTARY_BENEFITS', true, 'Voluntary plan types are offered', '2026-01-01', OPEN],
+  ].map(([key, value, description, eff, end]) => ({ key, value, description, eff, end })),
+  configs: [
+    ['MAX_EMPLOYEES', '100', 'Largest group size', '2025-01-01', OPEN],
+    ['MIN_EMPLOYEES', '2', 'Smallest group size', '2025-01-01', OPEN],
+    ['MIN_PARTICIPATION_PERCENT', '70', 'Minimum medical participation', '2025-01-01', OPEN],
+    ['MIN_EMPLOYER_CONTRIBUTION_PERCENT', '50', 'Minimum employer contribution to employee medical', '2025-01-01', OPEN],
+    ['MAX_MED_PLANS_PER_CLIENT', '6', 'Most medical plans a client can offer', '2025-01-01', OPEN],
+    ['MAX_DEN_PLANS_PER_CLIENT', '3', 'Most dental plans a client can offer', '2025-01-01', OPEN],
+    ['WAITING_PERIOD_MAX_DAYS', '90', 'Longest benefits waiting period', '2025-01-01', OPEN],
+    ['ACA_FPL_AMOUNT', '15060', 'ACA federal poverty level', '2025-01-01', '2025-12-31'],
+    ['ACA_FPL_AMOUNT', '15650', 'ACA federal poverty level', '2026-01-01', OPEN],
+  ].map(([key, value, description, eff, end]) => ({ key, value, description, eff, end })) }];
+const carrierRules = [
+  [1, 1, 'MED', 'Kaiser California MED plans offered only for employees in CA', 'CA_ONLY', false, false, 'CA', [9]],
+  [2, 2, 'MED', 'Kaiser Colorado MED plans offered only for employees in CO', 'CO_ONLY', false, false, 'CO', [10]],
+  [3, 3, 'MED', 'Kaiser Mid-Atlantic MED plans offered only for employees in MD, VA', 'MD_VA_ONLY', false, false, 'MD', [10]],
+  [4, 4, 'MED', 'UnitedHealthcare New York MED plans offered only for employees in NY', 'NY_ONLY', true, true, 'NY', []],
+  [5, 5, 'MED', 'UnitedHealthcare New Jersey MED plans offered only for employees in NJ', 'NJ_ONLY', true, true, 'NJ', []],
+  [6, 6, 'MED', 'UnitedHealthcare Texas MED plans offered only for employees in TX', 'TX_ONLY', true, false, 'TX', [7]],
+  [7, 7, 'MED', 'Aetna Texas MED plans offered only for employees in TX', 'TX_ONLY', true, true, 'TX', []],
+  [8, 8, 'MED', 'Aetna Illinois MED plans offered only for employees in IL', 'IL_ONLY', true, true, 'IL', []],
+  [9, 9, 'MED', 'Blue Shield of California MED plans offered only for employees in CA', 'CA_ONLY', true, true, 'CA', []],
+  [10, 10, 'MED', 'Cigna MED plans offered in every state it serves', '', true, true, 'CT', []],
+  [11, 11, 'DEN', 'Delta Dental DEN plans offered in every state it serves', '', true, true, 'CA', []],
+  [12, 12, 'DEN', 'Guardian DEN plans offered in every state it serves', '', true, false, 'NY', [11]],
+  [13, 13, 'DEN', 'MetLife DEN plans offered in every state it serves', '', true, false, 'NY', [11]],
+  [14, 13, 'LIFE', 'MetLife LIFE plans offered in every state it serves', '', true, true, 'NY', []],
+  [15, 13, 'LTD', 'MetLife LTD plans offered in every state it serves', '', false, false, 'NY', []],
+  [16, 13, 'STD', 'MetLife STD plans offered in every state it serves', '', true, false, 'NY', []],
+  [17, 14, 'VIS', 'VSP VIS plans offered in every state it serves', '', true, true, 'CA', []],
+  [18, 15, 'VIS', 'EyeMed VIS plans offered in every state it serves', '', true, false, 'OH', [17]],
+].map(([id, carrier, type, rule, restriction, deselect, primary, hq, primaries]) => ({ id, carrier, type, rule, restriction, deselect, primary, hq, primaries, eff: '2025-01-01', end: OPEN }));
+const disabilityOptions = [
+  [1, 'STD 60% and LTD 60%', 'ALL', false, [['STD', 'ML-1054', 'MetLife Short-Term Disability 60%', false, true], ['LTD', 'ML-1057', 'MetLife Long-Term Disability 60%', false, false]]],
+  [2, 'LTD 60% only', 'ALL', false, [['LTD', 'ML-1057', 'MetLife Long-Term Disability 60%', false, true]]],
+  [3, 'STD 66.67% and LTD 60%', 'ALL', false, [['STD', 'ML-1055', 'MetLife Short-Term Disability 66.67%', false, true], ['LTD', 'ML-1057', 'MetLife Long-Term Disability 60%', false, false]]],
+  [4, 'LTD 60% with California state disability', 'CA', false, [['LTD', 'ML-1057', 'MetLife Long-Term Disability 60%', false, true]]],
+  [5, 'STD and LTD with New York DBL', 'NY', false, [['STD', 'ML-1056', 'MetLife Short-Term Disability NY DBL', false, true], ['LTD', 'ML-1057', 'MetLife Long-Term Disability 60%', false, false]]],
+  [6, 'STD and LTD with New Jersey TDI', 'NJ', false, [['STD', 'ML-1054', 'MetLife Short-Term Disability 60%', false, true], ['LTD', 'ML-1057', 'MetLife Long-Term Disability 60%', false, false]]],
+  [7, 'Standalone LTD 50%', 'ALL', true, [['LTD', 'ML-1058', 'MetLife Long-Term Disability 50%', false, true]]],
+  [8, 'LTD 66.67% employee buy-up', 'ALL', false, [['LTD', 'ML-1059', 'MetLife Long-Term Disability 66.67% Buy-Up', true, true]]],
+].map(([id, description, region, standalone, plans]) => ({ id, description, region, standalone, eff: '2025-01-01', end: OPEN,
+  plans: plans.map(([type, code, desc, employeePaid, primary]) => ({ type, code, desc, employeePaid, primary })) }));
+const q1LowPlans = `B-AEIL-HSA-S2000 2026 8 MED|B-AEIL-HSA-S2500 2026 8 MED|B-AEIL-OA-B4500 2025 8 MED|B-AEIL-OA-S1750 2026 8 MED|B-AEIL-OA-S2000 2026 8 MED|B-AEIL-OA-S3000 2025 8 MED|B-AEIL-OA-S3500 2026 8 MED|B-AEIL-OC-B4500 2025 8 MED|B-AEIL-OC-B7000 2025 8 MED|B-AEIL-OC-S3000 2025 8 MED|B-AEIL-SEL-B7000 2025 8 MED|B-AEIL-SEL-S1750 2025 8 MED|B-AEIL-SEL-S2000 2025 8 MED|B-AETX-HSA-B6000 2026 7 MED|B-AETX-HSA-S1750 2025 7 MED|B-AETX-HSA-S3000 2025 7 MED|B-AETX-OA-B4500 2026 7 MED|B-AETX-OC-B4500 2025 7 MED|B-AETX-OC-B5000 2025 7 MED|B-AETX-OC-B6000 2025 7 MED|B-AETX-SEL-B4500 2025 7 MED|B-AETX-SEL-B7000 2025 7 MED|B-AETX-SEL-S1750 2026 7 MED|B-AETX-SEL-S2500 2026 7 MED|B-AETX-SEL-S3000 2025 7 MED|B-BSCA-ACC-B5000 2026 9 MED|B-BSCA-ACC-S2000 2025 9 MED|B-BSCA-ACC-S2500 2025 9 MED|B-BSCA-ACC-S3000 2026 9 MED|B-BSCA-HSA-B5000 2026 9 MED|B-BSCA-HSA-S2000 2026 9 MED|B-BSCA-PPO-B4500 2025 9 MED|B-BSCA-PPO-B6000 2025 9 MED|B-BSCA-PPO-B7000 2025 9 MED|B-BSCA-PPO-S2000 2026 9 MED|B-BSCA-TRIO-S1750 2025 9 MED|B-BSCA-TRIO-S2000 2025 9 MED|B-BSCA-TRIO-S3000 2025 9 MED|B-CIGN-CON-B4500 2025 10 MED|B-CIGN-CON-B5000 2025 10 MED|B-CIGN-CON-S1750 2025 10 MED|B-CIGN-HSA-S1750 2025 10 MED|B-CIGN-LP-S1750 2025 10 MED|B-CIGN-LP-S3000 2025 10 MED|B-CIGN-LP-S3500 2025 10 MED|B-CIGN-OAP-B4500 2025 10 MED|B-CIGN-OAP-B6000 2025 10 MED|B-CIGN-OAP-S1750 2025 10 MED|B-CIGN-OAP-S2500 2025 10 MED|B-CIGN-OAP-S3000 2025 10 MED|B-KPCA-POS-S3000 2025 1 MED|B-DELT-DC-1000 2025 11 DEN|B-DELT-DC-1500 2025 11 DEN|B-DELT-PB-1000 2025 11 DEN|B-DELT-PB-1500 2025 11 DEN|B-DELT-PPP-1000 2025 11 DEN|B-DELT-PPP-1500 2025 11 DEN|B-EYEM-BRT-100 2025 15 VIS|B-EYEM-BRT-130 2025 15 VIS|B-EYEM-INS-100 2025 15 VIS|B-EYEM-INS-130 2025 15 VIS`
+  .split('|').map((s) => { const [code, y, c, type] = s.split(' '); return { code, carrier: +c, type, eff: y + '-01-01', end: OPEN }; });
+const goingAwayOnly = { 'B-BSCA-HSA-S2000': 'BS-1018', 'B-KPCA-POS-S3000': 'KP-1043' };   // scenario BUN-06 for Q1 Low
+const bundles = [
+  { id: 1, name: 'Q1 Low', type: 'STATIC', eff: '2025-01-01', end: OPEN, ruleSet: 'Exchange rules', planCount: 140, plans: q1LowPlans,
+    naics: [], disability: [2, 7], defaults: [['LIFE', 'ML-1053'], ['LTD', 'ML-1058']] },
+  { id: 2, name: 'Q1 Medium', type: 'STATIC', eff: '2025-01-01', end: OPEN, ruleSet: 'Exchange rules', planCount: 141, plans: null,
+    naics: ['541611', '541330', '236220', '561320'], disability: [1, 2, 4, 5, 6], defaults: [['LIFE', 'ML-1051'], ['STD', 'ML-1054'], ['LTD', 'ML-1057']] },
+  { id: 3, name: 'Q1 High', type: 'STATIC', eff: '2025-01-01', end: OPEN, ruleSet: 'Exchange rules', planCount: 89, plans: null,
+    naics: ['541110', '541211', '621111', '523940'], disability: [3, 4, 5, 6, 8], defaults: [['LIFE', 'ML-1052'], ['STD', 'ML-1055'], ['LTD', 'ML-1057']] },
+  { id: 4, name: 'Q1 Custom - Technology', type: 'CUSTOM', eff: '2026-01-01', end: OPEN, ruleSet: 'Exchange rules', planCount: 37, plans: null,
+    naics: ['541511', '541512', '518210', '513210'], disability: [1, 3, 8], defaults: [['LIFE', 'ML-1052'], ['STD', 'ML-1054'], ['LTD', 'ML-1057']] },
+  { id: 5, name: 'TN-III Full Exchange', type: 'FULL_EXCHANGE', eff: '2025-01-01', end: OPEN, ruleSet: 'Exchange rules', planCount: 512, plans: null,
+    naics: [], disability: [1, 2, 3, 4, 5, 6, 7, 8], defaults: [['LIFE', 'ML-1051'], ['STD', 'ML-1054'], ['LTD', 'ML-1057']] },
+];
+const excess = [['XS-LIFE-1X', 'Excess life, 1x salary'], ['XS-LIFE-2X', 'Excess life, 2x salary'], ['XS-ADD-1X', 'Excess AD&D, 1x salary'], ['XS-LTD-BUYUP', 'LTD buy-up to 66.67%']]
+  .map(([code, description]) => ({ code, description, eff: '2025-01-01', end: OPEN }));
+const voluntary = [['ACC', 'Voluntary accident', 1], ['CI', 'Voluntary critical illness', 2], ['HI', 'Voluntary hospital indemnity', 3], ['LIFE', 'Voluntary term life', 4]]
+  .map(([type, description, order]) => ({ type, description, order, eff: '2025-01-01', end: OPEN }));
+
+// ---------------------------------------------------------------- screens
+const TABS = [
+  { key: 'cohorts', title: 'Cohorts', count: () => cohorts.length },
+  { key: 'rules', title: 'Rule sets', count: () => ruleSets.length },
+  { key: 'carrier', title: 'Carrier rules', count: () => carrierRules.length },
+  { key: 'bundles', title: 'Bundles', count: () => bundles.length },
+  { key: 'disability', title: 'Disability options', count: () => disabilityOptions.length },
+  { key: 'supplements', title: 'Supplements', count: () => excess.length + voluntary.length },
+];
+const state = { tab: 'cohorts', filter: 'all', q: '', ruleSet: 1, carrierRule: 4, bundle: 1, disability: 1 };
+
+const FILTERS = [['all', 'All'], ['live', 'Active'], ['start', 'Future'], ['ended', 'Expired']];
+function toolbar(rows, placeholder) {
+  const n = (k) => k === 'all' ? rows.length : rows.filter((r) => status(r)[0] === k).length;
+  return `<div class="toolbar"><input type="search" placeholder="${placeholder}" value="${esc(state.q)}" data-search>
+    ${FILTERS.map(([k, t]) => `<button type="button" class="filter ${state.filter === k ? 'on' : ''}" data-filter="${k}">${t}<span class="c">${n(k)}</span></button>`).join('')}</div>`;
+}
+const keep = (rows, text) => rows.filter((r) => (state.filter === 'all' || status(r)[0] === state.filter) && (!state.q || text(r).toLowerCase().includes(state.q.toLowerCase())));
+function head(title, desc, api, addLabel) {
+  return `<div class="head"><div><h2>${title}</h2><p>${desc}</p><div class="api">${api}</div></div><span class="spacer"></span>
+    ${addLabel ? `<button type="button" class="btn primary edit-only" data-add>${addLabel}</button>` : ''}</div>`;
+}
+const datesCols = '<th>Effective</th><th>Ends</th><th>Status</th>';
+const datesTds = (r) => `<td class="d">${day(r.eff)}</td><td class="d">${day(r.end)}</td><td class="d">${chip(r)}</td>`;
+const rowActions = (r) => status(r)[0] === 'ended' ? '<td class="act"></td>'
+  : `<td class="act"><span class="edit-only"><button type="button" class="btn sm">Change</button>${status(r)[0] === 'start' ? ' <button type="button" class="btn sm danger">Delete</button>' : ' <button type="button" class="btn sm">End</button>'}</span></td>`;
+
+const screens = {
+  cohorts() {
+    const missing = !cohorts.some((c) => c.eff === NEW_YEAR);
+    const rows = keep(cohorts, (r) => r.quarter);
+    return head('Cohorts', 'One row per open-enrollment quarter and plan year. Adding a plan year for a quarter that has none yet creates the cohort too.',
+      'GET · POST · PATCH /v1/cohorts — plan years inside each cohort (was /cohorts and /cohort-plan-years)', 'Add plan year')
+      + (missing ? `<div class="notice warn edit-only"><span><b>COH-02</b> · Cohort Q1 has no plan year from 1 Jan 2027. Rules, bundles, disability and supplements need it.</span><span class="spacer"></span><button type="button" class="btn primary sm" data-add-year>Add plan year 1 Jan 2027 – 31 Dec 2027</button></div>` : '')
+      + toolbar(cohorts, 'Search quarter')
+      + `<div class="table-wrap"><table><thead><tr><th>Quarter</th><th>Plan year</th><th class="num">Rule sets</th><th class="num">Bundles</th>${datesCols}<th></th></tr></thead><tbody>
+      ${rows.map((r) => `<tr class="${status(r)[0] === 'ended' ? 'dim' : ''}"><td><b>${r.quarter}</b></td><td>${r.eff.slice(0, 4)}</td><td class="num">1</td><td class="num">${r.eff >= '2026-01-01' ? 5 : 4}</td>${datesTds(r)}<td class="act">${status(r)[0] === 'start' ? '<span class="edit-only"><button type="button" class="btn sm">Change</button> <button type="button" class="btn sm danger">Delete</button></span>' : ''}</td></tr>`).join('')
+        || '<tr><td colspan="8" class="foot">No rows match.</td></tr>'}</tbody></table></div>`;
+  },
+
+  rules() {
+    const rs = ruleSets.find((r) => r.id === state.ruleSet);
+    const flags = keep(rs.flags, (r) => r.key + ' ' + r.description), configs = keep(rs.configs, (r) => r.key + ' ' + r.description + ' ' + r.value);
+    return head('Rule sets', 'A quarter can have several rule sets (for example exchange rules and custom bundle rules). Open one to see its flags and configs together.',
+      'GET · POST · PATCH /v1/rule-sets — flags and configs inside each rule set (was /rule-sets, /rule-flags, /rule-configs)', 'Add rule set')
+      + `<div class="md"><div class="list">${ruleSets.map((r) => `<div class="item ${r.id === rs.id ? 'on' : ''}" data-pick="ruleSet" data-id="${r.id}"><b>${r.name}</b><span>Cohort ${r.quarter} · ${r.flags.length} flags · ${r.configs.length} configs</span></div>`).join('')}</div>
+      <div class="detail">
+        <div class="facts"><div><span>Rule set</span>${rs.name}</div><div><span>Cohort</span>${rs.quarter}</div><div><span>Effective</span>${day(rs.eff)}</div><div><span>Used by</span>5 bundles</div></div>
+        ${toolbar([...rs.flags, ...rs.configs], 'Search flags and configs')}
+        <div class="part"><h3>Flags <span class="c">${flags.length}</span><span class="spacer"></span><button type="button" class="btn sm edit-only">Add flag</button></h3>
+          <table><thead><tr><th>Flag</th><th>Value</th><th>Description</th>${datesCols}<th></th></tr></thead><tbody>
+          ${flags.map((r) => `<tr class="${status(r)[0] === 'ended' ? 'dim' : ''}"><td class="mono">${r.key}</td><td class="d"><span class="toggle ${r.value ? 'on' : ''}" title="${r.value ? 'Yes' : 'No'}"></span> ${r.value ? 'Yes' : 'No'}</td><td>${esc(r.description)}</td>${datesTds(r)}${rowActions(r)}</tr>`).join('')}</tbody></table></div>
+        <div class="part"><h3>Configs <span class="c">${configs.length}</span><span class="spacer"></span><button type="button" class="btn sm edit-only">Add config</button></h3>
+          <table><thead><tr><th>Config</th><th>Value</th><th>Description</th>${datesCols}<th></th></tr></thead><tbody>
+          ${configs.map((r) => `<tr class="${status(r)[0] === 'ended' ? 'dim' : ''}"><td class="mono">${r.key}</td><td class="mono">${r.value}</td><td>${esc(r.description)}</td>${datesTds(r)}${rowActions(r)}</tr>`).join('')}</tbody></table></div>
+      </div></div>`;
+  },
+
+  carrier() {
+    const rows = keep(carrierRules, (r) => carriers[r.carrier] + ' ' + r.type + ' ' + r.rule + ' ' + r.hq);
+    const sel = carrierRules.find((r) => r.id === state.carrierRule);
+    return head('Carrier rules', 'Where a carrier may be offered, per benefit type. Primary carriers are part of the rule: click a rule to see and change them.',
+      'GET · POST · PATCH /v1/carrier-rules — primary carriers inside each rule (was /carrier-rules and /carrier-rule-primaries)', 'Add carrier rule')
+      + toolbar(carrierRules, 'Search carrier, benefit type, state')
+      + `<div class="table-wrap"><table><thead><tr><th>Carrier</th><th>Type</th><th>Rule</th><th>Restriction</th><th>HQ</th><th>Primary</th><th>Deselect</th><th>Primary carriers</th>${datesCols}<th></th></tr></thead><tbody>
+      ${rows.map((r) => `<tr class="click" data-pick="carrierRule" data-id="${r.id}" style="${r.id === sel.id ? 'background: var(--primary-soft)' : ''}"><td><b>${carriers[r.carrier]}</b></td><td>${r.type}</td><td>${esc(r.rule)}</td><td class="mono">${r.restriction || '—'}</td><td>${r.hq}</td><td>${r.primary ? 'Yes' : 'No'}</td><td>${r.deselect ? 'Yes' : 'No'}</td>
+        <td>${r.primaries.map((p) => `${carriers[carrierRules.find((x) => x.id === p).carrier]} <span class="sub">${carrierRules.find((x) => x.id === p).type}</span>`).join('') || '<span class="sub">none</span>'}</td>${datesTds(r)}${rowActions(r)}</tr>`).join('')}</tbody></table></div>`;
+  },
+
+  bundles() {
+    const b = bundles.find((x) => x.id === state.bundle);
+    const all = b.plans ? b.plans.map((p) => goingAwayOnly[p.code] ? { ...p, end: '2026-12-31' } : p) : [];
+    const plans = keep(all, (p) => p.code + ' ' + carriers[p.carrier] + ' ' + p.type);
+    const types = { STATIC: 'Static', CUSTOM: 'Custom', FULL_EXCHANGE: 'Full exchange' };
+    return head('Bundles', 'Everything a bundle offers in the quarter, in one place: its plans, NAICS defaults, disability options and default life and disability plans.',
+      'GET · POST · PATCH /v1/bundles · GET /v1/bundles/{id}/plans (paged) — was /bundles, /cohort-bundles, /bundle-plans, /naics-default-bundles, /bundle-disability-options, /life-disability-default-plans', 'Add bundle')
+      + `<div class="md"><div class="list">${bundles.map((x) => `<div class="item ${x.id === b.id ? 'on' : ''}" data-pick="bundle" data-id="${x.id}"><b>${x.name}</b><span>${types[x.type]} · ${x.planCount} plans · ${status(x)[1]}</span></div>`).join('')}</div>
+      <div class="detail">
+        <div class="facts"><div><span>Bundle</span>${b.name}</div><div><span>Type</span>${types[b.type]}</div><div><span>Cohort</span>Q1</div><div><span>Rule set</span>${b.ruleSet}</div><div><span>Effective</span>${day(b.eff)}</div><div><span>Status</span>${chip(b)}</div></div>
+        ${b.id === 1 ? `<div class="notice info edit-only" style="margin-top: 12px"><span><b>BUN-06 fixed</b> · 2 bundle plans pointed only to plans confirmed as going away (BS-1018, KP-1043). They now end on 31 Dec 2026.</span></div>` : ''}
+        <div class="part"><h3>Plans <span class="c">${b.plans ? `${b.planCount} (first ${b.plans.length} shown in the mock)` : b.planCount}</span><span class="spacer"></span><span class="edit-only"><button type="button" class="btn sm">Upload CSV</button> <button type="button" class="btn sm">Add plan</button></span></h3>
+          ${b.plans ? toolbar(all, 'Search base plan, carrier, benefit type') + `<div class="table-wrap" style="max-height: 300px"><table><thead><tr><th>Base plan</th><th>Carrier</th><th>Type</th>${datesCols}<th></th></tr></thead><tbody>
+            ${plans.map((p) => `<tr class="${status(p)[0] === 'ended' ? 'dim' : ''}"><td class="mono">${p.code}${goingAwayOnly[p.code] ? `<span class="sub">only plan ${goingAwayOnly[p.code]} is going away</span>` : ''}</td><td>${carriers[p.carrier]}</td><td>${p.type}</td>${datesTds(p)}${rowActions(p)}</tr>`).join('')}</tbody></table></div>`
+            : '<div class="foot">The mock lists plans for Q1 Low only.</div>'}</div>
+        <div class="part"><h3>NAICS default <span class="c">${b.naics.length}</span><span class="spacer"></span><button type="button" class="btn sm edit-only">Add NAICS code</button></h3>
+          <div class="foot" style="padding-top: 0">${b.naics.length ? b.naics.map((n) => `<span class="mono" style="margin-right: 14px">${n}</span>`).join('') : 'This bundle is not the default for any NAICS code.'}</div></div>
+        <div class="part"><h3>Disability options <span class="c">${b.disability.length}</span><span class="spacer"></span><button type="button" class="btn sm edit-only">Add option</button></h3>
+          <table><tbody>${b.disability.map((id) => { const d = disabilityOptions.find((x) => x.id === id); return `<tr><td>${d.description}</td><td>${d.region === 'ALL' ? 'All regions' : d.region}</td><td>${day('2025-01-01')}</td><td>${chip({ eff: b.eff, end: OPEN })}</td></tr>`; }).join('')}</tbody></table></div>
+        <div class="part"><h3>Default life and disability plans <span class="c">${b.defaults.length}</span><span class="spacer"></span><button type="button" class="btn sm edit-only">Change defaults</button></h3>
+          <table><tbody>${b.defaults.map(([t, code]) => `<tr><td style="width: 120px">${t}</td><td class="mono">${code}</td><td>${chip({ eff: b.eff, end: OPEN })}</td></tr>`).join('')}</tbody></table></div>
+      </div></div>`;
+  },
+
+  disability() {
+    const d = disabilityOptions.find((x) => x.id === state.disability);
+    return head('Disability options', 'Each option with the plans it is made of. Bundles choose from these options on the Bundles screen.',
+      'GET · POST · PATCH /v1/disability-options — plans inside each option (was /disability-options and /disability-option-plans)', 'Add option')
+      + `<div class="md"><div class="list">${disabilityOptions.map((x) => `<div class="item ${x.id === d.id ? 'on' : ''}" data-pick="disability" data-id="${x.id}"><b>${x.description}</b><span>${x.region === 'ALL' ? 'All regions' : x.region}${x.standalone ? ' · standalone' : ''} · ${x.plans.length} plan${x.plans.length > 1 ? 's' : ''}</span></div>`).join('')}</div>
+      <div class="detail">
+        <div class="facts"><div><span>Option</span>${d.description}</div><div><span>Region</span>${d.region === 'ALL' ? 'All regions' : d.region}</div><div><span>Standalone</span>${d.standalone ? 'Yes' : 'No'}</div><div><span>Effective</span>${day(d.eff)}</div><div><span>Status</span>${chip(d)}</div>
+          <div><span>Offered in</span>${bundles.filter((b) => b.disability.includes(d.id)).map((b) => b.name).join(', ')}</div></div>
+        <div class="part"><h3>Plans <span class="c">${d.plans.length}</span><span class="spacer"></span><button type="button" class="btn sm edit-only">Add plan</button></h3>
+          <table><thead><tr><th>Type</th><th>Plan</th><th>Description</th><th>Primary</th><th>Employee paid</th><th></th></tr></thead><tbody>
+          ${d.plans.map((p) => `<tr><td>${p.type}</td><td class="mono">${p.code}</td><td>${p.desc}</td><td>${p.primary ? 'Yes' : 'No'}</td><td>${p.employeePaid ? 'Yes' : 'No'}</td><td class="act"><span class="edit-only"><button type="button" class="btn sm">Change</button></span></td></tr>`).join('')}</tbody></table></div>
+      </div></div>`;
+  },
+
+  supplements() {
+    const ex = keep(excess, (r) => r.code + ' ' + r.description), vol = keep(voluntary, (r) => r.type + ' ' + r.description);
+    return head('Supplements', 'Excess options and voluntary plan types of the Exchange rules rule set, on one screen.',
+      'GET · POST · PATCH /v1/supplements?kind=EXCESS|VOLUNTARY (was /excess-options and /voluntary-plan-types)', null)
+      + toolbar([...excess, ...voluntary], 'Search code, benefit type, description')
+      + `<div class="part"><h3>Excess options <span class="c">${ex.length}</span><span class="spacer"></span><button type="button" class="btn sm edit-only">Add excess option</button></h3>
+        <table><thead><tr><th>Code</th><th>Description</th>${datesCols}<th></th></tr></thead><tbody>${ex.map((r) => `<tr><td class="mono">${r.code}</td><td>${esc(r.description)}</td>${datesTds(r)}${rowActions(r)}</tr>`).join('')}</tbody></table></div>
+      <div class="part"><h3>Voluntary plan types <span class="c">${vol.length}</span><span class="spacer"></span><button type="button" class="btn sm edit-only">Add plan type</button></h3>
+        <table><thead><tr><th>Order</th><th>Benefit type</th><th>Description</th>${datesCols}<th></th></tr></thead><tbody>${vol.map((r) => `<tr><td>${r.order}</td><td>${r.type}</td><td>${r.description}</td>${datesTds(r)}${rowActions(r)}</tr>`).join('')}</tbody></table></div>
+      <div class="foot">Changing a row that is in effect ends it on 31 Dec 2026 and adds the changed version from 1 Jan 2027 (BR-03).</div>`;
+  },
+};
+
+function render() {
+  document.getElementById('tabs').innerHTML = TABS.map((t) => `<button type="button" role="tab" class="${t.key === state.tab ? 'on' : ''}" aria-selected="${t.key === state.tab}" data-tab="${t.key}">${t.title}<span class="n">${t.count()}</span></button>`).join('');
+  document.getElementById('view').innerHTML = screens[state.tab]();
+}
+document.addEventListener('click', (e) => {
+  const el = e.target.closest('[data-tab],[data-filter],[data-pick],[data-add-year],[data-mode],[data-add]');
+  if (!el) return;
+  if (el.dataset.tab) { state.tab = el.dataset.tab; state.filter = 'all'; state.q = ''; }
+  else if (el.dataset.filter) state.filter = el.dataset.filter;
+  else if (el.dataset.pick) state[el.dataset.pick] = +el.dataset.id;
+  else if (el.hasAttribute('data-add-year') || (el.hasAttribute('data-add') && state.tab === 'cohorts')) { if (!cohorts.some((c) => c.eff === NEW_YEAR)) cohorts.push({ quarter: 'Q1', eff: NEW_YEAR, end: '2027-12-31' }); }
+  else if (el.dataset.mode) {
+    document.querySelectorAll('[data-mode]').forEach((b) => b.classList.toggle('on', b === el));
+    document.getElementById('page').classList.toggle('ro', el.dataset.mode === 'ro');
+  }
+  render();
+});
+document.addEventListener('input', (e) => {
+  if (!e.target.matches('[data-search]')) return;
+  state.q = e.target.value; const pos = e.target.selectionStart; render();
+  const s = document.querySelector('[data-search]'); s.focus(); s.setSelectionRange(pos, pos);
+});
+render();
+</script>
+</body>
+</html>

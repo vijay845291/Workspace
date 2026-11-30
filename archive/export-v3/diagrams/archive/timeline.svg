@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1180" height="430" viewBox="0 0 1180 430"><rect width="100%" height="100%" fill="white"/>
+<text x="590" y="36" font-family="Helvetica, Arial, sans-serif" font-size="20" font-weight="bold" text-anchor="middle">How dates work in a setup (BR-02, BR-03)</text>
+<text x="487.5" y="72" font-family="Helvetica, Arial, sans-serif" font-size="13" text-anchor="middle" fill="#334155">Current plan year</text>
+<text x="922.5" y="72" font-family="Helvetica, Arial, sans-serif" font-size="13" text-anchor="middle" fill="#334155">New plan year (from S)</text>
+<line x1="725" y1="82" x2="725" y2="390" stroke="#111827" stroke-width="2" stroke-dasharray="6,4"/>
+<text x="725" y="410" font-family="Helvetica, Arial, sans-serif" font-size="13" font-weight="bold" text-anchor="middle">S = first day of the new plan year · S − 1 = day before</text>
+<text x="24" y="120" font-family="Helvetica, Arial, sans-serif" font-size="13" font-weight="bold">Continues</text>
+<text x="24" y="137" font-family="Helvetica, Arial, sans-serif" font-size="12" fill="#475569">Bundle “Gold Plus”</text>
+<rect x="252" y="106" width="866" height="30" rx="6" fill="#16A34A" opacity="0.9"/>
+<text x="685" y="126" font-family="Helvetica, Arial, sans-serif" font-size="12.5" fill="white" font-weight="bold" text-anchor="middle" dx="-235">carries on — nothing copied</text>
+<text x="24" y="178" font-family="Helvetica, Arial, sans-serif" font-size="13" font-weight="bold">New</text>
+<text x="24" y="195" font-family="Helvetica, Arial, sans-serif" font-size="12" fill="#475569">New plan P1</text>
+<rect x="727" y="164" width="391" height="30" rx="6" fill="#2F6FED" opacity="0.9"/>
+<text x="922.5" y="184" font-family="Helvetica, Arial, sans-serif" font-size="12.5" fill="white" font-weight="bold" text-anchor="middle">starts on S (inactive until activation)</text>
+<text x="24" y="236" font-family="Helvetica, Arial, sans-serif" font-size="13" font-weight="bold">Going away</text>
+<text x="24" y="253" font-family="Helvetica, Arial, sans-serif" font-size="12" fill="#475569">Plan P3</text>
+<rect x="252" y="222" width="471" height="30" rx="6" fill="#DC2626" opacity="0.9"/>
+<text x="487.5" y="242" font-family="Helvetica, Arial, sans-serif" font-size="12.5" fill="white" font-weight="bold" text-anchor="middle">ends on S − 1</text>
+<text x="24" y="294" font-family="Helvetica, Arial, sans-serif" font-size="13" font-weight="bold">Changed</text>
+<text x="24" y="311" font-family="Helvetica, Arial, sans-serif" font-size="12" fill="#475569">Rule flag “X”</text>
+<rect x="252" y="280" width="471" height="30" rx="6" fill="#94A3B8" opacity="0.9"/>
+<text x="487.5" y="300" font-family="Helvetica, Arial, sans-serif" font-size="12.5" fill="white" font-weight="bold" text-anchor="middle">old value ends S − 1</text>
+<rect x="727" y="280" width="391" height="30" rx="6" fill="#7C3AED" opacity="0.9"/>
+<text x="922.5" y="300" font-family="Helvetica, Arial, sans-serif" font-size="12.5" fill="white" font-weight="bold" text-anchor="middle">new value from S</text>
+<text x="24" y="352" font-family="Helvetica, Arial, sans-serif" font-size="13" font-weight="bold">Renamed</text>
+<text x="24" y="369" font-family="Helvetica, Arial, sans-serif" font-size="12" fill="#475569">Plan KP-1001</text>
+<rect x="252" y="338" width="471" height="30" rx="6" fill="#94A3B8" opacity="0.9"/>
+<text x="487.5" y="358" font-family="Helvetica, Arial, sans-serif" font-size="12.5" fill="white" font-weight="bold" text-anchor="middle">“Kaiser HMO Gold”</text>
+<rect x="727" y="338" width="391" height="30" rx="6" fill="#0891B2" opacity="0.9"/>
+<text x="922.5" y="358" font-family="Helvetica, Arial, sans-serif" font-size="12.5" fill="white" font-weight="bold" text-anchor="middle">“Kaiser Gold HMO 2027”</text>
+</svg>

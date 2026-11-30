@@ -1,0 +1,82 @@
+name: bss
+description: Yearly BSS benefit-plan data setup, moved from a manual engineer-run process to a guided six-phase workflow (BPL → load → foundation → plan mapping → plan-year setup → review → activate).
+legacy:
+  code_path: none            # the legacy process is manual (spreadsheets, code generator, hand-edited SQL); see input/reference
+  database: MySQL (BSS master setup schema v29)
+  schema_source: db/legacy/BSS Master Setup v29.dbml
+
+stack:
+  backend:
+    language: Java 17 (Amazon Corretto)
+    framework: Spring Boot 3.5
+    build: Maven (./mvnw)
+    libraries: [Lombok, JdbcTemplate, Liquibase, ShedLock]
+    package: com.trinet.hw.bss.datasetup
+    repo_name: api-bs-hw-bss-datasetup
+  frontend:
+    framework: Angular 20      # Angular 22 needs a newer Node than the installed 22.16
+    style: signals, standalone components
+    repo_name: ui-hw-bss-datasetup
+  database:
+    target: MySQL 8
+    local: H2 (profile "local")
+
+testing:
+  unit_tests: false            # decision D-17
+  integration_tests: false
+  e2e_check: true
+
+ui:
+  style: light, calm, elegant  # decision D-18
+
+# Coding standards every code task follows. Requirements and design come only from the documents in `paths`.
+standards: coding-standards.md
+
+# Document pattern for the E2E and TDD (templates/trinet, examples in paths.house_style_examples)
+doc_style: trinet
+
+# Where every artifact lives (relative to this folder). Agents look inputs up by key.
+paths:
+  status: STATUS.md
+  questions: questions.md
+  decisions: decisions.md
+  work_orders: work-orders
+  reviews: docs
+  brief: input/brief.md
+  reference: input/reference
+  house_style_examples: input/reference/team-docs
+  diagrams: docs/diagrams
+  prd: docs/source/BSS Data Setup - PRD.docx
+  e2e: docs/source/BSS Data Setup - Complex E2E Solution.docx
+  tdd: docs/source/BSS Data Setup - Technical Design Document (TDD).docx
+  docs_text: docs/text                 # generated Markdown of the Word files (tools/docx_to_md.py)
+  prd_changes: docs/PRD V3 - decisions and changes.md
+  db_model: db/BSS Master Setup v4.dbml
+  db_sql: db/BSS Master Setup v4.sql
+  db_review: docs/BSS Database Review.md
+  db_legacy: db/legacy/BSS Master Setup v29.dbml
+  validation_rules: apps/api-bs-hw-bss-datasetup/src/main/resources/validation/rules.yml
+  mock_bpl: apps/api-bs-hw-bss-datasetup/src/main/resources/mock-bpl
+  backend: apps/api-bs-hw-bss-datasetup
+  frontend: apps/ui-hw-bss-datasetup
+  verification: verification
+
+run:
+  java_home: C:\Users\Test\Downloads\amazon-corretto-17.0.21.1.2-windows-x64-jdk\jdk17.0.21_1
+  backend: ./mvnw -q -o spring-boot:run -Dspring-boot.run.profiles=local   # port 8080
+  frontend: npx ng serve --port 4200                                       # proxies /v1 to 8080
+
+integrations:
+  - name: BPL (Benefit Plan Library)
+    kind: REST
+    spec: unknown — mocked from fixtures in mock-bpl (questions Q-20)
+  - name: Plan mapping service
+    kind: REST
+    spec: unknown (Q-21)
+  - name: Bundle service
+    kind: REST
+    spec: unknown (Q-21)
+
+approvers:
+  business: <SME>
+  technical: Vijay (architect)

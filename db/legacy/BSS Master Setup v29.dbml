@@ -1,0 +1,380 @@
+Table cohort [headerColor: #3498db] {
+  id bigint [pk]
+  open_enrollment_quarter varchar(8) [not null]
+  created_by varchar(25)
+  created_at datetime
+  updated_by varchar(25)
+  updated_at datetime
+}
+
+Table cohort_plan_year [headerColor: #3498db] {
+  id bigint [pk]
+  cohort_id bigint [not null]
+  start_date date [not null]
+  end_date date [not null]
+  created_by varchar(25)
+  created_at datetime
+  updated_by varchar(25)
+  updated_at datetime
+}
+
+Table offering_rule_set [headerColor: #e67e22] {
+  id bigint [pk]
+  cohort_id bigint [not null]
+  effective_date date [not null]
+  end_date date [not null, default: '9999-12-31']
+  created_by varchar(25)
+  created_at datetime
+  updated_by varchar(25)
+  updated_at datetime
+  indexes {
+    (id, cohort_id) [unique]
+  }
+}
+
+Table offering_rule_flag [headerColor: #e67e22] {
+  id bigint [pk]
+  offering_rule_set_id bigint [not null]
+  rule_key varchar(255) [not null]
+  rule_value boolean
+  description varchar(255)
+  effective_date date [not null]
+  end_date date [not null, default: '9999-12-31']
+  created_by varchar(25)
+  created_at datetime
+  updated_by varchar(25)
+  updated_at datetime
+}
+
+Table offering_rule_config [headerColor: #e67e22] {
+  id bigint [pk]
+  offering_rule_set_id bigint [not null]
+  config_key varchar(255) [not null]
+  config_value varchar(255)
+  description varchar(255)
+  effective_date date [not null]
+  end_date date [not null, default: '9999-12-31']
+  created_by varchar(25)
+  created_at datetime
+  updated_by varchar(25)
+  updated_at datetime
+}
+
+Table benefit_supplement_excess_option [headerColor: #e67e22] {
+  id bigint [pk]
+  offering_rule_set_id bigint [not null]
+  option_code varchar(20)
+  excess_option_description varchar(255)
+  effective_date date [not null]
+  end_date date [not null, default: '9999-12-31']
+  created_by varchar(25)
+  created_at datetime
+  updated_by varchar(25)
+  updated_at datetime
+}
+
+Table benefit_supplement_voluntary_plan_type [headerColor: #e67e22] {
+  id bigint [pk]
+  offering_rule_set_id bigint [not null]
+  benefit_type_code varchar(10)
+  description varchar(255)
+  display_order int [not null]
+  effective_date date [not null]
+  end_date date [not null, default: '9999-12-31']
+  created_by varchar(25)
+  created_at datetime
+  updated_by varchar(25)
+  updated_at datetime
+}
+
+Table carrier_rule [headerColor: #e67e22] {
+  id bigint [pk]
+  offering_rule_set_id bigint [not null]
+  offering_carrier_id bigint [not null]
+  benefit_type_code varchar(10) [not null]
+  effective_date date [not null]
+  end_date date [not null, default: '9999-12-31']
+  rule varchar(255)
+  restriction varchar(16)
+  is_plan_deselection_available boolean
+  is_primary_carrier boolean
+  hq_state_code varchar(4)
+  created_by varchar(25)
+  created_at datetime
+  updated_by varchar(25)
+  updated_at datetime
+}
+
+Table carrier_rule_primary [headerColor: #e67e22] {
+  id bigint [pk]
+  carrier_rule_id bigint [not null]
+  primary_carrier_rule_id bigint [not null]
+  effective_date date [not null]
+  end_date date [not null, default: '9999-12-31']
+  created_by varchar(25)
+  created_at datetime
+  updated_by varchar(25)
+  updated_at datetime
+  indexes {
+    (carrier_rule_id, primary_carrier_rule_id, effective_date) [unique]
+  }
+}
+
+Table bundle [headerColor: #27ae60] {
+  id bigint [pk]
+  effective_date date [not null]
+  end_date date [not null, default: '9999-12-31']
+  name varchar(255) [not null]
+  bundle_type varchar(255)
+  created_by varchar(25)
+  created_at datetime
+  updated_by varchar(25)
+  updated_at datetime
+}
+
+Table cohort_bundle [headerColor: #27ae60] {
+  id bigint [pk]
+  cohort_id bigint [not null]
+  offering_rule_set_id bigint [not null]
+  bundle_id bigint [not null]
+  effective_date date [not null]
+  end_date date [not null, default: '9999-12-31']
+  created_by varchar(25)
+  created_at datetime
+  updated_by varchar(25)
+  updated_at datetime
+}
+
+Table bundle_plan [headerColor: #27ae60] {
+  id bigint [pk]
+  bundle_id bigint [not null]
+  offering_carrier_id bigint [not null]
+  base_benefit_plan_code varchar(32) [not null]
+  effective_date date [not null]
+  end_date date [not null, default: '9999-12-31']
+  benefit_type_code varchar(10) [not null]
+  created_by varchar(25)
+  created_at datetime
+  updated_by varchar(25)
+  updated_at datetime
+}
+
+Table bundle_life_disability_default_plan [headerColor: #27ae60] {
+  id bigint [pk]
+  bundle_id bigint [not null]
+  effective_date date [not null]
+  end_date date [not null, default: '9999-12-31']
+  benefit_type_code varchar(10) [not null]
+  offering_benefit_plan_code varchar(24) [not null]
+  created_by varchar(25)
+  created_at datetime
+  updated_by varchar(25)
+  updated_at datetime
+}
+
+Table bundle_disability_option [headerColor: #27ae60] {
+  id bigint [pk]
+  bundle_id bigint [not null]
+  disability_option_id bigint [not null]
+  effective_date date [not null]
+  end_date date [not null, default: '9999-12-31']
+  created_by varchar(25)
+  created_at datetime
+  updated_by varchar(25)
+  updated_at datetime
+  indexes {
+    (bundle_id, disability_option_id, effective_date) [unique]
+  }
+}
+
+Table naics_default_bundle [headerColor: #27ae60] {
+  id bigint [pk]
+  cohort_bundle_id bigint [not null]
+  naics_code varchar(80) [not null]
+  effective_date date [not null]
+  end_date date [not null, default: '9999-12-31']
+  created_by varchar(25)
+  created_at datetime
+  updated_by varchar(25)
+  updated_at datetime
+}
+
+Table disability_option [headerColor: #8e44ad] {
+  id bigint [pk]
+  description varchar(255)
+  effective_date date [not null]
+  end_date date [not null, default: '9999-12-31']
+  region varchar(10)
+  is_standalone boolean
+  offered_group_type_code varchar(10)
+  display_sequence bigint
+  created_by varchar(25)
+  created_at datetime
+  updated_by varchar(25)
+  updated_at datetime
+}
+
+Table disability_option_plan [headerColor: #8e44ad] {
+  id bigint [pk]
+  disability_option_id bigint [not null]
+  benefit_type_code varchar(10) [not null]
+  offering_benefit_plan_code varchar(24) [not null]
+  description varchar(255)
+  short_description varchar(255)
+  is_employee_paid boolean
+  is_primary_plan boolean
+  is_tax_free boolean
+  created_by varchar(25)
+  created_at datetime
+  updated_by varchar(25)
+  updated_at datetime
+}
+
+Table offering_carrier [headerColor: #7f8c8d] {
+  id bigint [pk]
+  name varchar(255) [not null]
+  bpl_carrier varchar(255) [not null]
+  excl_med_plan varchar(4)
+  created_by varchar(25)
+  created_at datetime
+  updated_by varchar(25)
+  updated_at datetime
+}
+
+Table offering_carrier_name [headerColor: #7f8c8d] {
+  offering_carrier_id bigint [not null]
+  effective_date date [not null]
+  end_date date [not null, default: '9999-12-31']
+  name varchar(255) [not null]
+  created_by varchar(25)
+  created_at datetime
+  updated_by varchar(25)
+  updated_at datetime
+  indexes {
+    (offering_carrier_id, effective_date) [pk]
+  }
+}
+
+Table offering_carrier_availability [headerColor: #7f8c8d] {
+  id bigint [pk]
+  offering_carrier_id bigint [not null]
+  postal_code varchar(12) [not null]
+  county varchar(50) [not null]
+  state_code varchar(6) [not null]
+  effective_date date [not null]
+  end_date date [not null, default: '9999-12-31']
+  created_by varchar(25)
+  created_at datetime
+  updated_by varchar(25)
+  updated_at datetime
+}
+
+Table offering_benefit_plan [headerColor: #7f8c8d] {
+  offering_benefit_plan_code varchar(24) [not null]
+  open_enrollment_quarter varchar(8) [not null]
+  effective_date date [not null]
+  end_date date [not null, default: '9999-12-31']
+  name varchar(255) [not null]
+  benefit_type_code varchar(10)
+  associated_offering_benefit_plan_code varchar(24)
+  offering_carrier_id bigint
+  situs varchar(8)
+  plan_category_code varchar(10)
+  is_widely_available boolean
+  is_bundle_exclusive boolean
+  created_by varchar(25)
+  created_at datetime
+  updated_by varchar(25)
+  updated_at datetime
+  indexes {
+    (offering_benefit_plan_code, open_enrollment_quarter) [pk]
+  }
+}
+
+Table offering_benefit_plan_name [headerColor: #7f8c8d] {
+  offering_benefit_plan_code varchar(24) [not null]
+  open_enrollment_quarter varchar(8) [not null]
+  effective_date date [not null]
+  name varchar(255) [not null]
+  created_by varchar(25)
+  created_at datetime
+  updated_by varchar(25)
+  updated_at datetime
+  indexes {
+    (offering_benefit_plan_code, open_enrollment_quarter, effective_date) [pk]
+  }
+}
+
+Table offering_benefit_plan_regions [headerColor: #7f8c8d] {
+  id bigint [pk]
+  offering_benefit_plan_code varchar(24) [not null]
+  region varchar(10) [not null]
+  is_mandatory boolean [not null]
+  sub_region varchar(10)
+  effective_date date [not null]
+  end_date date [not null, default: '9999-12-31']
+  created_by varchar(25)
+  created_at datetime
+  updated_by varchar(25)
+  updated_at datetime
+}
+
+Table offering_base_benefit_plan_mapping [headerColor: #7f8c8d] {
+  base_benefit_plan_code varchar(32) [not null]
+  offering_carrier_id bigint
+  offering_benefit_plan_code varchar(24) [not null]
+  base_plan_description varchar(255)
+  offering_plan_description varchar(255)
+  effective_date date [not null]
+  end_date date [not null, default: '9999-12-31']
+  created_by varchar(25)
+  created_at datetime
+  updated_by varchar(25)
+  updated_at datetime
+  indexes {
+    (base_benefit_plan_code, offering_benefit_plan_code, effective_date) [pk]
+  }
+}
+
+Table benefit_type [headerColor: #16a085] {
+  benefit_type_code varchar(10) [pk]
+  name varchar(100) [not null]
+  display_sequence int
+  created_by varchar(25)
+  created_at datetime
+  updated_by varchar(25)
+  updated_at datetime
+}
+
+Ref: cohort_plan_year.cohort_id > cohort.id
+Ref: offering_rule_set.cohort_id > cohort.id
+Ref: offering_rule_flag.offering_rule_set_id > offering_rule_set.id
+Ref: offering_rule_config.offering_rule_set_id > offering_rule_set.id
+Ref: benefit_supplement_excess_option.offering_rule_set_id > offering_rule_set.id
+Ref: benefit_supplement_voluntary_plan_type.offering_rule_set_id > offering_rule_set.id
+Ref: carrier_rule.offering_rule_set_id > offering_rule_set.id
+Ref: carrier_rule.offering_carrier_id > offering_carrier.id
+Ref: carrier_rule_primary.carrier_rule_id > carrier_rule.id
+Ref: carrier_rule_primary.primary_carrier_rule_id > carrier_rule.id
+Ref: cohort_bundle.cohort_id > cohort.id
+Ref: cohort_bundle.bundle_id > bundle.id
+Ref: cohort_bundle.(offering_rule_set_id, cohort_id) > offering_rule_set.(id, cohort_id)
+Ref: bundle_plan.bundle_id > bundle.id
+Ref: bundle_plan.offering_carrier_id > offering_carrier.id
+Ref: bundle_life_disability_default_plan.bundle_id > bundle.id
+Ref: bundle_disability_option.bundle_id > bundle.id
+Ref: bundle_disability_option.disability_option_id > disability_option.id
+Ref: disability_option_plan.disability_option_id > disability_option.id
+Ref: naics_default_bundle.cohort_bundle_id > cohort_bundle.id
+Ref: offering_carrier_name.offering_carrier_id > offering_carrier.id
+Ref: offering_carrier_availability.offering_carrier_id > offering_carrier.id
+Ref: offering_benefit_plan.offering_carrier_id > offering_carrier.id
+Ref: offering_benefit_plan_name.(offering_benefit_plan_code, open_enrollment_quarter) > offering_benefit_plan.(offering_benefit_plan_code, open_enrollment_quarter)
+Ref: offering_benefit_plan.(associated_offering_benefit_plan_code, open_enrollment_quarter) > offering_benefit_plan.(offering_benefit_plan_code, open_enrollment_quarter)
+Ref: offering_base_benefit_plan_mapping.offering_carrier_id > offering_carrier.id
+Ref: benefit_supplement_voluntary_plan_type.benefit_type_code > benefit_type.benefit_type_code
+Ref: carrier_rule.benefit_type_code > benefit_type.benefit_type_code
+Ref: bundle_plan.benefit_type_code > benefit_type.benefit_type_code
+Ref: bundle_life_disability_default_plan.benefit_type_code > benefit_type.benefit_type_code
+Ref: disability_option_plan.benefit_type_code > benefit_type.benefit_type_code
+Ref: offering_benefit_plan.benefit_type_code > benefit_type.benefit_type_code

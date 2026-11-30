@@ -1,0 +1,211 @@
+{
+  "exchange": "TN-III",
+  "quarter": "Q2",
+  "benefitTypes": [
+    {
+      "code": "MED",
+      "name": "Medical"
+    },
+    {
+      "code": "DEN",
+      "name": "Dental"
+    },
+    {
+      "code": "VIS",
+      "name": "Vision"
+    }
+  ],
+  "carriers": [
+    {
+      "name": "Kaiser Permanente"
+    },
+    {
+      "name": "Aetna"
+    },
+    {
+      "name": "Delta Dental"
+    },
+    {
+      "name": "VSP"
+    }
+  ],
+  "plans": [
+    {
+      "planId": "KP-7001",
+      "planName": "Kaiser Colorado HMO",
+      "benefitTypeCode": "MED",
+      "carrierName": "Kaiser Permanente",
+      "situs": "CO",
+      "planCategoryCode": "HMO",
+      "widelyAvailable": true,
+      "bundleExclusive": false,
+      "basePlanCode": "B-KP-7001",
+      "basePlanDescription": "Kaiser Colorado HMO",
+      "regions": [
+        {
+          "region": "CO",
+          "subRegion": null,
+          "mandatory": true
+        }
+      ]
+    },
+    {
+      "planId": "KP-2001",
+      "planName": "Kaiser Gold HMO 2027",
+      "benefitTypeCode": "MED",
+      "carrierName": "Kaiser Permanente",
+      "situs": "CA",
+      "planCategoryCode": "HMO",
+      "widelyAvailable": true,
+      "bundleExclusive": false,
+      "basePlanCode": "B-KP-1001",
+      "basePlanDescription": "Kaiser Gold HMO 2027",
+      "regions": [
+        {
+          "region": "CA-N",
+          "subRegion": null,
+          "mandatory": true
+        }
+      ]
+    },
+    {
+      "planId": "KP-2101",
+      "planName": "Kaiser HMO Platinum",
+      "benefitTypeCode": "MED",
+      "carrierName": "Kaiser Permanente",
+      "situs": "CA",
+      "planCategoryCode": "HMO",
+      "widelyAvailable": true,
+      "bundleExclusive": false,
+      "basePlanCode": "B-KP-1101",
+      "basePlanDescription": "Kaiser HMO Platinum",
+      "regions": [
+        {
+          "region": "CA-N",
+          "subRegion": "SF",
+          "mandatory": true
+        },
+        {
+          "region": "CA-S",
+          "subRegion": null,
+          "mandatory": false
+        }
+      ]
+    },
+    {
+      "planId": "KP-7101",
+      "planName": "Kaiser Colorado Bronze HMO",
+      "benefitTypeCode": "MED",
+      "carrierName": "Kaiser Permanente",
+      "situs": "CO",
+      "planCategoryCode": "HMO",
+      "widelyAvailable": true,
+      "bundleExclusive": false,
+      "basePlanCode": "B-KP-7101",
+      "basePlanDescription": "Kaiser Colorado Bronze HMO",
+      "regions": [
+        {
+          "region": "CO",
+          "subRegion": null,
+          "mandatory": true
+        }
+      ]
+    },
+    {
+      "planId": "AE-2001",
+      "planName": "Aetna PPO 100",
+      "benefitTypeCode": "MED",
+      "carrierName": "Aetna",
+      "situs": "TX",
+      "planCategoryCode": "PPO",
+      "widelyAvailable": true,
+      "bundleExclusive": false,
+      "basePlanCode": "B-AE-3001",
+      "basePlanDescription": "Aetna PPO 100",
+      "regions": [
+        {
+          "region": "TX",
+          "subRegion": null,
+          "mandatory": true
+        }
+      ]
+    },
+    {
+      "planId": "AE-3201",
+      "planName": "Aetna HSA 3000",
+      "benefitTypeCode": "MED",
+      "carrierName": "Aetna",
+      "situs": "TX",
+      "planCategoryCode": "HSA",
+      "widelyAvailable": true,
+      "bundleExclusive": false,
+      "basePlanCode": "B-AE-3201",
+      "basePlanDescription": "Aetna HSA 3000",
+      "regions": [
+        {
+          "region": "TX",
+          "subRegion": null,
+          "mandatory": true
+        }
+      ]
+    },
+    {
+      "planId": "AE-3202",
+      "planName": "Aetna HSA 3000 Dependent",
+      "benefitTypeCode": "MED",
+      "carrierName": "Aetna",
+      "situs": "TX",
+      "planCategoryCode": "DEP",
+      "widelyAvailable": true,
+      "bundleExclusive": false,
+      "associatedPlanId": "AE-3201",
+      "basePlanCode": "B-AE-3202",
+      "basePlanDescription": "Aetna HSA 3000 Dependent",
+      "regions": [
+        {
+          "region": "TX",
+          "subRegion": null,
+          "mandatory": true
+        }
+      ]
+    },
+    {
+      "planId": "DD-2001",
+      "planName": "Delta Dental Select",
+      "benefitTypeCode": "DEN",
+      "carrierName": "Delta Dental",
+      "situs": "TX",
+      "planCategoryCode": "DPPO",
+      "widelyAvailable": true,
+      "bundleExclusive": false,
+      "basePlanCode": "B-DD-4001",
+      "basePlanDescription": "Delta Dental Select",
+      "regions": [
+        {
+          "region": "TX",
+          "subRegion": null,
+          "mandatory": true
+        }
+      ]
+    },
+    {
+      "planId": "VS-2001",
+      "planName": "VSP Vision Basic",
+      "benefitTypeCode": "VIS",
+      "carrierName": "VSP",
+      "situs": "TX",
+      "planCategoryCode": "VIS",
+      "widelyAvailable": true,
+      "bundleExclusive": false,
+      "basePlanCode": "B-VS-5001",
+      "basePlanDescription": "VSP Vision Basic",
+      "regions": [
+        {
+          "region": "TX",
+          "subRegion": null,
+          "mandatory": true
+        }
+      ]
+    }
+  ]
+}

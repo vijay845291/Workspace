@@ -1,0 +1,83 @@
+// Data model of the setup workflow and the plan tables it touches (TDD 8.1.1)
+digraph ER {
+  graph [rankdir=LR, fontname="Helvetica", nodesep=0.4, ranksep=0.7, pad=0.3,
+         labelloc=t, label=<<FONT POINT-SIZE="18"><B>Setup data model — additions and key relationships</B></FONT><BR/><FONT POINT-SIZE="11">Blue = new · green = new column on an existing table · grey = existing</FONT><BR/> >];
+  node [shape=plain, fontname="Helvetica", fontsize=10];
+  edge [fontname="Helvetica", fontsize=9, color="#475569", arrowhead=crow, arrowtail=none];
+
+  rw [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="4" COLOR="#2F6FED" BGCOLOR="white">
+    <TR><TD BGCOLOR="#2F6FED"><FONT COLOR="white"><B>renewal_window</B></FONT></TD></TR>
+    <TR><TD ALIGN="LEFT">id · exchange_code · open_enrollment_quarter</TD></TR>
+    <TR><TD ALIGN="LEFT">plan_year · open_date · close_date</TD></TR></TABLE>>];
+  sr [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="4" COLOR="#2F6FED" BGCOLOR="white">
+    <TR><TD BGCOLOR="#2F6FED"><FONT COLOR="white"><B>setup_request</B></FONT></TD></TR>
+    <TR><TD ALIGN="LEFT">id · renewal_window_id · scope</TD></TR>
+    <TR><TD ALIGN="LEFT">plan_year_start_date (S) · plan_year_end_date</TD></TR>
+    <TR><TD ALIGN="LEFT">status · current_phase · attempt_no</TD></TR>
+    <TR><TD ALIGN="LEFT">bpl_payload_sha256 / location</TD></TR>
+    <TR><TD ALIGN="LEFT">going_away_plans (JSON)</TD></TR>
+    <TR><TD ALIGN="LEFT">approved_by · approved_fingerprint</TD></TR>
+    <TR><TD ALIGN="LEFT" BGCOLOR="#FEF3C7"><B>activated_at</B> (activation gate)</TD></TR>
+    <TR><TD ALIGN="LEFT">validation_report · reconciliation_report</TD></TR>
+    <TR><TD ALIGN="LEFT">open_key UNIQUE (scope unless CANCELLED)</TD></TR></TABLE>>];
+  al [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="4" COLOR="#2F6FED" BGCOLOR="white">
+    <TR><TD BGCOLOR="#2F6FED"><FONT COLOR="white"><B>audit_log</B> (insert-only)</FONT></TD></TR>
+    <TR><TD ALIGN="LEFT">setup_request_id · entity_table · entity_key</TD></TR>
+    <TR><TD ALIGN="LEFT">action · old_value · new_value</TD></TR>
+    <TR><TD ALIGN="LEFT">actor · actor_role · acted_at</TD></TR></TABLE>>];
+  obp [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="4" COLOR="#64748B" BGCOLOR="white">
+    <TR><TD BGCOLOR="#64748B"><FONT COLOR="white"><B>offering_benefit_plan</B></FONT></TD></TR>
+    <TR><TD ALIGN="LEFT">PK plan_code + open_enrollment_quarter</TD></TR>
+    <TR><TD ALIGN="LEFT">effective_date · end_date · name</TD></TR>
+    <TR><TD ALIGN="LEFT">benefit_type_code · offering_carrier_id</TD></TR>
+    <TR><TD ALIGN="LEFT" BGCOLOR="#DCFCE7"><B>setup_request_id</B> (new)</TD></TR></TABLE>>];
+  name [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="4" COLOR="#64748B" BGCOLOR="white">
+    <TR><TD BGCOLOR="#64748B"><FONT COLOR="white"><B>offering_benefit_plan_name</B></FONT></TD></TR>
+    <TR><TD ALIGN="LEFT">plan_code · quarter · effective_date · name</TD></TR></TABLE>>];
+  reg [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="4" COLOR="#64748B" BGCOLOR="white">
+    <TR><TD BGCOLOR="#64748B"><FONT COLOR="white"><B>offering_benefit_plan_regions</B></FONT></TD></TR>
+    <TR><TD ALIGN="LEFT">plan_code · region · effective_date</TD></TR></TABLE>>];
+  base [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="4" COLOR="#64748B" BGCOLOR="white">
+    <TR><TD BGCOLOR="#64748B"><FONT COLOR="white"><B>offering_base_benefit_plan_mapping</B></FONT></TD></TR>
+    <TR><TD ALIGN="LEFT">base_plan_code · plan_code · carrier · effective_date</TD></TR></TABLE>>];
+  oc [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="4" COLOR="#64748B" BGCOLOR="white">
+    <TR><TD BGCOLOR="#64748B"><FONT COLOR="white"><B>offering_carrier</B></FONT></TD></TR>
+    <TR><TD ALIGN="LEFT">id · name · <B>bpl_carrier</B></TD></TR></TABLE>>];
+  bt [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="4" COLOR="#64748B" BGCOLOR="white">
+    <TR><TD BGCOLOR="#64748B"><FONT COLOR="white"><B>benefit_type</B></FONT></TD></TR>
+    <TR><TD ALIGN="LEFT">benefit_type_code · name</TD></TR>
+    <TR><TD ALIGN="LEFT" BGCOLOR="#DCFCE7"><B>mapped_benefit_type_code</B> (new, self-FK)</TD></TR></TABLE>>];
+  view [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="4" COLOR="#D97706" BGCOLOR="#FFFBEB">
+    <TR><TD BGCOLOR="#D97706"><FONT COLOR="white"><B>v_offering_benefit_plan_active</B> (view)</FONT></TD></TR>
+    <TR><TD ALIGN="LEFT">setup_request_id IS NULL</TD></TR>
+    <TR><TD ALIGN="LEFT">OR setup_request.activated_at IS NOT NULL</TD></TR>
+    <TR><TD ALIGN="LEFT"><I>only plan source for consumers</I></TD></TR></TABLE>>];
+  cfg [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="4" COLOR="#64748B" BGCOLOR="#F8FAFC">
+    <TR><TD BGCOLOR="#94A3B8"><FONT COLOR="white"><B>Plan-year configuration</B> (effective-dated)</FONT></TD></TR>
+    <TR><TD ALIGN="LEFT">cohort_plan_year · rule sets · flags · configs</TD></TR>
+    <TR><TD ALIGN="LEFT">carrier rules · bundles · bundle_plan · NAICS</TD></TR>
+    <TR><TD ALIGN="LEFT">life &amp; disability · excess · voluntary</TD></TR>
+    <TR><TD ALIGN="LEFT"><I>no setup_request_id — change rule from S</I></TD></TR></TABLE>>];
+
+  rw -> sr [label="1 : n"];
+  sr -> al [label="1 : n"];
+  sr -> obp [label="1 : n  creates"];
+  obp -> name [label="children"];
+  obp -> reg;
+  obp -> base;
+  oc -> obp [label="carrier"];
+  bt -> obp [label="benefit type"];
+  obp -> view [arrowhead=normal, style=dashed, label="filtered by"];
+  sr -> view [arrowhead=normal, style=dashed];
+  cfg -> base [arrowhead=normal, style=dotted, label="bundle_plan → base plan"];
+  note [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="5" COLOR="#D97706" BGCOLOR="#FFFBEB">
+    <TR><TD ALIGN="LEFT"><B>How the data model is used</B></TD></TR>
+    <TR><TD ALIGN="LEFT"><B>Load</B>: INSERT new plans with setup_request_id = R (+ children from S) → not in the view</TD></TR>
+    <TR><TD ALIGN="LEFT"><B>Activate</B>: UPDATE plans SET end_date = S − 1 (confirmed going-away);</TD></TR>
+    <TR><TD ALIGN="LEFT">UPDATE setup_request SET activated_at = now() WHERE id = R</TD></TR>
+    <TR><TD ALIGN="LEFT">→ all of R's plans enter the view at once</TD></TR>
+    <TR><TD ALIGN="LEFT"><B>Cancel / E1 retry</B>: DELETE children, then plans WHERE setup_request_id = R</TD></TR>
+    <TR><TD ALIGN="LEFT"><B>Config change</B>: end the row on S − 1 and INSERT the new version from S (never update in place)</TD></TR></TABLE>>];
+  { rank=same; view; note; }
+  view -> note [style=dotted, arrowhead=none];
+}

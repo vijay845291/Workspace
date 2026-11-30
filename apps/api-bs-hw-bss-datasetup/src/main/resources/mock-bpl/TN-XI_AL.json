@@ -1,0 +1,206 @@
+{
+  "exchange": "TN-XI",
+  "quarter": "AL",
+  "benefitTypes": [
+    {
+      "code": "MED",
+      "name": "Medical"
+    },
+    {
+      "code": "DEN",
+      "name": "Dental"
+    },
+    {
+      "code": "VIS",
+      "name": "Vision"
+    },
+    {
+      "code": "LTD",
+      "name": "Long-Term Disability"
+    }
+  ],
+  "carriers": [
+    {
+      "name": "Aetna"
+    },
+    {
+      "name": "Kaiser Permanente"
+    },
+    {
+      "name": "MetLife"
+    },
+    {
+      "name": "VSP"
+    }
+  ],
+  "plans": [
+    {
+      "planId": "AE-3501",
+      "planName": "Aetna Open Access Managed Choice",
+      "benefitTypeCode": "MED",
+      "carrierName": "Aetna",
+      "situs": "IL",
+      "planCategoryCode": "PPO",
+      "widelyAvailable": true,
+      "bundleExclusive": false,
+      "basePlanCode": "B-AE-3501",
+      "basePlanDescription": "Aetna Open Access Managed Choice",
+      "regions": [
+        {
+          "region": "IL",
+          "subRegion": null,
+          "mandatory": true
+        },
+        {
+          "region": "WI",
+          "subRegion": null,
+          "mandatory": false
+        }
+      ]
+    },
+    {
+      "planId": "AE-3502",
+      "planName": "Aetna HSA 2500",
+      "benefitTypeCode": "MED",
+      "carrierName": "Aetna",
+      "situs": "IL",
+      "planCategoryCode": "HSA",
+      "widelyAvailable": true,
+      "bundleExclusive": false,
+      "basePlanCode": "B-AE-3502",
+      "basePlanDescription": "Aetna HSA 2500",
+      "regions": [
+        {
+          "region": "IL",
+          "subRegion": null,
+          "mandatory": true
+        }
+      ]
+    },
+    {
+      "planId": "AE-3503",
+      "planName": "Aetna HSA 2500 Dependent",
+      "benefitTypeCode": "MED",
+      "carrierName": "Aetna",
+      "situs": "IL",
+      "planCategoryCode": "DEP",
+      "widelyAvailable": true,
+      "bundleExclusive": false,
+      "associatedPlanId": "AE-3502",
+      "basePlanCode": "B-AE-3503",
+      "basePlanDescription": "Aetna HSA 2500 Dependent",
+      "regions": [
+        {
+          "region": "IL",
+          "subRegion": null,
+          "mandatory": true
+        }
+      ]
+    },
+    {
+      "planId": "AE-9001",
+      "planName": "Aetna PPO 100",
+      "benefitTypeCode": "MED",
+      "carrierName": "Aetna",
+      "situs": "TX",
+      "planCategoryCode": "PPO",
+      "widelyAvailable": true,
+      "bundleExclusive": false,
+      "basePlanCode": "B-AE-3001",
+      "basePlanDescription": "Aetna PPO 100",
+      "regions": [
+        {
+          "region": "TX",
+          "subRegion": null,
+          "mandatory": true
+        }
+      ]
+    },
+    {
+      "planId": "KP-9102",
+      "planName": "Kaiser Nevada HMO",
+      "benefitTypeCode": "MED",
+      "carrierName": "Kaiser Permanente",
+      "situs": "NV",
+      "planCategoryCode": "HMO",
+      "widelyAvailable": true,
+      "bundleExclusive": false,
+      "basePlanCode": "B-KP-1102",
+      "basePlanDescription": "Kaiser Nevada HMO",
+      "regions": [
+        {
+          "region": "NV",
+          "subRegion": null,
+          "mandatory": true
+        }
+      ]
+    },
+    {
+      "planId": "ML-4401",
+      "planName": "MetLife PDP Plus Dental",
+      "benefitTypeCode": "DEN",
+      "carrierName": "MetLife",
+      "situs": "IL",
+      "planCategoryCode": "DPPO",
+      "widelyAvailable": true,
+      "bundleExclusive": false,
+      "basePlanCode": "B-ML-4401",
+      "basePlanDescription": "MetLife PDP Plus Dental",
+      "regions": [
+        {
+          "region": "IL",
+          "subRegion": null,
+          "mandatory": true
+        },
+        {
+          "region": "TX",
+          "subRegion": null,
+          "mandatory": false
+        }
+      ]
+    },
+    {
+      "planId": "VS-9001",
+      "planName": "VSP Vision Basic",
+      "benefitTypeCode": "VIS",
+      "carrierName": "VSP",
+      "situs": "TX",
+      "planCategoryCode": "VIS",
+      "widelyAvailable": true,
+      "bundleExclusive": false,
+      "basePlanCode": "B-VS-5001",
+      "basePlanDescription": "VSP Vision Basic",
+      "regions": [
+        {
+          "region": "TX",
+          "subRegion": null,
+          "mandatory": true
+        },
+        {
+          "region": "IL",
+          "subRegion": null,
+          "mandatory": false
+        }
+      ]
+    },
+    {
+      "planId": "ML-9301",
+      "planName": "MetLife Long-Term Disability 50%",
+      "benefitTypeCode": "LTD",
+      "carrierName": "MetLife",
+      "situs": "IL",
+      "planCategoryCode": "LTD",
+      "widelyAvailable": false,
+      "bundleExclusive": false,
+      "basePlanCode": "B-ML-9301",
+      "basePlanDescription": "MetLife Long-Term Disability 50%",
+      "regions": [
+        {
+          "region": "IL",
+          "subRegion": null,
+          "mandatory": true
+        }
+      ]
+    }
+  ]
+}

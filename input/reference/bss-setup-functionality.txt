@@ -1,0 +1,235 @@
+# BSS Setup: Functionality and Steps
+
+This document describes the BSS Setup prototype in [UI6.html](./UI6.html). It covers every screen, the order of the steps, the rules behind each screen, and the open decisions. The screen order matches the navigation in the prototype.
+
+Sources: the BSS Master Setup DDL (`DB/BSS Master Setup Final.sql`), the recorded transcript (`DB/Transcript.txt`), the PRD V2, and the process diagram `reports/Designer (1).png`.
+
+---
+
+## 1. Overview
+
+BSS Setup loads one open-enrollment quarter of benefit plans from BPL (the benefit plan library) into the BSS tables. The setup has four parts:
+
+1. **Reference data:** renewal windows, benefit types, offering carriers, and carrier names and zips.
+2. **BPL pull and staging:** a setup request calls BPL, validates the response, and stages Draft records.
+3. **Configuration:** plans, base plan mapping, cohorts, rules, bundles, life and disability defaults, excess options, and voluntary types.
+4. **Review, activation, and load:** categorise the Draft plans, approve them, activate the set, reconcile, and handle failures.
+
+BPL carriers are company-level. Offering carriers are region-level (for example, Kaiser California). One BPL carrier maps to several offering carriers, so carrier mapping is a separate step.
+
+Each row in the prototype maps to one table in the DDL. The few controls with no table (the renewal window and the request record) are labelled as prototype controls.
+
+---
+
+## 2. Roles
+
+| Role | Typical use | Notes |
+|---|---|---|
+| Admin | Full access, including retry | Default role in the prototype |
+| Config owner | Edits configuration screens | Cannot approve or retry |
+| CDM reviewer | Read-only on forms, reviews Draft | Approves nothing in the prototype |
+| Viewer | Read-only | |
+
+Every create, edit, delete, and status change is written to the audit log with the acting role. The role is switched at the top right of the prototype.
+
+Open item: PRD section 3 says "Admin and authorised business users" can create a setup, but AC-38 says a user who has only one of create, approve, or retry cannot do the other two. The prototype follows AC-38, so business users cannot create setups. This must be confirmed before build.
+
+---
+
+## 3. Start here
+
+| Screen | Purpose |
+|---|---|
+| Process flow | The phases, steps, and gates in one view, with a checklist that shows which steps have records. |
+| Roles and access | The permission matrix for each action by role. |
+
+---
+
+## 4. Step-by-step
+
+### Step 0 · Before the BPL call
+
+**0.1 Renewal window** (prototype control, not in the DDL)
+- Fields: exchange, quarter, plan year, window opens, window closes.
+- Rules: the window is per exchange, quarter, and plan year. A setup request can be created only while today is inside the window. The window state (Open, Opens later, Closed) is shown as a pill.
+- Changes are audited with old and new values.
+
+**0.2 Create setup request** (prototype control)
+- Fields: exchange, OE quarter, scope, and the effective date.
+- Gates: the renewal window must be open. There is no reference-data gate, because offering carriers are not a prerequisite for creating a request (the user's decision).
+- A request starts in status **Pending**.
+
+**0.3 BPL pull and staging** (scheduler)
+- Works one request at a time under a single run lock. The lock shows as held or free.
+- Flow: Pending → In progress (lock taken) → BPL response validated → staged as Draft records → Draft checks → Awaiting approval.
+- Draft checks include "Benefit type exists in BSS". A BPL benefit type that is missing from the benefit type table fails this check, and the fix is Step 1.1.
+- Failure modes (timeout, HTTP 503, missing benefit type, duplicate plan ID) go to **Loop A**. Loop A writes zero Draft records. An admin retry returns the request to Pending, and a retry is available after a set time.
+- Failed Draft checks go to **Loop B**: the request stays in review until the issue is fixed.
+
+Open item: `Designer (1).png` shows benefit types before the BPL pull (Phase 00, "New benefit type? Create or Reuse"). The prototype uses the after-only order from Step 1.1 instead. This needs a decision before the diagram and this document are treated as final.
+
+### Step 1 · Benefit types after BPL
+
+**1.1 Benefit types** (`benefit_type`)
+- Fields: benefit type code, name, display sequence.
+- Shows a comparison panel: the benefit types in the latest BPL response, each marked "In BSS table" or "New from BPL".
+- Purpose: after the BPL call, create any benefit type that BSS does not yet have, or reuse an existing one.
+- Matching is by identical code only. A BPL-to-BSS code mapping is not modelled.
+- Plans, rules, and bundle plans all reference benefit types, so this step must be complete before Step 3.
+
+### Step 2 · Carriers
+
+**Offering carriers** (`offering_carrier`)
+- One combined form: offering carrier name, BPL carrier (picked from the BPL carrier list, read-only from BPL), and the optional legacy field "excludes medical plan".
+- Below the form: a CSV upload card for zip availability. Adds only. Rows already present are skipped.
+- Names must be unique.
+
+**BPL carriers to offering carriers** (carrier map)
+- Lists each BPL carrier and the offering carriers it maps to (for example, Kaiser Permanente → its regional offering carriers).
+- Used by Step 3 to place each BPL plan under the correct offering carrier.
+
+Carrier name history (`offering_carrier_name`) exists in the DDL. It has no nav entry in the prototype yet. The going-away fallback date is not applied on approval.
+
+### Step 3 · Plans
+
+**Offering benefit plans** (`offering_benefit_plan`)
+- One combined form. Fields: plan code, OE quarter, plan name, benefit type, offering carrier (empty until assigned), associated plan code, situs, plan category code, widely available, bundle exclusive, effective and end dates.
+- Optional region group inside the same form: region, mandatory flag, sub-region. Saving with a region also creates a row in `offering_benefit_plan_regions`.
+- Below the form: a list of plans. Manual rows are for correction only. The scheduler creates New plans after approval.
+
+**BPL plans to offering carriers** (plan map)
+- Shows how many BPL plans are mapped, for example "3 of 6 mapped".
+- Each BPL plan is placed under an offering carrier. The carrier comes from the carrier map in Step 2.
+
+Plan name history (`offering_benefit_plan_name`) has its own entity with effective date and name. A BPL name change is not applied automatically (PRD 7.6 keeps continuing plans untouched).
+
+### Step 4 · Base plan mapping
+
+**Base to regional plan mapping** (`offering_base_benefit_plan_mapping`)
+- Maps each BPL base plan to its offering plan and offering carrier for the quarter.
+- Created by activation for each New plan. Manual rows are for correction.
+
+### Step 6 · Cohorts and rules
+
+Step 5 was removed when its content was merged into Step 6. The step numbers were kept, so the nav has no Step 5.
+
+**Cohorts and plan years** (`cohort`, `cohort_plan_year`)
+- One combined form: open-enrollment quarter, start date, end date. Saving writes one row to `cohort` and one to `cohort_plan_year`.
+- The scheduler uses the start date for New plans and the end date for Going-away plans.
+- Requires base plan mappings to exist.
+- Known gap: deleting a plan year does not delete its cohort, so orphan cohorts can remain.
+
+**Rules** (`offering_rule_set`, `offering_rule_flag`, `offering_rule_config`)
+- One combined form: cohort, effective and end dates, plus an optional flag group (rule key, value, description) and an optional config group (config key, value, description).
+- Each rule set needs a cohort. Flags and configs are list-only below the form, with Delete.
+
+**Carrier rules** (`carrier_rule`, `carrier_rule_primary`)
+- Rules per offering carrier and benefit type within a rule set. Fields include rule, restriction (up to 16 characters), plan deselection available, primary carrier, and HQ state code.
+- Primary carrier links (`carrier_rule_primary`) link a carrier rule to its primary carrier rule.
+- Open item: this page still has two separate forms (the carrier rule and the primary link). The user has not asked to merge them.
+
+### Step 7 · Bundles
+
+A bundle is the container for full exchange plans, custom bundle plans, and static bundle plans. Each type can carry different rules within a quarter.
+
+**Bundles** (`bundle`)
+- Fields: bundle name (unique), bundle type, description, effective and end dates.
+
+**Cohort bundles** (`cohort_bundle`)
+- Ties a cohort, its rule set, and a bundle together.
+- Prior-year cohort bundles can be carried forward to the new cohort (the "Carry forward" card).
+
+**Bundle plan assignment** (`bundle_plan`)
+- Day-to-day assignment of plans to bundles. Has search, a paged list, a "bundle only" filter, and CSV upload.
+- Locked while the scheduler is running.
+
+**NAICS default bundles** (`naics_default_bundle`)
+- Default cohort bundle for each NAICS code.
+
+Note: an earlier "Bundle plans (table)" screen was removed from the nav because it duplicated Bundle plan assignment. The `bundlePlans` entity remains in the prototype for correction, and the page is not in the nav.
+
+### Step 8 · Life and disability
+
+**Disability options and option plans** (`disability_option`, `disability_option_plan`)
+- Disability options have a region, a standalone flag, an offered group type code, and a display sequence.
+- Option plans list the offering plans that make up each option. This table has no effective dates in the model.
+
+**Bundle disability options** (`bundle_disability_option`)
+- Which disability options each bundle offers.
+
+**Life and disability defaults** (`bundle_life_disability_default_plan`)
+- Default offering plan per bundle and benefit type. Moved to the last screen of Step 8.
+
+### Step 9 · Excess options and voluntary types
+
+**Excess options** (`benefit_supplement_excess_option`)
+- Supplement excess options allowed for a rule set.
+
+**Voluntary plan types** (`benefit_supplement_voluntary_plan_type`)
+- Voluntary (supplement) plan types offered under a rule set, in display order.
+
+### Step 10 · Staging review
+
+**Categorise: New, Continuing, Going away, Unchanged**
+- Shows the classification rules, the write for each class, the going-away end-date fallback, and the data-integrity threshold.
+- A going-away share above the threshold shows a warning. Approval should wait for confirmation from the business owner.
+
+**Preview and approval**
+- Shows Draft plans by classification. Available only after Draft checks pass.
+- Business and CDM review card. Approval moves the request to the next step.
+
+**Automated validation**
+- Runs after activation, with no manual SQL.
+- Compares the setup with the prior year and the previous quarter, and stores a report with the request.
+- Coverage gaps list the sources that are still open.
+
+### Step 11 · Draft and activation
+
+**Draft and activation**
+- Applies the approved set in one step. Writes the New, Continuing, Going away, and base plan mapping rows.
+- Activated sets are listed with status, Draft left, and approval time.
+- The prototype does not model a real database transaction, rollback, or cutover. These are open items AC-25, AC-26, and OI-18. The end-date hold for existing plans is open (OI-4).
+
+### Step 12 · Load and reconcile
+
+**Data load and reconciliation**
+- Reconciliation by table: row count, duplicate keys, orphan references, legacy count, and result.
+- Full validation (whole setup) runs here.
+
+**Failures and retry queue**
+- Lists failed setups with the loop (A or B), the cause, retry count, and the time the retry is available.
+- Only Admin can retry. Retry returns the request to Pending.
+- Loops are described in PRD section 5. The exceptions E1 to E4 are shown in `Designer (1).png`. This document does not restate them, to avoid transcription errors.
+
+---
+
+## 5. Other screens
+
+| Screen | Purpose |
+|---|---|
+| Bundle plan assignment | Step 7, described above. |
+| Audit log | Every change, with actor, role, and detail. |
+| Open items | PRD open items (OI-*) and source conflicts. |
+| Permission matrix | Action by role, under Roles and access. |
+
+---
+
+## 6. Open decisions
+
+1. **Benefit types before or after the BPL pull.** `Designer (1).png` puts them before. The prototype puts them after (Step 1.1).
+2. **Business users creating setups.** PRD section 3 allows them. AC-38 does not. The prototype follows AC-38.
+3. **Step numbering.** Step 5 is gone. Should Steps 7 to 12 be renumbered?
+4. **Carrier rules.** Should the carrier rule and primary link forms be merged?
+5. **Going-away fallback date.** It is not applied on approval.
+6. **Orphan cohorts.** Deleting a plan year leaves its cohort.
+7. **Open PRD items:** OI-1, OI-3, OI-4, OI-9, OI-10, OI-11, OI-18.
+8. **Diagrams.** The process-flow SVGs and `bss-setup-process-flow.md` still show the older step order. They have not been updated.
+
+---
+
+## 7. Known limits of the prototype
+
+- All data is held in the browser (local storage). No PeopleSoft tables are read.
+- BPL is a sample response. The real integration replaces it.
+- Window state uses the browser date. The business timezone is an open item.
+- Saving, merged forms, and the BPL failure paths have not been checked in a browser yet.

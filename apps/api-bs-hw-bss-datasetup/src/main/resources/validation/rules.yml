@@ -1,0 +1,812 @@
+# Initial rule library (PRD Appendix B). Loaded once into validation_rule as version 1, APPROVED by SYSTEM;
+# after that, rules change only through the rule library (a new version approved by a second Admin).
+#
+# SQL rules return the rows that break the rule: no rows = PASS. They run read-only with these parameters:
+#   :id          setup request id               :exchange   exchange code
+#   :q           OE quarter of the setup         :prev_q     previous quarter of the exchange ('~' if none)
+#   :other_q     other OE quarters of the exchange (list; '~' when none)
+#   :cohort      cohort id of the quarter (-1)   :s          first day of the new plan year
+#   :s1          last day of the current plan year (the day before :s)
+#   :prior_s     :s minus one year                :pyend      last day of the new plan year
+#   :confirmed   plan IDs confirmed going away    :renamed    plan IDs renamed in this setup   (lists; '~' when empty)
+# BUILT_IN rules are implemented in code (BuiltInRules) for what SQL cannot express.
+#
+# stages: LOAD (after BPL load), P02/P03/P04 (phase exit; P03 also runs P02 rules, P04 also runs P02 and P03 rules),
+#         P05 (full validation), P06 (after activation), NIGHTLY.
+
+# ---------------------------------------------------------------- BPL intake
+- id: BPL-01
+  area: BPL
+  title: The BPL response is for the requested exchange and quarter and has plans
+  severity: BLOCKING
+  stages: [LOAD]
+  kind: BUILT_IN
+  fix: Ask the BPL team to correct the response, then retry the load
+- id: BPL-02
+  area: BPL
+  title: Plan IDs are unique and at most 24 characters
+  severity: BLOCKING
+  stages: [LOAD]
+  kind: BUILT_IN
+  fix: Ask the BPL team to correct the response, then retry the load
+- id: BPL-03
+  area: BPL
+  title: Every plan has a name, base plan code, 2-letter situs, and a benefit type and carrier listed in the response
+  severity: BLOCKING
+  stages: [LOAD]
+  kind: BUILT_IN
+  fix: Ask the BPL team to correct the response, then retry the load
+- id: BPL-04
+  area: BPL
+  title: Every BPL plan landed in BSS as new or continuing
+  severity: BLOCKING
+  stages: [LOAD, P03]
+  kind: BUILT_IN
+  fix: Resolve the listed plans with BPL and re-pull
+- id: BPL-05
+  area: BPL
+  title: Continuing plans whose BPL benefit type, situs, category or carrier differ from BSS
+  severity: WARNING
+  stages: [LOAD, P03, P05]
+  kind: BUILT_IN
+  fix: Review with BPL. Continuing plans keep their BSS attributes and offering carrier until carrier changes are handled (OI-19, BR-15)
+- id: BPL-06
+  area: BPL
+  title: No plan returns after going away under the same plan ID
+  severity: BLOCKING
+  stages: [LOAD, P03]
+  kind: BUILT_IN
+  fix: An Admin resolves the plan ID with BPL, then re-pulls or resolves the issue
+- id: BPL-07
+  area: BPL
+  title: Every associated (dependent / HSA) plan exists in BPL or BSS
+  severity: BLOCKING
+  stages: [LOAD, P03]
+  kind: BUILT_IN
+  fix: Set an existing associated plan in Plan mapping, or re-pull after BPL is corrected
+- id: BPL-08
+  area: BPL
+  title: The plan count changed more than the threshold against the current plan year
+  severity: WARNING
+  stages: [LOAD]
+  kind: BUILT_IN
+  fix: Confirm the change in plan count with BPL
+
+# ---------------------------------------------------------------- Phase 02: Benefit types and carriers (area code FOUNDATION)
+- id: FND-01
+  area: FOUNDATION
+  title: Every new plan’s benefit type exists in BSS and uses the mapped type when one is set
+  severity: BLOCKING
+  stages: [P02]
+  kind: SQL
+  fix: Map the benefit type in Benefit types and carriers › Benefit types
+  sql: |
+    SELECT p.offering_benefit_plan_code AS plan_code, p.benefit_type_code, b.mapped_benefit_type_code
+    FROM offering_benefit_plan p
+    LEFT JOIN benefit_type b ON b.benefit_type_code = p.benefit_type_code
+    WHERE p.setup_request_id = :id AND (b.benefit_type_code IS NULL OR b.mapped_benefit_type_code IS NOT NULL)
+    ORDER BY 1
+- id: FND-02
+  area: FOUNDATION
+  title: Every BPL carrier used by a new plan has an offering carrier
+  severity: BLOCKING
+  stages: [P02]
+  kind: BUILT_IN
+  fix: Create an offering carrier for the BPL carrier in Benefit types and carriers › Carriers
+- id: FND-03
+  area: FOUNDATION
+  title: A benefit-type mapping points to a type that is not itself mapped
+  severity: BLOCKING
+  stages: [P02]
+  kind: SQL
+  fix: Map to a BSS benefit type directly
+  sql: |
+    SELECT b.benefit_type_code, b.mapped_benefit_type_code, t.mapped_benefit_type_code AS mapped_again_to
+    FROM benefit_type b JOIN benefit_type t ON t.benefit_type_code = b.mapped_benefit_type_code
+    WHERE t.mapped_benefit_type_code IS NOT NULL
+- id: FND-04
+  area: FOUNDATION
+  title: Offering carrier names are unique (ignoring case)
+  severity: BLOCKING
+  stages: [P02]
+  kind: SQL
+  fix: Rename one of the carriers
+  sql: |
+    SELECT UPPER(TRIM(name)) AS carrier_name, COUNT(*) AS carriers
+    FROM offering_carrier GROUP BY UPPER(TRIM(name)) HAVING COUNT(*) > 1
+- id: FND-05
+  area: FOUNDATION
+  title: Each offering carrier has exactly one name in effect on the first day of the new plan year
+  severity: BLOCKING
+  stages: [P02]
+  kind: SQL
+  fix: Correct the carrier’s name history
+  sql: |
+    SELECT c.id AS carrier_id, c.name, COUNT(n.offering_carrier_id) AS names_in_effect
+    FROM offering_carrier c
+    LEFT JOIN offering_carrier_name n ON n.offering_carrier_id = c.id AND n.effective_date <= :s AND n.end_date >= :s
+    GROUP BY c.id, c.name HAVING COUNT(n.offering_carrier_id) <> 1
+- id: FND-06
+  area: FOUNDATION
+  title: Carrier availability has a valid state and ZIP and no duplicate rows in effect
+  severity: BLOCKING
+  stages: [P02]
+  kind: SQL
+  fix: Correct or remove the availability rows
+  sql: |
+    SELECT a.id, a.offering_carrier_id AS carrier_id, a.state_code, a.postal_code, 'Invalid state or ZIP' AS problem
+    FROM offering_carrier_availability a
+    WHERE a.effective_date <= :s AND a.end_date >= :s
+      AND (LENGTH(a.state_code) <> 2 OR a.state_code <> UPPER(a.state_code)
+           OR (a.postal_code IS NOT NULL AND LENGTH(a.postal_code) NOT IN (5, 10)))
+    UNION ALL
+    SELECT MIN(a.id), a.offering_carrier_id, a.state_code, MIN(a.postal_code), 'Duplicate rows in effect'
+    FROM offering_carrier_availability a
+    WHERE a.effective_date <= :s AND a.end_date >= :s
+    GROUP BY a.offering_carrier_id, a.state_code, COALESCE(a.postal_code, ''), COALESCE(a.county, '')
+    HAVING COUNT(*) > 1
+- id: FND-07
+  area: FOUNDATION
+  title: A carrier that uses availability is available in the situs state of its new plans
+  severity: WARNING
+  stages: [P02, P03]
+  kind: SQL
+  fix: For each row, add availability in the plan's situs state to the carrier named there (Benefit types and carriers › Carriers), or assign the plan another carrier in Plan mapping
+  sql: |
+    SELECT DISTINCT c.name AS carrier_name, p.offering_carrier_id AS carrier_id, p.offering_benefit_plan_code AS plan_code, p.situs
+    FROM offering_benefit_plan p JOIN offering_carrier c ON c.id = p.offering_carrier_id
+    WHERE p.setup_request_id = :id AND p.offering_carrier_id IS NOT NULL
+      AND EXISTS (SELECT 1 FROM offering_carrier_availability a WHERE a.offering_carrier_id = p.offering_carrier_id
+                  AND a.effective_date <= :s AND a.end_date >= :s)
+      AND NOT EXISTS (SELECT 1 FROM offering_carrier_availability a WHERE a.offering_carrier_id = p.offering_carrier_id
+                      AND a.state_code = p.situs AND a.effective_date <= :s AND a.end_date >= :s)
+
+# ---------------------------------------------------------------- Plans, names, regions, base mapping
+- id: PLN-01
+  area: PLANS
+  title: Every new plan has an offering carrier
+  severity: BLOCKING
+  stages: [P03]
+  kind: SQL
+  fix: Assign a carrier in Plan mapping
+  sql: |
+    SELECT offering_benefit_plan_code AS plan_code, name FROM offering_benefit_plan
+    WHERE setup_request_id = :id AND offering_carrier_id IS NULL ORDER BY 1
+- id: PLN-02
+  area: PLANS
+  title: A new plan’s carrier is mapped to the plan’s BPL carrier
+  severity: BLOCKING
+  stages: [P03]
+  kind: BUILT_IN
+  fix: Assign a carrier mapped to the plan’s BPL carrier
+- id: PLN-03
+  area: PLANS
+  title: The same plan in the other quarters of the exchange (same benefit type and plan description) has the same carrier and situs
+  severity: WARNING
+  stages: [P03]
+  kind: SQL
+  fix: Check the carrier and situs with the other quarter; plans of different quarters have different plan IDs (BR-13)
+  sql: |
+    SELECT p.offering_benefit_plan_code AS plan_code, o.open_enrollment_quarter AS other_quarter,
+           o.offering_benefit_plan_code AS other_plan_code, p.benefit_type_code, p.name,
+           p.offering_carrier_id AS carrier_id, o.offering_carrier_id AS other_carrier_id,
+           p.situs, o.situs AS other_situs
+    FROM offering_benefit_plan p
+    JOIN v_offering_benefit_plan_active o
+      ON o.open_enrollment_quarter IN (:other_q)
+     AND o.benefit_type_code = p.benefit_type_code
+     AND UPPER(TRIM(o.name)) = UPPER(TRIM(p.name))
+     AND o.end_date >= :s
+    WHERE p.setup_request_id = :id
+      AND p.offering_carrier_id IS NOT NULL
+      AND (COALESCE(o.offering_carrier_id, -1) <> p.offering_carrier_id
+           OR COALESCE(o.situs, '') <> COALESCE(p.situs, ''))
+    ORDER BY 1, 2
+- id: PLN-04
+  area: PLANS
+  title: Every associated plan is active in the quarter and not going away
+  severity: BLOCKING
+  stages: [P03]
+  kind: SQL
+  fix: Point the plan to an associated plan that stays
+  sql: |
+    SELECT p.offering_benefit_plan_code AS plan_code, p.associated_offering_benefit_plan_code AS associated_plan
+    FROM offering_benefit_plan p
+    LEFT JOIN offering_benefit_plan a ON a.offering_benefit_plan_code = p.associated_offering_benefit_plan_code
+     AND a.open_enrollment_quarter = p.open_enrollment_quarter
+    WHERE p.open_enrollment_quarter = :q AND p.associated_offering_benefit_plan_code IS NOT NULL AND p.end_date >= :s
+      AND p.offering_benefit_plan_code NOT IN (:confirmed)
+      AND (a.offering_benefit_plan_code IS NULL OR a.end_date < :s OR a.offering_benefit_plan_code IN (:confirmed))
+- id: PLN-05
+  area: PLANS
+  title: Every going-away proposal is decided; kept plans have a reason
+  severity: BLOCKING
+  stages: [P03]
+  kind: BUILT_IN
+  fix: Confirm or keep each plan in Plan mapping › Going away
+- id: PLN-06
+  area: PLANS
+  title: Going-away plans above the threshold share of active plans
+  severity: WARNING
+  stages: [P05]
+  kind: BUILT_IN
+  fix: Confirm with BPL that these plans are really going away
+- id: PLN-07
+  area: PLANS
+  title: No plan of a completed or cancelled setup is left inactive
+  severity: BLOCKING
+  stages: [NIGHTLY]
+  kind: SQL
+  fix: Investigate the setup; plans of a cancelled setup must be removed
+  sql: |
+    SELECT p.offering_benefit_plan_code AS plan_code, p.open_enrollment_quarter AS quarter, r.id AS setup_id, r.status
+    FROM offering_benefit_plan p JOIN setup_request r ON r.id = p.setup_request_id
+    WHERE r.status IN ('COMPLETED', 'CANCELLED') AND r.activated_at IS NULL
+- id: NAM-01
+  area: PLANS
+  title: Every plan active on the first day of the new plan year has a name on that day, and renamed plans have their new name from that day
+  severity: BLOCKING
+  stages: [P03]
+  kind: SQL
+  fix: Correct the plan name in Plan mapping
+  sql: |
+    SELECT p.offering_benefit_plan_code AS plan_code, 'No name on the first day of the new plan year' AS problem
+    FROM offering_benefit_plan p
+    WHERE p.open_enrollment_quarter = :q AND p.effective_date <= :s AND p.end_date >= :s
+      AND NOT EXISTS (SELECT 1 FROM offering_benefit_plan_name n WHERE n.offering_benefit_plan_code = p.offering_benefit_plan_code
+                      AND n.open_enrollment_quarter = p.open_enrollment_quarter AND n.effective_date <= :s)
+    UNION ALL
+    SELECT p.offering_benefit_plan_code, 'Renamed plan has no name from the first day of the new plan year'
+    FROM offering_benefit_plan p
+    WHERE p.open_enrollment_quarter = :q AND p.offering_benefit_plan_code IN (:renamed)
+      AND NOT EXISTS (SELECT 1 FROM offering_benefit_plan_name n WHERE n.offering_benefit_plan_code = p.offering_benefit_plan_code
+                      AND n.open_enrollment_quarter = p.open_enrollment_quarter AND n.effective_date = :s)
+- id: REG-01
+  area: PLANS
+  title: Every new plan has at least one region and no duplicate region
+  severity: BLOCKING
+  stages: [P03]
+  kind: SQL
+  fix: Add the plan’s regions in Plan mapping
+  sql: |
+    SELECT p.offering_benefit_plan_code AS plan_code, 'No region on the first day of the new plan year' AS problem
+    FROM offering_benefit_plan p
+    WHERE p.setup_request_id = :id
+      AND NOT EXISTS (SELECT 1 FROM offering_benefit_plan_regions g WHERE g.offering_benefit_plan_code = p.offering_benefit_plan_code
+                      AND g.effective_date <= :s AND g.end_date >= :s)
+    UNION ALL
+    SELECT g.offering_benefit_plan_code, CONCAT('Duplicate region ', g.region)
+    FROM offering_benefit_plan_regions g JOIN offering_benefit_plan p ON p.offering_benefit_plan_code = g.offering_benefit_plan_code
+     AND p.setup_request_id = :id
+    WHERE g.effective_date <= :s AND g.end_date >= :s
+    GROUP BY g.offering_benefit_plan_code, g.region, COALESCE(g.sub_region, '')
+    HAVING COUNT(*) > 1
+- id: BAS-01
+  area: PLANS
+  title: Every new plan has a base plan mapping with a carrier on the first day of the new plan year
+  severity: BLOCKING
+  stages: [P03]
+  kind: SQL
+  fix: Correct the base plan mapping in Plan mapping › Base mappings
+  sql: |
+    SELECT p.offering_benefit_plan_code AS plan_code FROM offering_benefit_plan p
+    WHERE p.setup_request_id = :id AND NOT EXISTS (
+        SELECT 1 FROM offering_base_benefit_plan_mapping m
+        WHERE m.offering_benefit_plan_code = p.offering_benefit_plan_code
+          AND m.effective_date <= :s AND m.end_date >= :s AND m.offering_carrier_id IS NOT NULL)
+    ORDER BY 1
+- id: BAS-02
+  area: PLANS
+  title: The base-mapping carrier equals the plan’s carrier
+  severity: BLOCKING
+  stages: [P03]
+  kind: SQL
+  fix: Assign the carrier again so both match
+  sql: |
+    SELECT p.offering_benefit_plan_code AS plan_code, p.offering_carrier_id AS plan_carrier, m.offering_carrier_id AS mapping_carrier
+    FROM offering_benefit_plan p
+    JOIN offering_base_benefit_plan_mapping m ON m.offering_benefit_plan_code = p.offering_benefit_plan_code
+     AND m.effective_date <= :s AND m.end_date >= :s
+    WHERE p.setup_request_id = :id AND p.offering_carrier_id IS NOT NULL AND m.offering_carrier_id IS NOT NULL
+      AND p.offering_carrier_id <> m.offering_carrier_id
+- id: BAS-03
+  area: PLANS
+  title: Every active plan has exactly one base plan mapping in effect
+  severity: BLOCKING
+  stages: [P03, NIGHTLY]
+  kind: SQL
+  fix: Remove the extra mapping or add the missing one
+  sql: |
+    SELECT p.offering_benefit_plan_code AS plan_code, COUNT(m.offering_benefit_plan_code) AS mappings_in_effect
+    FROM offering_benefit_plan p
+    LEFT JOIN offering_base_benefit_plan_mapping m ON m.offering_benefit_plan_code = p.offering_benefit_plan_code
+     AND m.effective_date <= :s AND m.end_date >= :s
+    WHERE p.open_enrollment_quarter = :q AND p.effective_date <= :s AND p.end_date >= :s
+      AND p.offering_benefit_plan_code NOT IN (:confirmed)
+    GROUP BY p.offering_benefit_plan_code HAVING COUNT(m.offering_benefit_plan_code) <> 1
+
+# ---------------------------------------------------------------- Cohort and rules
+- id: COH-01
+  area: RULES
+  title: Exactly one cohort exists for the quarter
+  severity: BLOCKING
+  stages: [P04]
+  kind: SQL
+  fix: Add the cohort in Plan-year setup › Cohorts
+  sql: |
+    SELECT COUNT(*) AS cohorts FROM cohort WHERE open_enrollment_quarter = :q HAVING COUNT(*) <> 1
+- id: COH-02
+  area: RULES
+  title: The cohort has the new plan year (first to last day), and the previous plan year ends on the last day of the current plan year
+  severity: BLOCKING
+  stages: [P04]
+  kind: SQL
+  fix: Add or correct the plan year in Plan-year setup › Cohorts
+  sql: |
+    SELECT c.id AS cohort_id, 'No plan year from the first to the last day of the new plan year' AS problem FROM cohort c
+    WHERE c.open_enrollment_quarter = :q AND NOT EXISTS (
+        SELECT 1 FROM cohort_plan_year y WHERE y.cohort_id = c.id AND y.start_date = :s AND y.end_date = :pyend)
+    UNION ALL
+    SELECT y.cohort_id, 'An earlier plan year overlaps the first day of the new plan year' FROM cohort_plan_year y JOIN cohort c ON c.id = y.cohort_id
+    WHERE c.open_enrollment_quarter = :q AND y.start_date < :s AND y.end_date >= :s
+    UNION ALL
+    SELECT c.id, 'Gap: no plan year ends on the last day of the current plan year' FROM cohort c
+    WHERE c.open_enrollment_quarter = :q
+      AND EXISTS (SELECT 1 FROM cohort_plan_year y WHERE y.cohort_id = c.id AND y.start_date < :s)
+      AND NOT EXISTS (SELECT 1 FROM cohort_plan_year y WHERE y.cohort_id = c.id AND y.end_date = :s1)
+- id: RUL-01
+  area: RULES
+  title: Exactly one rule set is in effect for the cohort on the first day of the new plan year
+  severity: BLOCKING
+  stages: [P04]
+  kind: SQL
+  fix: Add or end rule sets in Plan-year setup › Rule sets
+  sql: |
+    SELECT COUNT(*) AS rule_sets FROM offering_rule_set
+    WHERE cohort_id = :cohort AND effective_date <= :s AND end_date >= :s HAVING COUNT(*) <> 1
+- id: RUL-02
+  area: RULES
+  title: No duplicate rule flag or config key in a rule set on the first day of the new plan year
+  severity: BLOCKING
+  stages: [P04]
+  kind: SQL
+  fix: End one of the duplicate records
+  sql: |
+    SELECT 'flag' AS kind, f.offering_rule_set_id AS rule_set_id, f.rule_key AS item_key, COUNT(*) AS records
+    FROM offering_rule_flag f JOIN offering_rule_set rs ON rs.id = f.offering_rule_set_id AND rs.cohort_id = :cohort
+    WHERE f.effective_date <= :s AND f.end_date >= :s
+    GROUP BY f.offering_rule_set_id, f.rule_key HAVING COUNT(*) > 1
+    UNION ALL
+    SELECT 'config', g.offering_rule_set_id, g.config_key, COUNT(*)
+    FROM offering_rule_config g JOIN offering_rule_set rs ON rs.id = g.offering_rule_set_id AND rs.cohort_id = :cohort
+    WHERE g.effective_date <= :s AND g.end_date >= :s
+    GROUP BY g.offering_rule_set_id, g.config_key HAVING COUNT(*) > 1
+- id: RUL-03
+  area: RULES
+  title: Mandatory rule flag and config keys are present
+  severity: BLOCKING
+  stages: [P04]
+  kind: BUILT_IN
+  fix: Add the missing flags or configs in Plan-year setup › Rule sets
+- id: RUL-04
+  area: RULES
+  title: No duplicate carrier rule (rule set, carrier, benefit type) on the first day of the new plan year
+  severity: BLOCKING
+  stages: [P04]
+  kind: SQL
+  fix: End one of the duplicate carrier rules
+  sql: |
+    SELECT cr.offering_rule_set_id AS rule_set_id, cr.offering_carrier_id AS carrier_id, cr.benefit_type_code, COUNT(*) AS records
+    FROM carrier_rule cr JOIN offering_rule_set rs ON rs.id = cr.offering_rule_set_id AND rs.cohort_id = :cohort
+    WHERE cr.effective_date <= :s AND cr.end_date >= :s
+    GROUP BY cr.offering_rule_set_id, cr.offering_carrier_id, cr.benefit_type_code HAVING COUNT(*) > 1
+- id: RUL-05
+  area: RULES
+  title: A carrier rule’s carrier has active plans of that benefit type in the quarter
+  severity: WARNING
+  stages: [P04]
+  kind: SQL
+  fix: End the carrier rule if the carrier no longer offers that benefit type
+  sql: |
+    SELECT cr.id, cr.offering_carrier_id AS carrier_id, cr.benefit_type_code
+    FROM carrier_rule cr JOIN offering_rule_set rs ON rs.id = cr.offering_rule_set_id AND rs.cohort_id = :cohort
+    WHERE cr.effective_date <= :s AND cr.end_date >= :s
+      AND NOT EXISTS (SELECT 1 FROM offering_benefit_plan p WHERE p.open_enrollment_quarter = :q
+                      AND p.offering_carrier_id = cr.offering_carrier_id AND p.benefit_type_code = cr.benefit_type_code
+                      AND p.effective_date <= :s AND p.end_date >= :s AND p.offering_benefit_plan_code NOT IN (:confirmed))
+- id: RUL-06
+  area: RULES
+  title: Primary carrier links stay within one rule set and point to a primary carrier rule
+  severity: BLOCKING
+  stages: [P04]
+  kind: SQL
+  fix: Link carrier rules of the same rule set, with the primary flag set on the primary
+  sql: |
+    SELECT l.id, l.carrier_rule_id, a.offering_rule_set_id AS rule_set, l.primary_carrier_rule_id, b.offering_rule_set_id AS primary_rule_set
+    FROM carrier_rule_primary l
+    JOIN carrier_rule a ON a.id = l.carrier_rule_id
+    JOIN carrier_rule b ON b.id = l.primary_carrier_rule_id
+    WHERE l.effective_date <= :s AND l.end_date >= :s
+      AND (a.offering_rule_set_id <> b.offering_rule_set_id OR COALESCE(b.is_primary_carrier, FALSE) = FALSE)
+
+# ---------------------------------------------------------------- Bundles and NAICS
+- id: BUN-01
+  area: BUNDLES
+  title: Bundle names are unique among bundles in effect
+  severity: BLOCKING
+  stages: [P04]
+  kind: SQL
+  fix: Rename one of the bundles
+  sql: |
+    SELECT UPPER(TRIM(name)) AS bundle_name, COUNT(*) AS bundles FROM bundle
+    WHERE effective_date <= :s AND end_date >= :s GROUP BY UPPER(TRIM(name)) HAVING COUNT(*) > 1
+- id: BUN-02
+  area: BUNDLES
+  title: Each cohort bundle points to a bundle in effect and to its cohort’s rule set
+  severity: BLOCKING
+  stages: [P04]
+  kind: SQL
+  fix: Correct the cohort bundle
+  sql: |
+    SELECT cb.id, cb.bundle_id,
+           CASE WHEN b.id IS NULL THEN 'Bundle not in effect on the first day of the new plan year' ELSE 'Rule set of another cohort' END AS problem
+    FROM cohort_bundle cb
+    LEFT JOIN bundle b ON b.id = cb.bundle_id AND b.effective_date <= :s AND b.end_date >= :s
+    LEFT JOIN offering_rule_set rs ON rs.id = cb.offering_rule_set_id
+    WHERE cb.cohort_id = :cohort AND cb.effective_date <= :s AND cb.end_date >= :s
+      AND (b.id IS NULL OR rs.cohort_id IS NULL OR rs.cohort_id <> cb.cohort_id)
+- id: BUN-03
+  area: BUNDLES
+  title: Each bundle plan’s base plan, carrier and benefit type exist
+  severity: BLOCKING
+  stages: [P04]
+  kind: SQL
+  fix: Fix or end the plan in Plan-year setup › Bundles
+  sql: |
+    SELECT bp.id, bp.bundle_id, bp.base_benefit_plan_code, bp.offering_carrier_id AS carrier_id, bp.benefit_type_code
+    FROM bundle_plan bp
+    WHERE bp.effective_date <= :s AND bp.end_date >= :s
+      AND EXISTS (SELECT 1 FROM cohort_bundle cb WHERE cb.bundle_id = bp.bundle_id AND cb.cohort_id = :cohort
+                  AND cb.effective_date <= :s AND cb.end_date >= :s)
+      AND (NOT EXISTS (SELECT 1 FROM offering_base_benefit_plan_mapping m WHERE m.base_benefit_plan_code = bp.base_benefit_plan_code
+                       AND m.effective_date <= :s AND m.end_date >= :s)
+           OR NOT EXISTS (SELECT 1 FROM offering_carrier oc WHERE oc.id = bp.offering_carrier_id)
+           OR NOT EXISTS (SELECT 1 FROM benefit_type t WHERE t.benefit_type_code = bp.benefit_type_code))
+    ORDER BY bp.id
+- id: BUN-04
+  area: BUNDLES
+  title: The bundle-plan carrier equals the carrier of its base plan mapping
+  severity: BLOCKING
+  stages: [P04]
+  kind: SQL
+  fix: Correct the carrier on the bundle plan
+  sql: |
+    SELECT bp.id, bp.base_benefit_plan_code, bp.offering_carrier_id AS carrier_id
+    FROM bundle_plan bp
+    WHERE bp.effective_date <= :s AND bp.end_date >= :s
+      AND EXISTS (SELECT 1 FROM cohort_bundle cb WHERE cb.bundle_id = bp.bundle_id AND cb.cohort_id = :cohort
+                  AND cb.effective_date <= :s AND cb.end_date >= :s)
+      AND EXISTS (SELECT 1 FROM offering_base_benefit_plan_mapping m WHERE m.base_benefit_plan_code = bp.base_benefit_plan_code
+                  AND m.effective_date <= :s AND m.end_date >= :s)
+      AND NOT EXISTS (SELECT 1 FROM offering_base_benefit_plan_mapping m WHERE m.base_benefit_plan_code = bp.base_benefit_plan_code
+                      AND m.offering_carrier_id = bp.offering_carrier_id AND m.effective_date <= :s AND m.end_date >= :s)
+- id: BUN-05
+  area: BUNDLES
+  title: No duplicate bundle plans in effect
+  severity: BLOCKING
+  stages: [P04]
+  kind: SQL
+  fix: End one of the duplicate bundle plans
+  sql: |
+    SELECT bp.bundle_id, bp.offering_carrier_id AS carrier_id, bp.base_benefit_plan_code, bp.benefit_type_code, COUNT(*) AS records
+    FROM bundle_plan bp WHERE bp.effective_date <= :s AND bp.end_date >= :s
+    GROUP BY bp.bundle_id, bp.offering_carrier_id, bp.base_benefit_plan_code, bp.benefit_type_code HAVING COUNT(*) > 1
+- id: BUN-06
+  area: BUNDLES
+  title: No bundle plan points only to plans that are going away
+  severity: BLOCKING
+  stages: [P04]
+  kind: SQL
+  fix: End the bundle plan or keep one of its plans
+  sql: |
+    SELECT bp.id, bp.bundle_id, bp.base_benefit_plan_code
+    FROM bundle_plan bp
+    WHERE bp.effective_date <= :s AND bp.end_date >= :s
+      AND EXISTS (SELECT 1 FROM cohort_bundle cb WHERE cb.bundle_id = bp.bundle_id AND cb.cohort_id = :cohort
+                  AND cb.effective_date <= :s AND cb.end_date >= :s)
+      AND EXISTS (SELECT 1 FROM offering_base_benefit_plan_mapping m WHERE m.base_benefit_plan_code = bp.base_benefit_plan_code
+                  AND m.effective_date <= :s AND m.end_date >= :s)
+      AND NOT EXISTS (SELECT 1 FROM offering_base_benefit_plan_mapping m WHERE m.base_benefit_plan_code = bp.base_benefit_plan_code
+                      AND m.effective_date <= :s AND m.end_date >= :s AND m.offering_benefit_plan_code NOT IN (:confirmed))
+- id: BUN-07
+  area: BUNDLES
+  title: Every cohort bundle has bundle plans of the required benefit types
+  severity: BLOCKING
+  stages: [P04]
+  kind: BUILT_IN
+  fix: Add a bundle plan of the missing benefit type
+- id: BUN-08
+  area: BUNDLES
+  title: Every new plan is in at least one bundle
+  severity: WARNING
+  stages: [P05]
+  kind: SQL
+  fix: Add the plan’s base plan to a bundle (new plans are offered only through bundle plans)
+  sql: |
+    SELECT p.offering_benefit_plan_code AS plan_code, m.base_benefit_plan_code
+    FROM offering_benefit_plan p
+    JOIN offering_base_benefit_plan_mapping m ON m.offering_benefit_plan_code = p.offering_benefit_plan_code
+     AND m.effective_date <= :s AND m.end_date >= :s
+    WHERE p.setup_request_id = :id AND NOT EXISTS (
+        SELECT 1 FROM bundle_plan bp WHERE bp.base_benefit_plan_code = m.base_benefit_plan_code
+          AND bp.effective_date <= :s AND bp.end_date >= :s)
+    ORDER BY 1
+- id: NAI-01
+  area: BUNDLES
+  title: Each NAICS default points to a cohort bundle in effect on the first day of the new plan year
+  severity: BLOCKING
+  stages: [P04]
+  kind: SQL
+  fix: Point the NAICS default to a cohort bundle in effect on the first day of the new plan year
+  sql: |
+    SELECT n.id, n.naics_code, n.cohort_bundle_id FROM naics_default_bundle n
+    JOIN cohort_bundle cb ON cb.id = n.cohort_bundle_id AND cb.cohort_id = :cohort
+    WHERE n.effective_date <= :s AND n.end_date >= :s AND NOT (cb.effective_date <= :s AND cb.end_date >= :s)
+    ORDER BY n.id
+- id: NAI-02
+  area: BUNDLES
+  title: One default per NAICS code per cohort, and the code is 2–6 characters
+  severity: BLOCKING
+  stages: [P04]
+  kind: SQL
+  fix: End the duplicate default or correct the NAICS code
+  sql: |
+    SELECT n.naics_code, COUNT(*) AS defaults, 'Duplicate default' AS problem
+    FROM naics_default_bundle n JOIN cohort_bundle cb ON cb.id = n.cohort_bundle_id AND cb.cohort_id = :cohort
+    WHERE n.effective_date <= :s AND n.end_date >= :s
+    GROUP BY n.naics_code HAVING COUNT(*) > 1
+    UNION ALL
+    SELECT n.naics_code, 1, 'NAICS code must be 2–6 characters'
+    FROM naics_default_bundle n JOIN cohort_bundle cb ON cb.id = n.cohort_bundle_id AND cb.cohort_id = :cohort
+    WHERE n.effective_date <= :s AND n.end_date >= :s AND LENGTH(TRIM(n.naics_code)) NOT BETWEEN 2 AND 6
+
+# ---------------------------------------------------------------- Disability, life, supplemental
+- id: DIS-01
+  area: DISABILITY
+  title: Life and disability defaults and option plans point to plans in the quarter that stay
+  severity: BLOCKING
+  stages: [P04]
+  kind: SQL
+  fix: Point the default or option plan to a plan that stays
+  sql: |
+    SELECT 'life/disability default' AS source, d.id, d.offering_benefit_plan_code AS plan_code
+    FROM bundle_life_disability_default_plan d
+    WHERE d.effective_date <= :s AND d.end_date >= :s
+      AND (d.offering_benefit_plan_code IN (:confirmed) OR NOT EXISTS (
+           SELECT 1 FROM offering_benefit_plan p WHERE p.offering_benefit_plan_code = d.offering_benefit_plan_code
+             AND p.open_enrollment_quarter = :q AND p.end_date >= :s))
+    UNION ALL
+    SELECT 'disability option plan', dp.id, dp.offering_benefit_plan_code
+    FROM disability_option_plan dp JOIN disability_option o ON o.id = dp.disability_option_id
+    WHERE o.effective_date <= :s AND o.end_date >= :s
+      AND (dp.offering_benefit_plan_code IN (:confirmed) OR NOT EXISTS (
+           SELECT 1 FROM offering_benefit_plan p WHERE p.offering_benefit_plan_code = dp.offering_benefit_plan_code
+             AND p.open_enrollment_quarter = :q AND p.end_date >= :s))
+- id: DIS-02
+  area: DISABILITY
+  title: An option or default plan’s benefit type equals its plan’s benefit type
+  severity: BLOCKING
+  stages: [P04]
+  kind: SQL
+  fix: Correct the benefit type
+  sql: |
+    SELECT 'disability option plan' AS source, dp.id, dp.offering_benefit_plan_code AS plan_code, dp.benefit_type_code, p.benefit_type_code AS plan_benefit_type
+    FROM disability_option_plan dp
+    JOIN offering_benefit_plan p ON p.offering_benefit_plan_code = dp.offering_benefit_plan_code AND p.open_enrollment_quarter = :q
+    WHERE dp.benefit_type_code <> p.benefit_type_code
+    UNION ALL
+    SELECT 'life/disability default', d.id, d.offering_benefit_plan_code, d.benefit_type_code, p.benefit_type_code
+    FROM bundle_life_disability_default_plan d
+    JOIN offering_benefit_plan p ON p.offering_benefit_plan_code = d.offering_benefit_plan_code AND p.open_enrollment_quarter = :q
+    WHERE d.effective_date <= :s AND d.end_date >= :s AND d.benefit_type_code <> p.benefit_type_code
+- id: DIS-03
+  area: DISABILITY
+  title: Each bundle disability option points to an option in effect on the first day of the new plan year
+  severity: BLOCKING
+  stages: [P04]
+  kind: SQL
+  fix: End the bundle disability option or the link
+  sql: |
+    SELECT bdo.id, bdo.bundle_id, bdo.disability_option_id FROM bundle_disability_option bdo
+    WHERE bdo.effective_date <= :s AND bdo.end_date >= :s
+      AND NOT EXISTS (SELECT 1 FROM disability_option o WHERE o.id = bdo.disability_option_id
+                      AND o.effective_date <= :s AND o.end_date >= :s)
+- id: DIS-04
+  area: DISABILITY
+  title: One default per bundle and benefit type, and one primary plan per disability option
+  severity: WARNING
+  stages: [P04]
+  kind: SQL
+  fix: End the extra default or clear the extra primary flag
+  sql: |
+    SELECT 'default' AS kind, d.bundle_id AS parent_id, d.benefit_type_code AS item, COUNT(*) AS records
+    FROM bundle_life_disability_default_plan d WHERE d.effective_date <= :s AND d.end_date >= :s
+    GROUP BY d.bundle_id, d.benefit_type_code HAVING COUNT(*) > 1
+    UNION ALL
+    SELECT 'primary plan', dp.disability_option_id, 'primary', COUNT(*)
+    FROM disability_option_plan dp WHERE dp.is_primary_plan = TRUE
+    GROUP BY dp.disability_option_id HAVING COUNT(*) > 1
+- id: SUP-01
+  area: DISABILITY
+  title: Voluntary plan types have an existing benefit type and a unique display order
+  severity: BLOCKING
+  stages: [P04]
+  kind: SQL
+  fix: Correct the voluntary plan type
+  sql: |
+    SELECT v.id, v.benefit_type_code, v.display_order, 'Unknown benefit type' AS problem
+    FROM benefit_supplement_voluntary_plan_type v JOIN offering_rule_set rs ON rs.id = v.offering_rule_set_id AND rs.cohort_id = :cohort
+    WHERE v.effective_date <= :s AND v.end_date >= :s AND v.benefit_type_code IS NOT NULL
+      AND NOT EXISTS (SELECT 1 FROM benefit_type t WHERE t.benefit_type_code = v.benefit_type_code)
+    UNION ALL
+    SELECT MIN(v.id), MIN(v.benefit_type_code), v.display_order, 'Duplicate display order'
+    FROM benefit_supplement_voluntary_plan_type v JOIN offering_rule_set rs ON rs.id = v.offering_rule_set_id AND rs.cohort_id = :cohort
+    WHERE v.effective_date <= :s AND v.end_date >= :s
+    GROUP BY v.offering_rule_set_id, v.display_order HAVING COUNT(*) > 1
+- id: SUP-02
+  area: DISABILITY
+  title: Excess option codes are unique per rule set
+  severity: BLOCKING
+  stages: [P04]
+  kind: SQL
+  fix: End one of the duplicate excess options
+  sql: |
+    SELECT e.offering_rule_set_id AS rule_set_id, e.option_code, COUNT(*) AS records
+    FROM benefit_supplement_excess_option e JOIN offering_rule_set rs ON rs.id = e.offering_rule_set_id AND rs.cohort_id = :cohort
+    WHERE e.effective_date <= :s AND e.end_date >= :s
+    GROUP BY e.offering_rule_set_id, e.option_code HAVING COUNT(*) > 1
+
+# ---------------------------------------------------------------- Dates (every dated table)
+- id: DAT-01
+  area: DATES
+  title: Effective date is on or before end date in every dated table
+  severity: BLOCKING
+  stages: [P04, NIGHTLY]
+  kind: BUILT_IN
+  fix: Correct the dates of the listed records
+- id: DAT-02
+  area: DATES
+  title: No overlapping versions of the same business key
+  severity: BLOCKING
+  stages: [P04, NIGHTLY]
+  kind: BUILT_IN
+  fix: End the older version on the day before the newer one starts
+- id: DAT-03
+  area: DATES
+  title: Records changed by the setup end on the last day of the current plan year or start on the first day of the new plan year
+  severity: BLOCKING
+  stages: [P05]
+  kind: BUILT_IN
+  fix: Investigate how the record got other dates
+- id: DAT-04
+  area: DATES
+  title: Open end dates are exactly 31 Dec 9999
+  severity: BLOCKING
+  stages: [NIGHTLY]
+  kind: BUILT_IN
+  fix: Convert legacy far-future end dates to 9999-12-31
+
+# ---------------------------------------------------------------- Comparisons
+- id: CMP-01
+  area: COMPARE
+  title: Plans added, removed or renamed against the same quarter of the current plan year
+  severity: INFO
+  stages: [LOAD, P05, P06]
+  kind: BUILT_IN
+- id: CMP-02
+  area: COMPARE
+  title: Plans added, removed or renamed against the previous quarter of the same plan year
+  severity: INFO
+  stages: [P05, P06]
+  kind: BUILT_IN
+- id: CMP-03
+  area: COMPARE
+  title: Bundles, cohort bundles, bundle plans and NAICS defaults, year over year
+  severity: INFO
+  stages: [P05, P06]
+  kind: BUILT_IN
+- id: CMP-04
+  area: COMPARE
+  title: Rule flag, config and carrier rule changes (excluding the ACA FPL amount)
+  severity: INFO
+  stages: [P05, P06]
+  kind: BUILT_IN
+- id: CMP-05
+  area: COMPARE
+  title: Every year-over-year difference is explained by the BPL load or a recorded change
+  severity: BLOCKING
+  stages: [P05, P06]
+  kind: BUILT_IN
+- id: CMP-06
+  area: COMPARE
+  title: Vendor plan mapping rows added, removed or changed
+  severity: INFO
+  stages: [P05, P06]
+  kind: BUILT_IN
+- id: CMP-07
+  area: COMPARE
+  title: Plan-to-employee mapping changes (PeopleSoft read service)
+  severity: INFO
+  stages: [P06]
+  kind: BUILT_IN
+- id: CMP-08
+  area: COMPARE
+  title: Differences from the DRT workbook
+  severity: INFO
+  stages: [P06]
+  kind: BUILT_IN
+
+# ---------------------------------------------------------------- Reconciliation (after activation)
+- id: REC-01
+  area: RECONCILE
+  title: Every new plan of the setup is active
+  severity: BLOCKING
+  stages: [P06]
+  kind: SQL
+  sql: |
+    SELECT p.offering_benefit_plan_code AS plan_code FROM offering_benefit_plan p
+    WHERE p.setup_request_id = :id AND NOT EXISTS (
+        SELECT 1 FROM v_offering_benefit_plan_active a
+        WHERE a.offering_benefit_plan_code = p.offering_benefit_plan_code AND a.open_enrollment_quarter = p.open_enrollment_quarter)
+    ORDER BY 1
+- id: REC-02
+  area: RECONCILE
+  title: Every confirmed going-away plan ends on the last day of the current plan year
+  severity: BLOCKING
+  stages: [P06]
+  kind: SQL
+  sql: |
+    SELECT offering_benefit_plan_code AS plan_code, end_date FROM offering_benefit_plan
+    WHERE open_enrollment_quarter = :q AND offering_benefit_plan_code IN (:confirmed) AND end_date <> :s1
+- id: REC-03
+  area: RECONCILE
+  title: Every renamed plan shows its new name from the first day of the new plan year
+  severity: BLOCKING
+  stages: [P06]
+  kind: SQL
+  sql: |
+    SELECT p.offering_benefit_plan_code AS plan_code, p.name, n.name AS name_from_s
+    FROM offering_benefit_plan p
+    LEFT JOIN offering_benefit_plan_name n ON n.offering_benefit_plan_code = p.offering_benefit_plan_code
+     AND n.open_enrollment_quarter = p.open_enrollment_quarter AND n.effective_date = :s
+    WHERE p.open_enrollment_quarter = :q AND p.offering_benefit_plan_code IN (:renamed)
+      AND (n.name IS NULL OR n.name <> p.name)
+- id: REC-04
+  area: RECONCILE
+  title: Counts per class equal the approved preview
+  severity: BLOCKING
+  stages: [P06]
+  kind: BUILT_IN
+- id: REC-05
+  area: RECONCILE
+  title: No name, region or base-mapping record without its plan
+  severity: BLOCKING
+  stages: [P06, NIGHTLY]
+  kind: SQL
+  sql: |
+    SELECT 'offering_benefit_plan_name' AS source_table, n.offering_benefit_plan_code AS plan_code
+    FROM offering_benefit_plan_name n
+    WHERE NOT EXISTS (SELECT 1 FROM offering_benefit_plan p WHERE p.offering_benefit_plan_code = n.offering_benefit_plan_code
+                      AND p.open_enrollment_quarter = n.open_enrollment_quarter)
+    UNION ALL
+    SELECT 'offering_benefit_plan_regions', g.offering_benefit_plan_code FROM offering_benefit_plan_regions g
+    WHERE NOT EXISTS (SELECT 1 FROM offering_benefit_plan p WHERE p.offering_benefit_plan_code = g.offering_benefit_plan_code)
+    UNION ALL
+    SELECT 'offering_base_benefit_plan_mapping', m.offering_benefit_plan_code FROM offering_base_benefit_plan_mapping m
+    WHERE NOT EXISTS (SELECT 1 FROM offering_benefit_plan p WHERE p.offering_benefit_plan_code = m.offering_benefit_plan_code)
+- id: REC-06
+  area: RECONCILE
+  title: The comparison after activation equals the approved comparison
+  severity: BLOCKING
+  stages: [P06]
+  kind: BUILT_IN
