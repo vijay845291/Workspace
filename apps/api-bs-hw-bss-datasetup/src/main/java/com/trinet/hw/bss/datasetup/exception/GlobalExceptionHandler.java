@@ -3,7 +3,9 @@ package com.trinet.hw.bss.datasetup.exception;
 import java.net.URI;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.boot.autoconfigure.web.servlet.MultipartProperties;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.ProblemDetail;
@@ -18,13 +20,24 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.HandlerMethodValidationException;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
 import org.springframework.web.multipart.support.MissingServletRequestPartException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 /** Every error leaves the API as RFC 7807 with type urn:bss-setup:error:{code} (TDD 8.5). */
 @Slf4j
 @RestControllerAdvice
+@RequiredArgsConstructor
 public class GlobalExceptionHandler {
+
+    private final MultipartProperties uploads;
+
+    /** A file over the limit is refused while the request is read, before any line is parsed (S4). */
+    @ExceptionHandler(MaxUploadSizeExceededException.class)
+    ResponseEntity<ProblemDetail> uploadTooLarge(MaxUploadSizeExceededException ex) {
+        return respond(ErrorCode.UPLOAD_REJECTED, problem(ErrorCode.UPLOAD_REJECTED,
+                "The file is larger than " + uploads.getMaxFileSize().toMegabytes() + " MB"));
+    }
 
     @ExceptionHandler(ApiException.class)
     ResponseEntity<ProblemDetail> api(ApiException ex) {

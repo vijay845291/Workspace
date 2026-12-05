@@ -39,10 +39,49 @@ def paragraph(p):
     return text
 
 
+# Per document: numId -> number format of its first level, and the running count of each numbered list.
+NUM_FORMATS = {}
+NUM_COUNTS = {}
+
+
+def cell_text(tc):
+    """A cell's paragraphs on one Markdown line, separated by <br>; numbered paragraphs keep their number."""
+    lines = []
+    for p in tc.findall(f"{W}p"):
+        text = text_of(p)
+        if not text:
+            continue
+        num = p.find(f"{W}pPr/{W}numPr/{W}numId")
+        if num is not None:
+            nid = num.get(W + "val")
+            if NUM_FORMATS.get(nid) == "decimal":
+                NUM_COUNTS[nid] = NUM_COUNTS.get(nid, 0) + 1
+                text = f"{NUM_COUNTS[nid]}. {text}"
+            else:
+                text = "• " + text
+        lines.append(text)
+    return "<br>".join(lines).replace("|", "\\|")
+
+
+def read_num_formats(z):
+    NUM_FORMATS.clear()
+    NUM_COUNTS.clear()
+    if "word/numbering.xml" not in z.namelist():
+        return
+    numbering = ET.fromstring(z.read("word/numbering.xml"))
+    abstract = {}
+    for a in numbering.findall(f"{W}abstractNum"):
+        fmt = a.find(f"{W}lvl/{W}numFmt")
+        abstract[a.get(W + "abstractNumId")] = fmt.get(W + "val") if fmt is not None else ""
+    for n in numbering.findall(f"{W}num"):
+        ref = n.find(f"{W}abstractNumId")
+        NUM_FORMATS[n.get(W + "numId")] = abstract.get(ref.get(W + "val"), "") if ref is not None else ""
+
+
 def table(tbl):
     rows = []
     for tr in tbl.findall(f"{W}tr"):
-        cells = [text_of(tc).replace("|", "\\|") for tc in tr.findall(f"{W}tc")]
+        cells = [cell_text(tc) for tc in tr.findall(f"{W}tc")]
         rows.append(cells)
     if not rows:
         return ""
@@ -56,6 +95,7 @@ def table(tbl):
 def convert(src: Path, out_dir: Path):
     with zipfile.ZipFile(src) as z:
         root = ET.fromstring(z.read("word/document.xml"))
+        read_num_formats(z)
     body = root.find(W + "body")
     blocks = []
     for child in body:

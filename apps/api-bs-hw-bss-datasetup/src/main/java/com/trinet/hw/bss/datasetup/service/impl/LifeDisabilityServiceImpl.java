@@ -79,7 +79,7 @@ public class LifeDisabilityServiceImpl implements LifeDisabilityService {
 
     @Override
     @Transactional
-    public DisabilityOptionView.Plan addPlan(Long setupId, Long optionId, DisabilityOptionPlanRequest req) {
+    public DisabilityOptionView.OptionPlan addPlan(Long setupId, Long optionId, DisabilityOptionPlanRequest req) {
         scope.row(OPTION_TABLE, optionId);
         var body = planBody(req);
         body.put("disabilityOptionId", optionId);
@@ -89,7 +89,7 @@ public class LifeDisabilityServiceImpl implements LifeDisabilityService {
 
     @Override
     @Transactional
-    public DisabilityOptionView.Plan changePlan(Long setupId, Long optionId, Long planId, DisabilityOptionPlanRequest req) {
+    public DisabilityOptionView.OptionPlan changePlan(Long setupId, Long optionId, Long planId, DisabilityOptionPlanRequest req) {
         requireOfOption(planId, optionId);
         tables.change(PLANS, planId, setupId, planBody(req));
         return planViews(List.of(scope.row(PLAN_TABLE, planId)), scope.ofSetup(setupId)).get(0);
@@ -119,10 +119,10 @@ public class LifeDisabilityServiceImpl implements LifeDisabilityService {
                 .toList();
     }
 
-    private List<DisabilityOptionView.Plan> planViews(List<Map<String, Object>> rows, Window w) {
+    private List<DisabilityOptionView.OptionPlan> planViews(List<Map<String, Object>> rows, Window w) {
         var plans = scope.plans(w.quarter(), rows.stream().map(r -> text(r, "offering_benefit_plan_code")).toList());
         var types = scope.benefitTypes();
-        return rows.stream().map(r -> new DisabilityOptionView.Plan(id(r, "id"), types.apply(text(r, "benefit_type_code")),
+        return rows.stream().map(r -> new DisabilityOptionView.OptionPlan(id(r, "id"), types.apply(text(r, "benefit_type_code")),
                 plans.apply(text(r, "offering_benefit_plan_code")), text(r, "description"), text(r, "short_description"),
                 flag(r, "is_employee_paid"), flag(r, "is_primary_plan"), flag(r, "is_tax_free"))).toList();
     }

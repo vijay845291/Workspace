@@ -4,8 +4,8 @@ import com.trinet.hw.bss.datasetup.controller.URLConstants.Rules;
 import com.trinet.hw.bss.datasetup.dto.config.CarrierRuleRequest;
 import com.trinet.hw.bss.datasetup.dto.config.CarrierRuleView;
 import com.trinet.hw.bss.datasetup.dto.config.PrimaryCarriersRequest;
-import com.trinet.hw.bss.datasetup.dto.config.RuleConfigRequest;
-import com.trinet.hw.bss.datasetup.dto.config.RuleFlagRequest;
+import com.trinet.hw.bss.datasetup.dto.config.RuleEntryRequest;
+import com.trinet.hw.bss.datasetup.dto.config.RuleEntryView;
 import com.trinet.hw.bss.datasetup.dto.config.RuleSetRequest;
 import com.trinet.hw.bss.datasetup.dto.config.RuleSetView;
 import com.trinet.hw.bss.datasetup.service.OfferingRuleService;
@@ -72,46 +72,28 @@ public class RulesController {
         rules.removeRuleSet(setupId, ruleSetId);
     }
 
-    @PostMapping(Rules.FLAGS)
+    /** A flag or config, told apart by kind (FLAG, CONFIG); a key appears once in a rule set on any date. */
+    @PostMapping(Rules.ENTRIES)
     @ResponseStatus(HttpStatus.CREATED)
     @PreAuthorize("hasAuthority('bss-setup:phase:edit')")
-    public RuleSetView.Flag addFlag(@PathVariable Long ruleSetId, @RequestParam Long setupId, @Valid @RequestBody RuleFlagRequest req) {
-        return rules.addFlag(setupId, ruleSetId, req);
+    public RuleEntryView addEntry(@PathVariable Long ruleSetId, @RequestParam Long setupId, @Valid @RequestBody RuleEntryRequest req) {
+        return rules.addEntry(setupId, ruleSetId, req);
     }
 
-    @PatchMapping(Rules.FLAG)
+    /** The kind names the table the id belongs to, because flags and configs keep their own ids. */
+    @PatchMapping(Rules.ENTRY)
     @PreAuthorize("hasAuthority('bss-setup:phase:edit')")
-    public RuleSetView.Flag changeFlag(@PathVariable Long ruleSetId, @PathVariable Long flagId, @RequestParam Long setupId,
-                                       @Valid @RequestBody RuleFlagRequest req) {
-        return rules.changeFlag(setupId, ruleSetId, flagId, req);
+    public RuleEntryView changeEntry(@PathVariable Long ruleSetId, @PathVariable Long entryId, @RequestParam RuleEntryView.Kind kind,
+                                     @RequestParam Long setupId, @Valid @RequestBody RuleEntryRequest req) {
+        return rules.changeEntry(setupId, ruleSetId, kind, entryId, req);
     }
 
-    @DeleteMapping(Rules.FLAG)
+    @DeleteMapping(Rules.ENTRY)
     @ResponseStatus(HttpStatus.NO_CONTENT)
     @PreAuthorize("hasAuthority('bss-setup:phase:edit')")
-    public void removeFlag(@PathVariable Long ruleSetId, @PathVariable Long flagId, @RequestParam Long setupId) {
-        rules.removeFlag(setupId, ruleSetId, flagId);
-    }
-
-    @PostMapping(Rules.CONFIGS)
-    @ResponseStatus(HttpStatus.CREATED)
-    @PreAuthorize("hasAuthority('bss-setup:phase:edit')")
-    public RuleSetView.Config addConfig(@PathVariable Long ruleSetId, @RequestParam Long setupId, @Valid @RequestBody RuleConfigRequest req) {
-        return rules.addConfig(setupId, ruleSetId, req);
-    }
-
-    @PatchMapping(Rules.CONFIG)
-    @PreAuthorize("hasAuthority('bss-setup:phase:edit')")
-    public RuleSetView.Config changeConfig(@PathVariable Long ruleSetId, @PathVariable Long configId, @RequestParam Long setupId,
-                                           @Valid @RequestBody RuleConfigRequest req) {
-        return rules.changeConfig(setupId, ruleSetId, configId, req);
-    }
-
-    @DeleteMapping(Rules.CONFIG)
-    @ResponseStatus(HttpStatus.NO_CONTENT)
-    @PreAuthorize("hasAuthority('bss-setup:phase:edit')")
-    public void removeConfig(@PathVariable Long ruleSetId, @PathVariable Long configId, @RequestParam Long setupId) {
-        rules.removeConfig(setupId, ruleSetId, configId);
+    public void removeEntry(@PathVariable Long ruleSetId, @PathVariable Long entryId, @RequestParam RuleEntryView.Kind kind,
+                            @RequestParam Long setupId) {
+        rules.removeEntry(setupId, ruleSetId, kind, entryId);
     }
 
     // ---------- carrier rules ----------

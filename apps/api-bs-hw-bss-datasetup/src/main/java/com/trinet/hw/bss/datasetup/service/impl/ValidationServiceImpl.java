@@ -1,7 +1,7 @@
 package com.trinet.hw.bss.datasetup.service.impl;
 
-import com.trinet.hw.bss.datasetup.client.SnapshotStore;
 import com.trinet.hw.bss.datasetup.config.SetupProperties;
+import com.trinet.hw.bss.datasetup.dao.BplSnapshotDao;
 import com.trinet.hw.bss.datasetup.dao.RuleDao;
 import com.trinet.hw.bss.datasetup.dao.SetupRequestDao;
 import com.trinet.hw.bss.datasetup.dao.ValidationRunDao;
@@ -59,13 +59,13 @@ public class ValidationServiceImpl implements ValidationService {
     private final RuleDao rules;
     private final BuiltInRules builtIns;
     private final ValidationRunDao runs;
-    private final SnapshotStore snapshots;
+    private final BplSnapshotDao snapshots;
     private final SetupRequestDao requests;
     private final NamedParameterJdbcTemplate readOnly;
     private final TransactionTemplate readOnlyTx;
     private final Clock clock;
 
-    public ValidationServiceImpl(RuleDao rules, BuiltInRules builtIns, ValidationRunDao runs, SnapshotStore snapshots,
+    public ValidationServiceImpl(RuleDao rules, BuiltInRules builtIns, ValidationRunDao runs, BplSnapshotDao snapshots,
                                  SetupRequestDao requests, DataSource dataSource, PlatformTransactionManager txManager,
                                  SetupProperties props, Clock clock) {
         this.rules = rules;
@@ -197,7 +197,7 @@ public class ValidationServiceImpl implements ValidationService {
                 .addValue("pyend", r.getPlanYearEndDate())
                 .addValue("confirmed", listParam(confirmed))
                 .addValue("renamed", listParam(renamed));
-        var payload = SingletonSupplier.of(() -> r.getBplPayloadLocation() == null ? null : snapshots.payload(r.getBplPayloadLocation()));
+        var payload = SingletonSupplier.of(() -> snapshots.latest(r.getId()).orElse(null));
         return new RuleContext(r, summary, params, confirmed, payload::obtain);
     }
 

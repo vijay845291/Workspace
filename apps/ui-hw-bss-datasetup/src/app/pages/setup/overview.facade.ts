@@ -49,7 +49,7 @@ export class OverviewFacade {
 
   private load(id: number, status: RequestStatus) {
     this.call(this.api.phaseHistory(id), (h) => this.history.set(h.slice().reverse().map(toHistoryLine)));
-    if (this.setupFacade.setup()?.bplPulledAt) this.call(this.planMappingApi.summary(id), (m) => this.pendingGoingAway.set(m.goingAway.pending));
+    if (this.setupFacade.setup()?.bplPulledAt) this.call(this.planMappingApi.counts(id), (m) => this.pendingGoingAway.set(m.goingAway.pending));
     if (status === 'COMPLETED') this.call(this.api.report(id, 'reconciliation'), (r) => this.reconciliation.set(r));
     if (status === 'CANCELLED') this.call(this.api.report(id, 'cancellation'), (c) => this.cancelReport.set(c));
   }

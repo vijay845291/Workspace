@@ -2,8 +2,8 @@ package com.trinet.hw.bss.datasetup.service;
 
 import com.trinet.hw.bss.datasetup.dto.config.CarrierRuleRequest;
 import com.trinet.hw.bss.datasetup.dto.config.CarrierRuleView;
-import com.trinet.hw.bss.datasetup.dto.config.RuleConfigRequest;
-import com.trinet.hw.bss.datasetup.dto.config.RuleFlagRequest;
+import com.trinet.hw.bss.datasetup.dto.config.RuleEntryRequest;
+import com.trinet.hw.bss.datasetup.dto.config.RuleEntryView;
 import com.trinet.hw.bss.datasetup.dto.config.RuleSetRequest;
 import com.trinet.hw.bss.datasetup.dto.config.RuleSetView;
 import java.util.List;
@@ -26,17 +26,13 @@ public interface OfferingRuleService {
     /** Cascades to its flags, configs, carrier rules, supplements and bundle quarters. */
     void removeRuleSet(Long setupId, Long ruleSetId);
 
-    RuleSetView.Flag addFlag(Long setupId, Long ruleSetId, RuleFlagRequest req);
+/** A flag or config of the rule set from the plan-year start date; {@code kind} and {@code key} are required. */
+    RuleEntryView addEntry(Long setupId, Long ruleSetId, RuleEntryRequest req);
 
-    RuleSetView.Flag changeFlag(Long setupId, Long ruleSetId, Long flagId, RuleFlagRequest req);
+    /** The kind names the table the id belongs to; a {@code kind} in the body must match it. */
+    RuleEntryView changeEntry(Long setupId, Long ruleSetId, RuleEntryView.Kind kind, Long entryId, RuleEntryRequest req);
 
-    void removeFlag(Long setupId, Long ruleSetId, Long flagId);
-
-    RuleSetView.Config addConfig(Long setupId, Long ruleSetId, RuleConfigRequest req);
-
-    RuleSetView.Config changeConfig(Long setupId, Long ruleSetId, Long configId, RuleConfigRequest req);
-
-    void removeConfig(Long setupId, Long ruleSetId, Long configId);
+    void removeEntry(Long setupId, Long ruleSetId, RuleEntryView.Kind kind, Long entryId);
 
     /** Filters are optional. */
     List<CarrierRuleView> carrierRules(Long setupId, String exchange, String quarter, Integer planYear, Long ruleSetId,

@@ -10,11 +10,12 @@ import com.trinet.hw.bss.datasetup.dto.PlanRegion;
 import com.trinet.hw.bss.datasetup.dto.PlanRow;
 import com.trinet.hw.bss.datasetup.dto.PlanView;
 import com.trinet.hw.bss.datasetup.dto.common.BenefitTypeRef;
-import com.trinet.hw.bss.datasetup.dto.plan.ContinuingPlanView;
-import com.trinet.hw.bss.datasetup.dto.plan.GoingAwayPlanView;
-import com.trinet.hw.bss.datasetup.dto.plan.NewPlanView;
+import com.trinet.hw.bss.datasetup.dto.common.PageInfo;
 import com.trinet.hw.bss.datasetup.dto.plan.OfferedPlanView;
-import com.trinet.hw.bss.datasetup.dto.plan.PlanMappingSummary;
+import com.trinet.hw.bss.datasetup.dto.plan.PlanMappingCounts;
+import com.trinet.hw.bss.datasetup.dto.plan.PlanMappingFilter;
+import com.trinet.hw.bss.datasetup.dto.plan.PlanMappingList;
+import com.trinet.hw.bss.datasetup.dto.plan.PlanMappingRow;
 import com.trinet.hw.bss.datasetup.entity.SetupRequest;
 import com.trinet.hw.bss.datasetup.exception.ApiException;
 import com.trinet.hw.bss.datasetup.model.BenefitType;
@@ -35,18 +36,19 @@ import java.util.Collection;
 import java.util.Comparator;
 import java.util.EnumSet;
 import java.util.HashMap;
-import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.function.Function;
-import java.util.function.Predicate;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
@@ -63,7 +65,8 @@ public class PlanQueryServiceImpl implements PlanQueryService {
 
     /** What every list of a setup's or a quarter's plans shows with each plan. */
     private static final Set<Include.Plan> LIST = EnumSet.of(Include.Plan.CARRIER, Include.Plan.REGIONS, Include.Plan.BASE_MAPPING);
-    private static final Set<Include.Plan> CARRIER_ONLY = EnumSet.of(Include.Plan.CARRIER);
+    /** Codes that contain the searched code: enough rows to find the exact one. */
+    private static final int ONE_PLAN_SEARCH = 1000;
 
     private final SetupRequestService setups;
     private final LiveOfferingService offerings;
@@ -75,96 +78,96 @@ public class PlanQueryServiceImpl implements PlanQueryService {
 
     // ---------- Phase 03 ----------
 
+    /** What one plan read shows: the list's data plus the name history. */
+    private static final Set<Include.Plan> ONE = EnumSet.of(Include.Plan.CARRIER, Include.Plan.REGIONS, Include.Plan.BASE_MAPPING,
+            Include.Plan.NAME_HISTORY);
+
     @Override
     @Transactional(readOnly = true)
-    public PlanMappingSummary summary(Long setupId) {
+    public PlanMappingList planMapping(Long setupId, PlanMappingFilter filter, Pageable pageable) {
+        requireSortable(pageable.getSort());
         var r = setups.require(setupId);
         var summary = summaryOf(r);
+        var entries = goingAwayByCode(r);
+        var codes = allCodes(summary, entries).stream()
+                .filter(code -> fits(code, classificationOf(code, summary, entries), filter, summary, entries))
+                .toList();
+        var all = codes.isEmpty() ? List.<PlanView>of() : plans.plans(r.getOpenEnrollmentQuarter(), codes).stream()
+                .map(p -> inSetup(r, summary, p))
+                .filter(v -> matches(v.code(), v.name(), filter.search()))
+                .sorted(comparator(pageable.getSort()))
+                .toList();
+        var page = page(all, pageable);
+        return new PlanMappingList(rows(r, summary, entries, page.getContent(), LIST),
+                new PageInfo(page.getNumber(), page.getSize(), page.getTotalElements(), page.getTotalPages()), counts(r, summary));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<PlanMappingRow> planMapping(Long setupId, Collection<String> codes) {
+        var r = setups.require(setupId);
+        var summary = summaryOf(r);
+        var entries = goingAwayByCode(r);
+        var wanted = new LinkedHashSet<>(codes);
+        var unknown = wanted.stream().filter(code -> classificationOf(code, summary, entries) == null).sorted().toList();
+        if (!unknown.isEmpty()) throw ApiException.notFound("Plans " + unknown + " of setup " + setupId).with("plans", unknown);
+        var views = plans.plans(r.getOpenEnrollmentQuarter(), wanted).stream().map(p -> inSetup(r, summary, p)).toList();
+        var byCode = rows(r, summary, entries, views, ONE).stream()
+                .collect(Collectors.toMap(PlanMappingRow::code, Function.identity(), (first, other) -> first));
+        var missing = wanted.stream().filter(code -> !byCode.containsKey(code)).sorted().toList();
+        if (!missing.isEmpty()) throw ApiException.notFound("Plans " + missing + " of setup " + setupId).with("plans", missing);
+        return wanted.stream().map(byCode::get).toList();
+    }
+
+    private List<PlanMappingRow> rows(SetupRequest r, LoadSummary summary, Map<String, GoingAwayEntry> entries, List<PlanView> views,
+                                      Set<Include.Plan> include) {
+        var complete = withIncludes(withPreviousBplCarrier(views, summary), r.getOpenEnrollmentQuarter(), r.getPlanYearStartDate(), include);
+        var types = benefitTypeRefs();
+        return complete.stream().map(v -> PlanMappingRow.of(v, classificationOf(v.code(), summary, entries), types.apply(v.benefitTypeCode()),
+                EffectiveDates.endOrNull(v.endDate()), entries.get(v.code()), r.dayBeforeStart())).toList();
+    }
+
+    /** A plan on the going-away list is GOING_AWAY whatever the load said; null when the code is not a plan of the setup. */
+    private static PlanMappingRow.Classification classificationOf(String code, LoadSummary summary, Map<String, GoingAwayEntry> entries) {
+        if (entries.containsKey(code)) return PlanMappingRow.Classification.GOING_AWAY;
+        var c = summary.classification().get(code);
+        return c == null ? null : PlanMappingRow.Classification.of(c);
+    }
+
+    private static Set<String> allCodes(LoadSummary summary, Map<String, GoingAwayEntry> entries) {
+        var codes = new LinkedHashSet<>(summary.classification().keySet());
+        codes.addAll(entries.keySet());
+        return codes;
+    }
+
+    /** CONTINUING includes RENAMED; withoutCarrier keeps new plans without a carrier; decision keeps going-away plans with it. */
+    private static boolean fits(String code, PlanMappingRow.Classification c, PlanMappingFilter f, LoadSummary summary,
+                                Map<String, GoingAwayEntry> entries) {
+        if (c == null) return false;
+        if (f.classification() != null && c != f.classification()
+                && !(f.classification() == PlanMappingRow.Classification.CONTINUING && c == PlanMappingRow.Classification.RENAMED)) {
+            return false;
+        }
+        if (f.withoutCarrier() && !(c == PlanMappingRow.Classification.NEW && summary.unresolvedPlans().contains(code))) return false;
+        return f.decision() == null || (c == PlanMappingRow.Classification.GOING_AWAY && entries.get(code).decision() == f.decision());
+    }
+
+    private static Map<String, GoingAwayEntry> goingAwayByCode(SetupRequest r) {
+        var byCode = new LinkedHashMap<String, GoingAwayEntry>();
+        r.getGoingAwayPlans().forEach(e -> byCode.putIfAbsent(e.planCode(), e));
+        return byCode;
+    }
+
+    private static PlanMappingCounts counts(SetupRequest r, LoadSummary summary) {
         var counts = summary.getCounts();
         var decisions = r.getGoingAwayPlans().stream().collect(Collectors.groupingBy(GoingAwayEntry::decision, Collectors.counting()));
-        return new PlanMappingSummary(
-                new PlanMappingSummary.NewPlans(counts.get(Classification.NEW).intValue(), summary.unresolvedPlans().size()),
-                new PlanMappingSummary.ContinuingPlans(
+        return new PlanMappingCounts(
+                new PlanMappingCounts.NewPlanCounts(counts.get(Classification.NEW).intValue(), summary.unresolvedPlans().size()),
+                new PlanMappingCounts.ContinuingPlanCounts(
                         (int) (counts.get(Classification.CONTINUING) + counts.get(Classification.CONTINUING_RENAMED)),
                         counts.get(Classification.CONTINUING_RENAMED).intValue()),
-                new PlanMappingSummary.GoingAway(r.getGoingAwayPlans().size(), count(decisions, Decision.PENDING),
+                new PlanMappingCounts.GoingAwayCounts(r.getGoingAwayPlans().size(), count(decisions, Decision.PENDING),
                         count(decisions, Decision.CONFIRMED), count(decisions, Decision.KEPT)));
-    }
-
-    @Override
-    @Transactional(readOnly = true)
-    public Page<NewPlanView> newPlans(Long setupId, String search, boolean withoutCarrier, Pageable pageable) {
-        var r = setups.require(setupId);
-        var summary = summaryOf(r);
-        Predicate<String> unresolved = withoutCarrier ? summary.unresolvedPlans()::contains : code -> true;
-        var page = setupPlans(r, summary, summary.codesOf(Classification.NEW).stream().filter(unresolved).toList(), search, LIST, pageable);
-        var types = benefitTypeRefs();
-        return page.map(v -> NewPlanView.of(v, types.apply(v.benefitTypeCode())));
-    }
-
-    @Override
-    @Transactional(readOnly = true)
-    public List<NewPlanView> newPlans(Long setupId, Collection<String> codes) {
-        var r = setups.require(setupId);
-        var types = benefitTypeRefs();
-        return ofSetup(r, codes, LIST).stream().map(v -> NewPlanView.of(v, types.apply(v.benefitTypeCode()))).toList();
-    }
-
-    @Override
-    @Transactional(readOnly = true)
-    public Page<ContinuingPlanView> continuingPlans(Long setupId, String search, boolean renamed, Pageable pageable) {
-        var r = setups.require(setupId);
-        var summary = summaryOf(r);
-        var codes = summary.classification().entrySet().stream()
-                .filter(e -> renamed ? e.getValue() == Classification.CONTINUING_RENAMED
-                        : e.getValue() == Classification.CONTINUING || e.getValue() == Classification.CONTINUING_RENAMED)
-                .map(Map.Entry::getKey).toList();
-        var page = setupPlans(r, summary, codes, search, CARRIER_ONLY, pageable);
-        var types = benefitTypeRefs();
-        return page.map(v -> ContinuingPlanView.of(v, types.apply(v.benefitTypeCode()), EffectiveDates.endOrNull(v.endDate())));
-    }
-
-    @Override
-    @Transactional(readOnly = true)
-    public ContinuingPlanView continuingPlan(Long setupId, String code) {
-        var r = setups.require(setupId);
-        var c = summaryOf(r).classification().get(code);
-        if (c != Classification.CONTINUING && c != Classification.CONTINUING_RENAMED) {
-            throw ApiException.notFound("Continuing plan " + code + " of setup " + setupId);
-        }
-        var v = ofSetup(r, List.of(code), EnumSet.of(Include.Plan.CARRIER, Include.Plan.NAME_HISTORY)).get(0);
-        return ContinuingPlanView.of(v, benefitTypeRefs().apply(v.benefitTypeCode()), EffectiveDates.endOrNull(v.endDate()));
-    }
-
-    @Override
-    @Transactional(readOnly = true)
-    public Page<GoingAwayPlanView> goingAwayPlans(Long setupId, Decision decision, String search, Pageable pageable) {
-        var r = setups.require(setupId);
-        var entries = r.getGoingAwayPlans().stream().filter(e -> decision == null || e.decision() == decision).toList();
-        var views = goingAway(r, entries).stream()
-                .filter(v -> matches(v.code(), v.name(), search))
-                .sorted(goingAwayOrder(pageable.getSort()))
-                .toList();
-        return page(views, pageable);
-    }
-
-    @Override
-    @Transactional(readOnly = true)
-    public List<GoingAwayPlanView> goingAwayPlans(Long setupId, Collection<String> codes) {
-        var r = setups.require(setupId);
-        var wanted = new HashSet<>(codes);
-        return goingAway(r, r.getGoingAwayPlans().stream().filter(e -> wanted.contains(e.planCode())).toList());
-    }
-
-    private List<GoingAwayPlanView> goingAway(SetupRequest r, List<GoingAwayEntry> entries) {
-        if (entries.isEmpty()) return List.of();
-        var byCode = ofSetup(r, entries.stream().map(GoingAwayEntry::planCode).toList(), CARRIER_ONLY).stream()
-                .collect(Collectors.toMap(PlanView::code, Function.identity(), (first, other) -> first));
-        var types = benefitTypeRefs();
-        return entries.stream().map(e -> {
-            var plan = byCode.get(e.planCode());
-            return GoingAwayPlanView.of(e, plan, plan == null ? null : types.apply(plan.benefitTypeCode()), r.dayBeforeStart());
-        }).toList();
     }
 
     // ---------- live quarter and active plans ----------
@@ -193,6 +196,18 @@ public class PlanQueryServiceImpl implements PlanQueryService {
         return activePlans(quarter, asOf != null ? asOf : LocalDate.now(clock), search, pageable, LIST);
     }
 
+    @Override
+    @Transactional(readOnly = true)
+    public OfferedPlanView activePlan(String quarter, LocalDate asOf, String code) {
+        var on = asOf != null ? asOf : LocalDate.now(clock);
+        // read through the active-plan query, so plans of a setup that is not activated never appear (BR-06)
+        var row = plans.activePlans(quarter, on, code, PageRequest.of(0, ONE_PLAN_SEARCH, Sort.by("code"))).getContent().stream()
+                .filter(p -> p.code().equals(code)).findFirst()
+                .orElseThrow(() -> ApiException.notFound("Plan " + code + " active in " + quarter + " on " + on));
+        var view = withIncludes(List.of(PlanView.of(row, PlanStatus.ACTIVE)), quarter, on, LIST).get(0);
+        return OfferedPlanView.of(view, benefitTypeRefs().apply(view.benefitTypeCode()));
+    }
+
     private Page<OfferedPlanView> activePlans(String quarter, LocalDate on, String search, Pageable pageable, Set<Include.Plan> include) {
         requireSortable(pageable.getSort());
         var page = plans.activePlans(quarter, on, search, pageable);
@@ -206,29 +221,6 @@ public class PlanQueryServiceImpl implements PlanQueryService {
 
     private static LoadSummary summaryOf(SetupRequest r) {
         return Objects.requireNonNullElseGet(r.getLoadSummary(), LoadSummary::empty);
-    }
-
-    /** The setup's plans among {@code codes} (about 850 at most) in one read, filtered, sorted and paged in memory. */
-    private Page<PlanView> setupPlans(SetupRequest r, LoadSummary summary, Collection<String> codes, String search,
-                                      Set<Include.Plan> include, Pageable pageable) {
-        requireSortable(pageable.getSort());
-        if (codes.isEmpty()) return Page.empty(pageable);
-        var all = plans.plans(r.getOpenEnrollmentQuarter(), codes).stream()
-                .map(p -> inSetup(r, summary, p))
-                .filter(v -> matches(v.code(), v.name(), search))
-                .sorted(comparator(pageable.getSort()))
-                .toList();
-        var page = page(all, pageable);
-        var content = withIncludes(withPreviousBplCarrier(page.getContent(), summary), r.getOpenEnrollmentQuarter(),
-                r.getPlanYearStartDate(), include);
-        return new PageImpl<>(content, pageable, all.size());
-    }
-
-    /** The given plans as the setup sees them, by code. */
-    private List<PlanView> ofSetup(SetupRequest r, Collection<String> codes, Set<Include.Plan> include) {
-        var summary = summaryOf(r);
-        var views = withPreviousBplCarrier(plans.plans(r.getOpenEnrollmentQuarter(), codes).stream().map(p -> inSetup(r, summary, p)).toList(), summary);
-        return withIncludes(views, r.getOpenEnrollmentQuarter(), r.getPlanYearStartDate(), include);
     }
 
     /** DD-5 a, worked out on read for the page's continuing plans with one carrier read (design assumption A1). */
@@ -306,14 +298,5 @@ public class PlanQueryServiceImpl implements PlanQueryService {
             result = result == null ? next : result.thenComparing(next);
         }
         return result == null ? SORTABLE.get("code") : result.thenComparing(SORTABLE.get("code"));
-    }
-
-    private static Comparator<GoingAwayPlanView> goingAwayOrder(Sort sort) {
-        var byName = Comparator.comparing(GoingAwayPlanView::name, Comparator.nullsLast(String.CASE_INSENSITIVE_ORDER));
-        var byCode = Comparator.comparing(GoingAwayPlanView::code);
-        var order = sort.getOrderFor("name");
-        if (order != null) return (order.isAscending() ? byName : byName.reversed()).thenComparing(byCode);
-        order = sort.getOrderFor("code");
-        return order != null && order.isDescending() ? byCode.reversed() : byCode;
     }
 }

@@ -399,7 +399,6 @@ CREATE TABLE `renewal_window` (
 
 CREATE TABLE `setup_request` (
   `id` bigint PRIMARY KEY AUTO_INCREMENT,
-  `renewal_window_id` bigint NOT NULL,
   `exchange_bundle_id` bigint NOT NULL COMMENT 'The FULL_EXCHANGE bundle',
   `cohort_id` bigint NOT NULL COMMENT 'The quarter',
   `plan_year` smallint NOT NULL,
@@ -407,13 +406,7 @@ CREATE TABLE `setup_request` (
   `plan_year_end_date` date NOT NULL,
   `status` varchar(20) NOT NULL DEFAULT 'PENDING',
   `current_phase` varchar(3) NOT NULL DEFAULT 'P01',
-  `returned_to_phase` varchar(3),
-  `return_reason` varchar(1000),
-  `failure_cause` varchar(1000),
-  `attempt_no` int NOT NULL DEFAULT 1,
-  `bpl_pulled_at` datetime,
-  `bpl_payload_sha256` char(64),
-  `bpl_payload_location` varchar(500),
+  `status_reason` varchar(1000) COMMENT 'Why the setup is RETURNED or FAILED; earlier reasons are in audit_log',
   `going_away_plans` json,
   `load_summary` json,
   `approved_by` varchar(25),
@@ -421,13 +414,19 @@ CREATE TABLE `setup_request` (
   `approved_fingerprint` char(64),
   `activated_at` datetime,
   `completed_at` datetime,
-  `validation_report` json,
-  `reconciliation_report` json,
   `open_key` varchar(40) UNIQUE,
   `created_by` varchar(25) NOT NULL,
   `created_at` datetime NOT NULL,
   `updated_by` varchar(25),
   `updated_at` datetime
+);
+
+CREATE TABLE `bpl_snapshot` (
+  `id` bigint PRIMARY KEY AUTO_INCREMENT,
+  `setup_request_id` bigint NOT NULL,
+  `pulled_at` datetime NOT NULL,
+  `payload_sha256` char(64) NOT NULL,
+  `payload` text NOT NULL COMMENT 'The BPL response exactly as received, so its SHA-256 can be recomputed'
 );
 
 CREATE TABLE `audit_log` (
@@ -485,6 +484,8 @@ CREATE TABLE `validation_result` (
   `result` varchar(8) NOT NULL,
   `row_count` int NOT NULL DEFAULT 0,
   `sample_rows` json,
+  `expected` varchar(1000) COMMENT 'JSON value, so a stored run is a complete report',
+  `actual` varchar(1000),
   `message` varchar(1000),
   `duration_ms` int
 );
@@ -545,11 +546,13 @@ CREATE UNIQUE INDEX `region_index_26` ON `region` (`state_id`, `code`);
 
 CREATE UNIQUE INDEX `renewal_window_index_27` ON `renewal_window` (`exchange_bundle_id`, `cohort_id`, `plan_year`);
 
-CREATE INDEX `audit_log_index_28` ON `audit_log` (`entity_table`, `entity_key`);
+CREATE UNIQUE INDEX `bpl_snapshot_index_28` ON `bpl_snapshot` (`setup_request_id`, `pulled_at`);
 
-CREATE INDEX `audit_log_index_29` ON `audit_log` (`setup_request_id`, `acted_at`);
+CREATE INDEX `audit_log_index_29` ON `audit_log` (`entity_table`, `entity_key`);
 
-CREATE UNIQUE INDEX `validation_rule_index_30` ON `validation_rule` (`rule_id`, `version`);
+CREATE INDEX `audit_log_index_30` ON `audit_log` (`setup_request_id`, `acted_at`);
+
+CREATE UNIQUE INDEX `validation_rule_index_31` ON `validation_rule` (`rule_id`, `version`);
 
 ALTER TABLE `bundle` COMMENT = 'Everything offered is a bundle: STATIC, CUSTOM or FULL_EXCHANGE';
 
@@ -580,6 +583,8 @@ ALTER TABLE `offering_carrier` COMMENT = 'name is the latest name; offering_carr
 ALTER TABLE `state` COMMENT = 'Loaded once (50 states, DC and territories); used for plan situs, carrier rule HQ state and carrier availability';
 
 ALTER TABLE `region` COMMENT = 'BPL is the source: the BPL load adds any region it has not seen before, like new benefit types';
+
+ALTER TABLE `bpl_snapshot` COMMENT = 'One row per BPL load or re-pull (D-39). Kept in the database, not in files or S3; insert-only';
 
 ALTER TABLE `cohort_plan_year` ADD FOREIGN KEY (`cohort_id`) REFERENCES `cohort` (`id`);
 
@@ -677,11 +682,11 @@ ALTER TABLE `renewal_window` ADD FOREIGN KEY (`exchange_bundle_id`) REFERENCES `
 
 ALTER TABLE `renewal_window` ADD FOREIGN KEY (`cohort_id`) REFERENCES `cohort` (`id`);
 
-ALTER TABLE `setup_request` ADD FOREIGN KEY (`renewal_window_id`) REFERENCES `renewal_window` (`id`);
-
 ALTER TABLE `setup_request` ADD FOREIGN KEY (`exchange_bundle_id`) REFERENCES `bundle` (`id`);
 
 ALTER TABLE `setup_request` ADD FOREIGN KEY (`cohort_id`) REFERENCES `cohort` (`id`);
+
+ALTER TABLE `bpl_snapshot` ADD FOREIGN KEY (`setup_request_id`) REFERENCES `setup_request` (`id`);
 
 ALTER TABLE `audit_log` ADD FOREIGN KEY (`setup_request_id`) REFERENCES `setup_request` (`id`);
 

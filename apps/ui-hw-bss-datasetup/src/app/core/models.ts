@@ -69,7 +69,6 @@ export interface Setup {
   planYearEnd: string;
   status: RequestStatus;
   currentPhase: Phase;
-  attemptNo: number;
   createdBy: string;
   createdAt: string;
   bplPulledAt?: string | null;
@@ -162,59 +161,59 @@ export interface PlanRegion { region: string; subRegion?: string | null; mandato
 export interface NameRow { name: string; effectiveDate: string; endDate: string; }
 
 /** GET /setup/plan-mapping/summary: counts for the Phase 03 tabs and exit check. */
-export interface PlanMappingSummary {
+export interface PlanMappingCounts {
   newPlans: { total: number; withoutCarrier: number };
   continuingPlans: { total: number; renamed: number };
   goingAway: { total: number; pending: number; confirmed: number; kept: number };
 }
 
-/** GET /setup/plan-mapping/new: a plan BPL sends for the first time (FR-10, FR-11, FR-13). */
-export interface NewPlan {
+export type PlanMappingClassification = 'NEW' | 'CONTINUING' | 'RENAMED' | 'GOING_AWAY';
+
+/**
+ * GET /setup/plan-mapping: one plan of a setup in Phase 03, whatever its classification (FR-10 to FR-13). The section that
+ * fits the classification is filled: newPlan for NEW, continuing for CONTINUING and RENAMED, goingAway for GOING_AWAY.
+ */
+export interface PlanMappingRow {
   code: string;
   name: string;
-  benefitType: BenefitTypeRef;
-  situs: string;
-  category?: string | null;
-  widelyAvailable?: boolean | null;
-  bundleExclusive?: boolean | null;
-  associatedPlanCode?: string | null;
-  bplCarrier?: string | null;
-  carrier?: CarrierRef | null;
-  carrierSource?: SuggestionSource | null;
-  regions: PlanRegion[];
-  basePlan?: { code: string; description?: string | null; offeringPlanDescription?: string | null } | null;
-  status: 'ACTIVE' | 'PENDING';
-  effectiveFrom: string;
-}
-
-/** GET /setup/plan-mapping/continue: a plan BPL sends again; newName when BPL renamed it (FR-12). */
-export interface ContinuingPlan {
-  code: string;
-  name: string;
-  newName?: string | null;
-  benefitType: BenefitTypeRef;
-  situs: string;
-  bplCarrier?: string | null;
-  /** BR-15 (DD-5 a): the BPL carrier of the plan's offering carrier when BPL now sends another. */
-  previousBplCarrier?: string | null;
-  carrier?: CarrierRef | null;
-  effectiveFrom: string;
-  effectiveTo?: string | null;
-  nameHistory?: NameRow[];
-}
-
-/** GET /setup/plan-mapping/going-away: a plan BPL no longer sends, or one a user ended (BR-07). */
-export interface GoingAwayPlan {
-  code: string;
-  name?: string | null;
+  classification: PlanMappingClassification;
   benefitType?: BenefitTypeRef | null;
+  situs?: string | null;
+  bplCarrier?: string | null;
   carrier?: CarrierRef | null;
-  source: 'MISSING_FROM_BPL' | 'MANUAL';
-  decision: Decision;
-  reason?: string | null;
-  decidedBy?: string | null;
-  decidedAt?: string | null;
-  endsOn?: string | null;
+  status?: 'ACTIVE' | 'PENDING';
+  effectiveFrom?: string | null;
+  effectiveTo?: string | null;
+  newPlan?: {
+    category?: string | null;
+    widelyAvailable?: boolean | null;
+    bundleExclusive?: boolean | null;
+    associatedPlanCode?: string | null;
+    carrierSource?: SuggestionSource | null;
+    regions: PlanRegion[];
+    basePlan?: { code: string; description?: string | null; offeringPlanDescription?: string | null } | null;
+  } | null;
+  /** previousBplCarrier: BR-15 (DD-5 a), the BPL carrier of the plan's offering carrier when BPL now sends another. */
+  continuing?: { newName?: string | null; previousBplCarrier?: string | null; nameHistory?: NameRow[] | null } | null;
+  goingAway?: {
+    source: 'MISSING_FROM_BPL' | 'MANUAL';
+    decision: Decision;
+    reason?: string | null;
+    decidedBy?: string | null;
+    decidedAt?: string | null;
+    endsOn?: string | null;
+  } | null;
+}
+
+/** One page of plan mapping rows with the counts of every classification. */
+export interface PlanMappingList extends Page<PlanMappingRow> { counts: PlanMappingCounts; }
+
+export type GoingAwayAction = 'END' | 'CONFIRM' | 'KEEP' | 'RESET' | 'REMOVE';
+
+/** PATCH /setup/plan-mapping/{code}: only the fields sent change, and they must fit the plan's classification. */
+export interface PlanMappingChange extends PlanChange {
+  newName?: string;
+  goingAway?: { action: GoingAwayAction; reason?: string | null };
 }
 
 /** GET /setup/live-plans and /setup/active-plans: an active plan of a quarter with its regions and base plan. */
@@ -390,6 +389,21 @@ export interface VoluntaryPlanType extends Dated {
   description?: string | null;
   displayOrder?: number | null;
 }
+
+export type SupplementType = 'EXCESS' | 'VOLUNTARY';
+/** GET /setup/supplements: an excess option (code) or a voluntary plan type (benefitType, displayOrder), told apart by type. */
+export interface Supplement extends Dated {
+  id: number;
+  type: SupplementType;
+  ruleSet?: RuleSetRef | null;
+  code?: string | null;
+  benefitType?: BenefitTypeRef | null;
+  description?: string | null;
+  displayOrder?: number | null;
+}
+
+/** Flags and configs of a rule set are written as entries told apart by kind. */
+export type RuleEntryKind = 'FLAG' | 'CONFIG';
 
 /** A write body of a configuration row: the request fields of its category, by name. */
 export type ConfigRowValues = Record<string, unknown>;

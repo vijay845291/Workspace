@@ -1,13 +1,13 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
-import { Observable, forkJoin } from 'rxjs';
+import { Observable } from 'rxjs';
 import { BenefitTypeApi } from '../../core/api/benefit-type.api';
 import { CarrierApi } from '../../core/api/carrier.api';
 import { PlanMappingApi } from '../../core/api/plan-mapping.api';
 import { calls } from '../../core/calls';
 import { dayBefore, formatDate, plural } from '../../core/labels';
 import {
-  BaseMappingBulkChange, BenefitType, ContinuingPlan, Decision, GoingAwayEntry, GoingAwayPlan, NewPlan, OfferingCarrier, PlanChange, SetupPlan,
+  BaseMappingBulkChange, BenefitType, Decision, GoingAwayAction, GoingAwayEntry, OfferingCarrier, PlanChange, PlanMappingRow, SetupPlan,
   UploadResult,
 } from '../../core/models';
 import { Toasts } from '../../core/toast';
@@ -32,36 +32,25 @@ export type BulkSelection =
 export const PAGE_SIZES = [25, 50, 100] as const;
 const examples = 5;
 
-/** The work list: one row per plan, from the new, continuing and going-away lists of the setup. */
-function newRow(p: NewPlan): SetupPlan {
+/** The work list: one row per plan of the setup's plan mapping list. */
+function toSetupPlan(p: PlanMappingRow): SetupPlan {
+  const n = p.newPlan;
+  const base = n?.basePlan;
   return {
-    code: p.code, name: p.name, classification: 'NEW', benefitTypeCode: p.benefitType.code, situs: p.situs,
-    offeringCarrierId: p.carrier?.id ?? null, carrier: p.carrier, planCategoryCode: p.category, widelyAvailable: p.widelyAvailable,
-    bundleExclusive: p.bundleExclusive, associatedPlanCode: p.associatedPlanCode, effectiveDate: p.effectiveFrom, status: p.status,
-    bplCarrier: p.bplCarrier, suggestionSource: p.carrierSource, regions: p.regions,
-    baseMapping: p.basePlan
-      ? { basePlanCode: p.basePlan.code, basePlanDescription: p.basePlan.description, offeringPlanDescription: p.basePlan.offeringPlanDescription }
-      : null,
+    code: p.code, name: p.name ?? p.code, classification: p.classification === 'RENAMED' ? 'CONTINUING_RENAMED' : p.classification,
+    benefitTypeCode: p.benefitType?.code ?? '', situs: p.situs ?? '', offeringCarrierId: p.carrier?.id ?? null, carrier: p.carrier,
+    effectiveDate: p.effectiveFrom ?? '', status: p.status, bplCarrier: p.bplCarrier,
+    planCategoryCode: n?.category, widelyAvailable: n?.widelyAvailable, bundleExclusive: n?.bundleExclusive,
+    associatedPlanCode: n?.associatedPlanCode, suggestionSource: n?.carrierSource, regions: n?.regions,
+    baseMapping: base ? { basePlanCode: base.code, basePlanDescription: base.description, offeringPlanDescription: base.offeringPlanDescription } : null,
+    newName: p.continuing?.newName, previousBplCarrier: p.continuing?.previousBplCarrier,
   };
 }
-function continuingRow(p: ContinuingPlan): SetupPlan {
-  return {
-    code: p.code, name: p.name, classification: p.newName ? 'CONTINUING_RENAMED' : 'CONTINUING', benefitTypeCode: p.benefitType.code,
-    situs: p.situs, offeringCarrierId: p.carrier?.id ?? null, carrier: p.carrier, effectiveDate: p.effectiveFrom, newName: p.newName,
-    bplCarrier: p.bplCarrier, previousBplCarrier: p.previousBplCarrier,
-  };
-}
-function goingRow(p: GoingAwayPlan): SetupPlan {
-  return {
-    code: p.code, name: p.name ?? p.code, classification: 'GOING_AWAY', benefitTypeCode: p.benefitType?.code ?? '', situs: '',
-    offeringCarrierId: p.carrier?.id ?? null, carrier: p.carrier, effectiveDate: '',
-  };
-}
-const entryOf = (p: GoingAwayPlan): GoingAwayEntry =>
-  ({ planCode: p.code, source: p.source, decision: p.decision, reason: p.reason, decidedBy: p.decidedBy, decidedAt: p.decidedAt });
+const entryOf = (p: PlanMappingRow): GoingAwayEntry[] => p.goingAway ? [{ planCode: p.code, ...p.goingAway }] : [];
+const ACTION: Record<Decision, GoingAwayAction> = { CONFIRMED: 'CONFIRM', KEPT: 'KEEP', PENDING: 'RESET' };
 
 /**
- * Phase 03 plan mapping (FR-10 to FR-13): the new, continuing and going-away plans of the setup (every page, DD-8) as
+ * Phase 03 plan mapping (FR-10 to FR-13): every plan of the setup from the one plan mapping list (every page, DD-8) as
  * one work list, and the carriers; the work screen's view, filters, selection and bulk actions. Every bulk write is one request,
  * all or nothing; a refusal names the plans (problemInterceptor) and the list is read again.
  */
@@ -187,10 +176,9 @@ export class PlanMappingFacade {
   }
 
   private load(id: number) {
-    const lists = forkJoin({ fresh: this.planApi.allNew(id), continuing: this.planApi.allContinuing(id), going: this.planApi.allGoingAway(id) });
-    this.call(lists, ({ fresh, continuing, going }) => {
-      this.goingAway.set(going.map(entryOf));
-      this.plans.set([...fresh.map(newRow), ...continuing.map(continuingRow), ...going.map(goingRow)].sort((a, b) => a.code.localeCompare(b.code)));
+    this.call(this.planApi.all(id), (rows) => {
+      this.goingAway.set(rows.flatMap(entryOf));
+      this.plans.set(rows.map(toSetupPlan));
       this.loaded.set(true);
       if (!this.viewChosen) {
         this.viewChosen = true;
@@ -278,13 +266,13 @@ export class PlanMappingFacade {
 
   /** FR-10, AC-15: one carrier for new plans of one BPL carrier; the base plan mapping carrier follows. */
   assign(codes: string[], carrierId: number, then?: () => void) {
-    this.bulk(this.planApi.changeManyNew(this.setupId(), codes, { offeringCarrierId: carrierId }),
+    this.bulk(this.planApi.changeMany(this.setupId(), codes, { offeringCarrierId: carrierId }),
       `${this.carrierName(carrierId)} assigned`, codes.length > 1 ? `${codes.length} plans · the base plan mapping carrier changed too` : codes[0], then);
   }
 
   /** FR-13, DD-10: the same base plan for every listed new plan. */
   setBasePlan(codes: string[], change: BaseMappingBulkChange, then?: () => void) {
-    this.bulk(this.planApi.changeManyNew(this.setupId(), codes, { baseMapping: change }),
+    this.bulk(this.planApi.changeMany(this.setupId(), codes, { baseMapping: change }),
       `Base plan of ${plural(codes.length, 'plan')} updated`, `${change.basePlanCode} from ${this.startLabel()}`, then);
   }
 
@@ -292,34 +280,34 @@ export class PlanMappingFacade {
   decide(codes: string[], decision: Decision, reason: string | null, then?: () => void) {
     const what = decision === 'CONFIRMED' ? `confirmed; they end on ${this.lastDayLabel()} at activation`
       : decision === 'KEPT' ? 'kept' : 'reset to pending';
-    this.bulk(this.planApi.decideMany(this.setupId(), codes, decision, reason?.trim() || null),
+    this.bulk(this.planApi.changeMany(this.setupId(), codes, { goingAway: { action: ACTION[decision], reason: reason?.trim() || null } }),
       `${plural(codes.length, 'plan')} ${what}`, undefined, then);
   }
 
   /** FR-12: end continuing plans with one reason; they appear in Going away as Confirmed. */
   endPlans(codes: string[], reason: string, then?: () => void) {
-    this.bulk(this.planApi.endPlans(this.setupId(), codes, reason.trim()),
+    this.bulk(this.planApi.changeMany(this.setupId(), codes, { goingAway: { action: 'END', reason: reason.trim() } }),
       `${plural(codes.length, 'plan')} will end on ${this.lastDayLabel()}`, 'They are in the Going away view as Confirmed.', then);
   }
 
-  /** Manual entries only; one request per plan. */
+  /** Manual entries only; one request for all, all or none. */
   removeGoingAway(codes: string[], then?: () => void) {
-    this.bulk(forkJoin(codes.map((code) => this.planApi.removeGoingAway(this.setupId(), code))),
+    this.bulk(this.planApi.changeMany(this.setupId(), codes, { goingAway: { action: 'REMOVE' } }),
       `${plural(codes.length, 'plan')} removed from going away`, 'They continue in the new plan year.', then);
   }
 
   /** The drawer of one new plan (FR-11, FR-13, AC-16, AC-18). */
   changePlan(code: string, change: PlanChange, then?: () => void) {
-    this.write(this.planApi.changeNew(this.setupId(), code, change), `${code} saved`, undefined, then);
+    this.write(this.planApi.change(this.setupId(), code, change), `${code} saved`, undefined, then);
   }
 
   /** FR-12, DD-6: a corrected new name; the current name again makes the plan continuing. */
   rename(code: string, newName: string, then?: () => void) {
-    this.write(this.planApi.rename(this.setupId(), code, newName.trim()), `New name saved for ${code}`, `From ${this.startLabel()}`, then);
+    this.write(this.planApi.change(this.setupId(), code, { newName: newName.trim() }), `New name saved for ${code}`, `From ${this.startLabel()}`, then);
   }
 
   decideOne(code: string, decision: Decision, reason: string | null, then?: () => void) {
-    this.write(this.planApi.decide(this.setupId(), code, decision, reason?.trim() || null),
+    this.write(this.planApi.change(this.setupId(), code, { goingAway: { action: ACTION[decision], reason: reason?.trim() || null } }),
       decision === 'CONFIRMED' ? `${code} ends on ${this.lastDayLabel()}` : decision === 'KEPT' ? `${code} is kept` : `${code} is pending again`, undefined, then);
   }
 

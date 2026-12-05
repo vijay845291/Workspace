@@ -1,10 +1,10 @@
 package com.trinet.hw.bss.datasetup.service.impl;
 
-import com.trinet.hw.bss.datasetup.client.SnapshotStore;
 import com.trinet.hw.bss.datasetup.dao.SetupRequestDao;
 import com.trinet.hw.bss.datasetup.entity.SetupRequest;
 import com.trinet.hw.bss.datasetup.entity.converter.JsonConverters;
 import com.trinet.hw.bss.datasetup.service.FingerprintService;
+import com.trinet.hw.bss.datasetup.util.Hashes;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import lombok.RequiredArgsConstructor;
@@ -28,6 +28,6 @@ public class FingerprintServiceImpl implements FingerprintService {
         setups.activationInputs(r).forEach((name, rows) ->
                 rows.stream().map(JsonConverters::write).sorted().forEach(row -> parts.add(name + "=" + row)));
         parts.add("goingAway=" + JsonConverters.write(r.getGoingAwayPlans()));
-        return SnapshotStore.sha256(String.join("\n", parts).getBytes(StandardCharsets.UTF_8));
+        return Hashes.sha256(String.join("\n", parts).getBytes(StandardCharsets.UTF_8));
     }
 }

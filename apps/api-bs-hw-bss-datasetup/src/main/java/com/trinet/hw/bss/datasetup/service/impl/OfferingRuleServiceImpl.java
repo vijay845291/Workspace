@@ -11,8 +11,8 @@ import static com.trinet.hw.bss.datasetup.service.support.ConfigScope.to;
 
 import com.trinet.hw.bss.datasetup.dto.config.CarrierRuleRequest;
 import com.trinet.hw.bss.datasetup.dto.config.CarrierRuleView;
-import com.trinet.hw.bss.datasetup.dto.config.RuleConfigRequest;
-import com.trinet.hw.bss.datasetup.dto.config.RuleFlagRequest;
+import com.trinet.hw.bss.datasetup.dto.config.RuleEntryRequest;
+import com.trinet.hw.bss.datasetup.dto.config.RuleEntryView;
 import com.trinet.hw.bss.datasetup.dto.config.RuleSetRequest;
 import com.trinet.hw.bss.datasetup.dto.config.RuleSetView;
 import com.trinet.hw.bss.datasetup.exception.ApiException;
@@ -96,56 +96,58 @@ public class OfferingRuleServiceImpl implements OfferingRuleService {
         }).toList();
     }
 
-    // ---------- flags and configs ----------
+    // ---------- flags and configs (rule set entries) ----------
 
     @Override
     @Transactional
-    public RuleSetView.Flag addFlag(Long setupId, Long ruleSetId, RuleFlagRequest req) {
+    public RuleEntryView addEntry(Long setupId, Long ruleSetId, RuleEntryRequest req) {
+        if (req.kind() == null) throw ApiException.field("kind", "Kind is required: FLAG or CONFIG");
         scope.row(RULE_SET_TABLE, ruleSetId);
-        var id = idOf(tables.create(FLAGS, setupId, body("offeringRuleSetId", ruleSetId, "ruleKey", req.ruleKey(),
-                "ruleValue", req.ruleValue(), "description", req.description())));
-        return flagView(scope.row(FLAG_TABLE, id), scope.ofSetup(setupId));
+        var flag = req.kind() == RuleEntryView.Kind.FLAG;
+        var value = flag ? flagValue(req.value()) : req.value();
+        var id = idOf(tables.create(flag ? FLAGS : CONFIGS, setupId, flag
+                ? body("offeringRuleSetId", ruleSetId, "ruleKey", req.key(), "ruleValue", value, "description", req.description())
+                : body("offeringRuleSetId", ruleSetId, "configKey", req.key(), "configValue", value, "description", req.description())));
+        return entryView(req.kind(), id, scope.ofSetup(setupId));
     }
 
     @Override
     @Transactional
-    public RuleSetView.Flag changeFlag(Long setupId, Long ruleSetId, Long flagId, RuleFlagRequest req) {
-        requireOf(FLAG_TABLE, flagId, RULE_SET_ID, ruleSetId, "Flag");
-        var id = idOf(tables.change(FLAGS, flagId, setupId, body("ruleKey", req.ruleKey(), "ruleValue", req.ruleValue(),
-                "description", req.description())));
-        return flagView(scope.row(FLAG_TABLE, id), scope.ofSetup(setupId));
+    public RuleEntryView changeEntry(Long setupId, Long ruleSetId, RuleEntryView.Kind kind, Long entryId, RuleEntryRequest req) {
+        if (req.kind() != null && req.kind() != kind) throw ApiException.field("kind", "The kind in the body must match the kind of the entry");
+        var flag = kind == RuleEntryView.Kind.FLAG;
+        requireOf(flag ? FLAG_TABLE : CONFIG_TABLE, entryId, RULE_SET_ID, ruleSetId, flag ? "Flag" : "Config");
+        var value = flag ? flagValue(req.value()) : req.value();
+        var id = idOf(tables.change(flag ? FLAGS : CONFIGS, entryId, setupId, flag
+                ? body("ruleKey", req.key(), "ruleValue", value, "description", req.description())
+                : body("configKey", req.key(), "configValue", value, "description", req.description())));
+        return entryView(kind, id, scope.ofSetup(setupId));
     }
 
     @Override
     @Transactional
-    public void removeFlag(Long setupId, Long ruleSetId, Long flagId) {
-        requireOf(FLAG_TABLE, flagId, RULE_SET_ID, ruleSetId, "Flag");
-        tables.remove(FLAGS, flagId, setupId);
+    public void removeEntry(Long setupId, Long ruleSetId, RuleEntryView.Kind kind, Long entryId) {
+        var flag = kind == RuleEntryView.Kind.FLAG;
+        requireOf(flag ? FLAG_TABLE : CONFIG_TABLE, entryId, RULE_SET_ID, ruleSetId, flag ? "Flag" : "Config");
+        tables.remove(flag ? FLAGS : CONFIGS, entryId, setupId);
     }
 
-    @Override
-    @Transactional
-    public RuleSetView.Config addConfig(Long setupId, Long ruleSetId, RuleConfigRequest req) {
-        scope.row(RULE_SET_TABLE, ruleSetId);
-        var id = idOf(tables.create(CONFIGS, setupId, body("offeringRuleSetId", ruleSetId, "configKey", req.configKey(),
-                "configValue", req.configValue(), "description", req.description())));
-        return configView(scope.row(CONFIG_TABLE, id), scope.ofSetup(setupId));
+    /** A flag value is "true" or "false"; null leaves it unchanged. */
+    private static Boolean flagValue(String value) {
+        if (value == null) return null;
+        if ("true".equalsIgnoreCase(value.trim())) return Boolean.TRUE;
+        if ("false".equalsIgnoreCase(value.trim())) return Boolean.FALSE;
+        throw ApiException.field("value", "A FLAG value is true or false");
     }
 
-    @Override
-    @Transactional
-    public RuleSetView.Config changeConfig(Long setupId, Long ruleSetId, Long configId, RuleConfigRequest req) {
-        requireOf(CONFIG_TABLE, configId, RULE_SET_ID, ruleSetId, "Config");
-        var id = idOf(tables.change(CONFIGS, configId, setupId, body("configKey", req.configKey(), "configValue", req.configValue(),
-                "description", req.description())));
-        return configView(scope.row(CONFIG_TABLE, id), scope.ofSetup(setupId));
-    }
-
-    @Override
-    @Transactional
-    public void removeConfig(Long setupId, Long ruleSetId, Long configId) {
-        requireOf(CONFIG_TABLE, configId, RULE_SET_ID, ruleSetId, "Config");
-        tables.remove(CONFIGS, configId, setupId);
+    private RuleEntryView entryView(RuleEntryView.Kind kind, long id, Window w) {
+        if (kind == RuleEntryView.Kind.FLAG) {
+            var f = flagView(scope.row(FLAG_TABLE, id), w);
+            return new RuleEntryView(f.id(), kind, f.key(), f.value() == null ? null : f.value().toString(), f.description(),
+                    f.effectiveFrom(), f.effectiveTo(), f.status());
+        }
+        var c = configView(scope.row(CONFIG_TABLE, id), w);
+        return new RuleEntryView(c.id(), kind, c.key(), c.value(), c.description(), c.effectiveFrom(), c.effectiveTo(), c.status());
     }
 
     private static RuleSetView.Flag flagView(Map<String, Object> r, Window w) {

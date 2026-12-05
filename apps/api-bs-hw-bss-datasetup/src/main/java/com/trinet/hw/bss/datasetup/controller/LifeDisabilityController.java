@@ -74,14 +74,14 @@ public class LifeDisabilityController {
     @PostMapping(LifeDisability.OPTION_PLANS)
     @ResponseStatus(HttpStatus.CREATED)
     @PreAuthorize("hasAuthority('bss-setup:phase:edit')")
-    public DisabilityOptionView.Plan addPlan(@PathVariable Long optionId, @RequestParam Long setupId,
+    public DisabilityOptionView.OptionPlan addPlan(@PathVariable Long optionId, @RequestParam Long setupId,
                                              @Valid @RequestBody DisabilityOptionPlanRequest req) {
         return options.addPlan(setupId, optionId, req);
     }
 
     @PatchMapping(LifeDisability.OPTION_PLAN)
     @PreAuthorize("hasAuthority('bss-setup:phase:edit')")
-    public DisabilityOptionView.Plan changePlan(@PathVariable Long optionId, @PathVariable Long planId, @RequestParam Long setupId,
+    public DisabilityOptionView.OptionPlan changePlan(@PathVariable Long optionId, @PathVariable Long planId, @RequestParam Long setupId,
                                                 @Valid @RequestBody DisabilityOptionPlanRequest req) {
         return options.changePlan(setupId, optionId, planId, req);
     }

@@ -23,9 +23,9 @@ public interface LifeDisabilityService {
     void remove(Long setupId, Long optionId);
 
     /** The plan must be in the setup's quarter. */
-    DisabilityOptionView.Plan addPlan(Long setupId, Long optionId, DisabilityOptionPlanRequest req);
+    DisabilityOptionView.OptionPlan addPlan(Long setupId, Long optionId, DisabilityOptionPlanRequest req);
 
-    DisabilityOptionView.Plan changePlan(Long setupId, Long optionId, Long planId, DisabilityOptionPlanRequest req);
+    DisabilityOptionView.OptionPlan changePlan(Long setupId, Long optionId, Long planId, DisabilityOptionPlanRequest req);
 
     void removePlan(Long setupId, Long optionId, Long planId);
 }

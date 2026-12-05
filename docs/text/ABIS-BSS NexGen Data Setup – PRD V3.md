@@ -10,7 +10,7 @@ How to use this document. Sections 6–13 are the build specification. Every fun
 
 # 1. Executive summary
 
-| The yearly BSS setup (plans, mappings, carriers and bundles for five exchanges and every OE quarter) is manual and engineer-driven today (section 2).It becomes a six-phase workflow in the Business UI. A scheduler loads BPL data (read-only) directly into the BSS tables; business users map carriers and plans and change only what differs from the prior year; a reviewer approves; the scheduler activates all plans of the setup in one step and reconciles the result. Setup data and APIs move to MySQL and DCP, with no direct PeopleSoft reads and no manual SQL. |
+| The yearly BSS setup (plans, mappings, carriers and bundles for five exchanges and every OE quarter) is manual and engineer-driven today (section 2).<br>It becomes a six-phase workflow in the Business UI. A scheduler loads BPL data (read-only) directly into the BSS tables; business users map carriers and plans and change only what differs from the prior year; a reviewer approves; the scheduler activates all plans of the setup in one step and reconciles the result. Setup data and APIs move to MySQL and DCP, with no direct PeopleSoft reads and no manual SQL. |
 |---|
 
 # 2. Problem to solve
@@ -470,147 +470,147 @@ Each criterion is testable on its own. “Covers” lists the requirements it pr
 
 | ID | Given / When / Then | Covers |
 |---|---|---|
-| AC-RW-01 | Given an Admin and an exchange, quarter and plan year with no window.When the Admin saves open and close dates.Then a window is created, earlier plan-year windows are unchanged, and a second window for the same scope is rejected with HTTP 409. | FR-RW-01, 03 |
-| AC-RW-02 | Given a missing open date, missing close date, invalid date or close before open.When the form is saved in the UI or the API is called directly.Then the UI blocks the save with the field messages in FR-RW-02, the API returns HTTP 400 with field-level errors, and nothing is stored. | FR-RW-02 |
-| AC-RW-03 | Given an existing window and a request already created in it.When the Admin changes the dates.Then the change is audited with old and new values and the request is unaffected. | FR-RW-04, FR-AUD-01 |
-| AC-RW-04 | Given a window with open 1 Mar and close 31 Mar.When today is 28 Feb, 1 Mar, 31 Mar and 1 Apr.Then the state is Opens later, Open, Open and Closed. | FR-RW-05 |
+| AC-RW-01 | Given an Admin and an exchange, quarter and plan year with no window.<br>When the Admin saves open and close dates.<br>Then a window is created, earlier plan-year windows are unchanged, and a second window for the same scope is rejected with HTTP 409. | FR-RW-01, 03 |
+| AC-RW-02 | Given a missing open date, missing close date, invalid date or close before open.<br>When the form is saved in the UI or the API is called directly.<br>Then the UI blocks the save with the field messages in FR-RW-02, the API returns HTTP 400 with field-level errors, and nothing is stored. | FR-RW-02 |
+| AC-RW-03 | Given an existing window and a request already created in it.<br>When the Admin changes the dates.<br>Then the change is audited with old and new values and the request is unaffected. | FR-RW-04, FR-AUD-01 |
+| AC-RW-04 | Given a window with open 1 Mar and close 31 Mar.<br>When today is 28 Feb, 1 Mar, 31 Mar and 1 Apr.<br>Then the state is Opens later, Open, Open and Closed. | FR-RW-05 |
 
 ## 14.2 Setup requests
 
 | ID | Given / When / Then | Covers |
 |---|---|---|
-| AC-SR-01 | Given an Open window and a CDM user.When the user submits exchange, quarter, plan year and effective date.Then one PENDING request is created with current_phase P01, plan_year_start_date = effective date and plan_year_end_date = effective date + 1 year − 1 day. | FR-SR-01 |
-| AC-SR-02 | Given a window that is Closed, Opens later, or missing.When the user opens Create Setup.Then Submit is disabled with the reason shown, and a direct API call returns HTTP 409. | FR-SR-02 |
-| AC-SR-03 | Given an Open window.When two users submit the same scope at the same time, or one user double-clicks.Then exactly one PENDING request exists and the other call returns HTTP 409. | FR-SR-03 |
-| AC-SR-04 | Given a request in any status except CANCELLED for a scope.When a new request for the same scope is submitted.Then it is rejected; after the request is cancelled a new one can be created. | FR-SR-03, FR-EXC-04 |
-| AC-SR-05 | Given requests in several statuses.When a user opens the list and a request detail.Then the list shows the columns and filters in FR-SR-04, and the detail shows the phase stepper with who completed each phase and when. | FR-SR-04, 05 |
+| AC-SR-01 | Given an Open window and a CDM user.<br>When the user submits exchange, quarter, plan year and effective date.<br>Then one PENDING request is created with current_phase P01, plan_year_start_date = effective date and plan_year_end_date = effective date + 1 year − 1 day. | FR-SR-01 |
+| AC-SR-02 | Given a window that is Closed, Opens later, or missing.<br>When the user opens Create Setup.<br>Then Submit is disabled with the reason shown, and a direct API call returns HTTP 409. | FR-SR-02 |
+| AC-SR-03 | Given an Open window.<br>When two users submit the same scope at the same time, or one user double-clicks.<br>Then exactly one PENDING request exists and the other call returns HTTP 409. | FR-SR-03 |
+| AC-SR-04 | Given a request in any status except CANCELLED for a scope.<br>When a new request for the same scope is submitted.<br>Then it is rejected; after the request is cancelled a new one can be created. | FR-SR-03, FR-EXC-04 |
+| AC-SR-05 | Given requests in several statuses.<br>When a user opens the list and a request detail.<br>Then the list shows the columns and filters in FR-SR-04, and the detail shows the phase stepper with who completed each phase and when. | FR-SR-04, 05 |
 
 ## 14.3 Scheduler and BPL intake
 
 | ID | Given / When / Then | Covers |
 |---|---|---|
-| AC-SCH-01 | Given three PENDING requests.When the scheduler runs.Then it processes the oldest first, one at a time, and sets IN_PROGRESS before calling BPL. | FR-SCH-01 |
-| AC-SCH-02 | Given a BPL response with a duplicate plan ID, a missing required field, a wrong type, or an HTTP 503 or timeout.When the scheduler validates it.Then the request is FAILED with the cause, no row is written to any BSS table, and the lock is released. | FR-SCH-03, FR-EXC-01 |
-| AC-SCH-03 | Given a successful BPL call.When the load finishes.Then the payload is in object storage and its SHA-256, location and pull time are on the request; Setup made no write call to BPL. | FR-SCH-02, 04 |
-| AC-SCH-04 | Given a request IN_PROGRESS for more than 24 hours.When the stale check runs.Then the request is FAILED with cause “Timed out” and retry is offered; retry is not offered before the threshold. | FR-SCH-05 |
-| AC-SCH-05 | Given one request in MAPPING and another PENDING.When the scheduler runs.Then the PENDING request is processed because the lock is free. | FR-SCH-06 |
+| AC-SCH-01 | Given three PENDING requests.<br>When the scheduler runs.<br>Then it processes the oldest first, one at a time, and sets IN_PROGRESS before calling BPL. | FR-SCH-01 |
+| AC-SCH-02 | Given a BPL response with a duplicate plan ID, a missing required field, a wrong type, or an HTTP 503 or timeout.<br>When the scheduler validates it.<br>Then the request is FAILED with the cause, no row is written to any BSS table, and the lock is released. | FR-SCH-03, FR-EXC-01 |
+| AC-SCH-03 | Given a successful BPL call.<br>When the load finishes.<br>Then the payload is in object storage and its SHA-256, location and pull time are on the request; Setup made no write call to BPL. | FR-SCH-02, 04 |
+| AC-SCH-04 | Given a request IN_PROGRESS for more than 24 hours.<br>When the stale check runs.<br>Then the request is FAILED with cause “Timed out” and retry is offered; retry is not offered before the threshold. | FR-SCH-05 |
+| AC-SCH-05 | Given one request in MAPPING and another PENDING.<br>When the scheduler runs.<br>Then the PENDING request is processed because the lock is free. | FR-SCH-06 |
 
 ## 14.4 Load and categorise
 
 | ID | Given / When / Then | Covers |
 |---|---|---|
-| AC-LOAD-01 | Given BPL sends benefit type VIS2 that BSS does not have.When the load runs.Then VIS2 is inserted into benefit_type with the BPL name. | FR-LOAD-01 |
-| AC-LOAD-02 | Given BPL plan P1 not in BSS for Q.When the load runs.Then P1 is inserted with effective S, end 9999-12-31, setup_request_id set, one name row, its regions and one base mapping, all effective S, and P1 is not returned by the active-plan view. | FR-LOAD-02, 03, FR-ACT-05 |
-| AC-LOAD-03 | Given active plan P2 in Q with the same name in BPL.When the load runs.Then P2 is CONTINUING and no row is written for it. | FR-LOAD-02, 05 |
-| AC-LOAD-04 | Given active plan KP-1001 “Kaiser HMO Gold”, and BPL sends “Kaiser Gold HMO 2027”.When the load runs.Then it is CONTINUING_RENAMED, one name row effective S is inserted, the plan’s end date and name are unchanged. | FR-LOAD-04 |
-| AC-LOAD-05 | Given active plan P3 in Q not in BPL.When the load runs.Then P3 appears in going_away_plans as MISSING_FROM_BPL, PENDING, and its end date is unchanged. | FR-LOAD-02, 05 |
-| AC-LOAD-06 | Given BPL plan P4 that exists in Q but is already end-dated.When the load runs.Then a blocking issue “Plan returns after going away” is raised for P4 and the load still completes. | FR-LOAD-02 |
-| AC-LOAD-07 | Given NEW plans whose BPL carrier maps to one, two (one with availability in the plan’s state) and three (none matching) offering carriers, and one NEW plan whose code exists in another quarter.When the load runs.Then the suggestions are SINGLE_MAPPING, AVAILABILITY_STATE, UNRESOLVED (carrier empty) and OTHER_QUARTER, and each source is in the audit entry. | FR-LOAD-06 |
-| AC-LOAD-08 | Given a failure while inserting plan rows.When the load runs.Then the whole load rolls back, no new benefit type or plan remains, and the request is FAILED (E1). | FR-LOAD (intro), NFR-05 |
-| AC-LOAD-09 | Given a NEW dependent plan whose associated plan is neither in BPL nor in BSS for Q.When the load runs.Then the plan is loaded with the association empty and check V-05 is listed as a blocking issue in Phase 03. | FR-LOAD-07 |
-| AC-LOAD-10 | Given a successful load.When it finishes.Then the request is MAPPING with current_phase P02 and the load summary shows counts per class, new benefit types, unmapped carriers and unresolved plans. | FR-LOAD-08 |
+| AC-LOAD-01 | Given BPL sends benefit type VIS2 that BSS does not have.<br>When the load runs.<br>Then VIS2 is inserted into benefit_type with the BPL name. | FR-LOAD-01 |
+| AC-LOAD-02 | Given BPL plan P1 not in BSS for Q.<br>When the load runs.<br>Then P1 is inserted with effective S, end 9999-12-31, setup_request_id set, one name row, its regions and one base mapping, all effective S, and P1 is not returned by the active-plan view. | FR-LOAD-02, 03, FR-ACT-05 |
+| AC-LOAD-03 | Given active plan P2 in Q with the same name in BPL.<br>When the load runs.<br>Then P2 is CONTINUING and no row is written for it. | FR-LOAD-02, 05 |
+| AC-LOAD-04 | Given active plan KP-1001 “Kaiser HMO Gold”, and BPL sends “Kaiser Gold HMO 2027”.<br>When the load runs.<br>Then it is CONTINUING_RENAMED, one name row effective S is inserted, the plan’s end date and name are unchanged. | FR-LOAD-04 |
+| AC-LOAD-05 | Given active plan P3 in Q not in BPL.<br>When the load runs.<br>Then P3 appears in going_away_plans as MISSING_FROM_BPL, PENDING, and its end date is unchanged. | FR-LOAD-02, 05 |
+| AC-LOAD-06 | Given BPL plan P4 that exists in Q but is already end-dated.<br>When the load runs.<br>Then a blocking issue “Plan returns after going away” is raised for P4 and the load still completes. | FR-LOAD-02 |
+| AC-LOAD-07 | Given NEW plans whose BPL carrier maps to one, two (one with availability in the plan’s state) and three (none matching) offering carriers, and one NEW plan whose code exists in another quarter.<br>When the load runs.<br>Then the suggestions are SINGLE_MAPPING, AVAILABILITY_STATE, UNRESOLVED (carrier empty) and OTHER_QUARTER, and each source is in the audit entry. | FR-LOAD-06 |
+| AC-LOAD-08 | Given a failure while inserting plan rows.<br>When the load runs.<br>Then the whole load rolls back, no new benefit type or plan remains, and the request is FAILED (E1). | FR-LOAD (intro), NFR-05 |
+| AC-LOAD-09 | Given a NEW dependent plan whose associated plan is neither in BPL nor in BSS for Q.<br>When the load runs.<br>Then the plan is loaded with the association empty and check V-05 is listed as a blocking issue in Phase 03. | FR-LOAD-07 |
+| AC-LOAD-10 | Given a successful load.<br>When it finishes.<br>Then the request is MAPPING with current_phase P02 and the load summary shows counts per class, new benefit types, unmapped carriers and unresolved plans. | FR-LOAD-08 |
 
 ## 14.5 Foundation setup
 
 | ID | Given / When / Then | Covers |
 |---|---|---|
-| AC-FND-01 | Given new benefit type VIS2 used by NEW plans.When a user maps VIS2 to VIS.Then the mapping is saved and the benefit type of this setup’s NEW VIS2 plans becomes VIS in the same transaction; a target that is itself mapped or does not exist is rejected. | FR-FND-01 |
-| AC-FND-02 | Given BPL carrier “HighMark” with no offering carrier.When a user creates offering carrier “HighMark PA” linked to it.Then the carrier and its name row effective S are created, “HighMark” is no longer Unmapped, and UNRESOLVED NEW plans of HighMark get a new suggestion; a duplicate carrier name is rejected. | FR-FND-02, 03, 05 |
-| AC-FND-03 | Given an offering carrier.When a user renames it.Then the current name row ends on S − 1 and a new row starts on S. | FR-FND-03, FR-PY-02 |
-| AC-FND-04 | Given an offering carrier.When a user adds one ZIP row and deletes another on the carrier screen.Then the added row is effective S, the deleted row is removed (or ended on S − 1 if already effective), and both changes are audited. | FR-FND-04, FR-PY-02 |
-| AC-FND-05 | Given a BPL carrier used by a NEW plan without any offering carrier.When the user marks Phase 02 complete.Then the phase stays open and V-02 is listed; after mapping the carrier the phase completes and current_phase becomes P03. | FR-FND-06, FR-PH-01 |
+| AC-FND-01 | Given new benefit type VIS2 used by NEW plans.<br>When a user maps VIS2 to VIS.<br>Then the mapping is saved and the benefit type of this setup’s NEW VIS2 plans becomes VIS in the same transaction; a target that is itself mapped or does not exist is rejected. | FR-FND-01 |
+| AC-FND-02 | Given BPL carrier “HighMark” with no offering carrier.<br>When a user creates offering carrier “HighMark PA” linked to it.<br>Then the carrier and its name row effective S are created, “HighMark” is no longer Unmapped, and UNRESOLVED NEW plans of HighMark get a new suggestion; a duplicate carrier name is rejected. | FR-FND-02, 03, 05 |
+| AC-FND-03 | Given an offering carrier.<br>When a user renames it.<br>Then the current name row ends on S − 1 and a new row starts on S. | FR-FND-03, FR-PY-02 |
+| AC-FND-04 | Given an offering carrier.<br>When a user adds one ZIP row and deletes another on the carrier screen.<br>Then the added row is effective S, the deleted row is removed (or ended on S − 1 if already effective), and both changes are audited. | FR-FND-04, FR-PY-02 |
+| AC-FND-05 | Given a BPL carrier used by a NEW plan without any offering carrier.<br>When the user marks Phase 02 complete.<br>Then the phase stays open and V-02 is listed; after mapping the carrier the phase completes and current_phase becomes P03. | FR-FND-06, FR-PH-01 |
 
 ## 14.6 Plan mapping
 
 | ID | Given / When / Then | Covers |
 |---|---|---|
-| AC-MAP-01 | Given a NEW plan with BPL carrier Kaiser Permanente.When a user opens the carrier picker.Then only offering carriers mapped to Kaiser Permanente are offered; after saving, the base mapping row has the same carrier; plan code, quarter and dates cannot be changed. | FR-MAP-01, 02, 03 |
-| AC-MAP-02 | Given twenty UNRESOLVED NEW plans filtered by BPL carrier.When a user bulk-assigns one offering carrier.Then all twenty plans and their base mappings get that carrier, and twenty audit rows are written. | FR-MAP-02, FR-AUD-01 |
-| AC-MAP-03 | Given a MISSING_FROM_BPL proposal and an active plan still in BPL.When a user marks the proposal KEPT without and then with a reason, and adds the other plan as MANUAL going away with a reason.Then KEPT without a reason is rejected; KEPT with a reason is stored; the manual entry is CONFIRMED with source MANUAL; no end date changes until activation. | FR-MAP-04 |
-| AC-MAP-04 | Given a renamed plan.When a user overrides the new name.Then the name row effective S holds the overridden name. | FR-MAP-05 |
-| AC-MAP-05 | Given a NEW plan’s base mapping.When a user edits the base plan code, base description and regional description.Then the values are saved on the row effective S and audited. | FR-MAP-06 |
-| AC-MAP-06 | Given a NEW plan without a carrier, or a PENDING going-away entry, or an open returns-after-going-away issue.When the user marks Phase 03 complete.Then the phase stays open and the failing checks (V-03 to V-07) are listed; when all pass the request becomes CONFIGURING with current_phase P04. | FR-MAP-07, FR-PH-01 |
+| AC-MAP-01 | Given a NEW plan with BPL carrier Kaiser Permanente.<br>When a user opens the carrier picker.<br>Then only offering carriers mapped to Kaiser Permanente are offered; after saving, the base mapping row has the same carrier; plan code, quarter and dates cannot be changed. | FR-MAP-01, 02, 03 |
+| AC-MAP-02 | Given twenty UNRESOLVED NEW plans filtered by BPL carrier.<br>When a user bulk-assigns one offering carrier.<br>Then all twenty plans and their base mappings get that carrier, and twenty audit rows are written. | FR-MAP-02, FR-AUD-01 |
+| AC-MAP-03 | Given a MISSING_FROM_BPL proposal and an active plan still in BPL.<br>When a user marks the proposal KEPT without and then with a reason, and adds the other plan as MANUAL going away with a reason.<br>Then KEPT without a reason is rejected; KEPT with a reason is stored; the manual entry is CONFIRMED with source MANUAL; no end date changes until activation. | FR-MAP-04 |
+| AC-MAP-04 | Given a renamed plan.<br>When a user overrides the new name.<br>Then the name row effective S holds the overridden name. | FR-MAP-05 |
+| AC-MAP-05 | Given a NEW plan’s base mapping.<br>When a user edits the base plan code, base description and regional description.<br>Then the values are saved on the row effective S and audited. | FR-MAP-06 |
+| AC-MAP-06 | Given a NEW plan without a carrier, or a PENDING going-away entry, or an open returns-after-going-away issue.<br>When the user marks Phase 03 complete.<br>Then the phase stays open and the failing checks (V-03 to V-07) are listed; when all pass the request becomes CONFIGURING with current_phase P04. | FR-MAP-07, FR-PH-01 |
 
 ## 14.7 Plan-year setup
 
 | ID | Given / When / Then | Covers |
 |---|---|---|
-| AC-PY-01 | Given a bundle effective 1 Jan 2025 with end 9999-12-31 and a setup with S = 1 Jan 2027.When a user opens the bundles screen.Then the bundle is shown for the new plan year marked “Continues”, and no row was copied. | FR-PY-01 |
-| AC-PY-02 | Given a rule flag effective before S, a rule flag added in this setup, and a bundle that should stop.When a user changes the first, changes or deletes the second, and ends the bundle.Then the first ends on S − 1 and a new row starts on S; the second is changed or deleted in place; the bundle ends on S − 1 and no longer shows for the new plan year. | FR-PY-02 |
-| AC-PY-03 | Given no cohort plan year for the cohort of Q covering S.When a user marks Phase 04 complete.Then V-08 fails; after creating the cohort plan year (S to plan_year_end_date) it passes. | FR-PY-03, FR-PY-09 |
-| AC-PY-04 | Given a carrier rule restriction of 17 characters, a primary link between rule sets, a bundle plan whose base plan is not in the base mapping, or a disability plan not in Q.When the user saves.Then each save is rejected with a field error. | FR-PY-04, 05, 06, 08 |
-| AC-PY-05 | Given a duplicate bundle name in the same exchange, quarter and plan year.When the user saves.Then the save is rejected; a unique name is created with zero plans. | FR-PY-05 |
-| AC-PY-06 | Given two users editing the same row.When both save.Then the second save returns HTTP 409 with the current row. | FR-PY-08, NFR-06 |
-| AC-PY-07 | Given excess options and voluntary plan types for a rule set.When a user adds, ends and reorders them.Then the changes follow FR-PY-02 and display order is saved. | FR-PY-07 |
+| AC-PY-01 | Given a bundle effective 1 Jan 2025 with end 9999-12-31 and a setup with S = 1 Jan 2027.<br>When a user opens the bundles screen.<br>Then the bundle is shown for the new plan year marked “Continues”, and no row was copied. | FR-PY-01 |
+| AC-PY-02 | Given a rule flag effective before S, a rule flag added in this setup, and a bundle that should stop.<br>When a user changes the first, changes or deletes the second, and ends the bundle.<br>Then the first ends on S − 1 and a new row starts on S; the second is changed or deleted in place; the bundle ends on S − 1 and no longer shows for the new plan year. | FR-PY-02 |
+| AC-PY-03 | Given no cohort plan year for the cohort of Q covering S.<br>When a user marks Phase 04 complete.<br>Then V-08 fails; after creating the cohort plan year (S to plan_year_end_date) it passes. | FR-PY-03, FR-PY-09 |
+| AC-PY-04 | Given a carrier rule restriction of 17 characters, a primary link between rule sets, a bundle plan whose base plan is not in the base mapping, or a disability plan not in Q.<br>When the user saves.<br>Then each save is rejected with a field error. | FR-PY-04, 05, 06, 08 |
+| AC-PY-05 | Given a duplicate bundle name in the same exchange, quarter and plan year.<br>When the user saves.<br>Then the save is rejected; a unique name is created with zero plans. | FR-PY-05 |
+| AC-PY-06 | Given two users editing the same row.<br>When both save.<br>Then the second save returns HTTP 409 with the current row. | FR-PY-08, NFR-06 |
+| AC-PY-07 | Given excess options and voluntary plan types for a rule set.<br>When a user adds, ends and reorders them.<br>Then the changes follow FR-PY-02 and display order is saved. | FR-PY-07 |
 
 ## 14.8 Phase control
 
 | ID | Given / When / Then | Covers |
 |---|---|---|
-| AC-PH-01 | Given a request in CONFIGURING.When a user edits a Phase 03 plan mapping and marks Phase 04 complete.Then the edit is accepted, and P02 and P03 exit checks run again with P04. | FR-PH-02 |
-| AC-PH-02 | Given a request AWAITING_APPROVAL.When anyone edits its plans, going-away list or its cohort’s configuration.Then the write is rejected with HTTP 423. | FR-PH-03 |
-| AC-PH-03 | Given a request in MAPPING with current_phase P02.When a user tries to complete Phase 04.Then the call is rejected because phases are completed in order. | FR-PH-02 |
+| AC-PH-01 | Given a request in CONFIGURING.<br>When a user edits a Phase 03 plan mapping and marks Phase 04 complete.<br>Then the edit is accepted, and P02 and P03 exit checks run again with P04. | FR-PH-02 |
+| AC-PH-02 | Given a request AWAITING_APPROVAL.<br>When anyone edits its plans, going-away list or its cohort’s configuration.<br>Then the write is rejected with HTTP 423. | FR-PH-03 |
+| AC-PH-03 | Given a request in MAPPING with current_phase P02.<br>When a user tries to complete Phase 04.<br>Then the call is rejected because phases are completed in order. | FR-PH-02 |
 
 ## 14.9 Review and approve
 
 | ID | Given / When / Then | Covers |
 |---|---|---|
-| AC-REV-01 | Given Phase 04 is complete and one BLOCKING check fails.When full validation runs.Then the request stays CONFIGURING, the failure is listed with its rows, and validation_report is stored. | FR-REV-01, FR-EXC-02 |
-| AC-REV-02 | Given Phase 04 is complete and no BLOCKING check fails.When full validation runs.Then the request becomes AWAITING_APPROVAL and the preview shows all content in FR-REV-02, including warnings; it stays available until approved or returned (no expiry). | FR-REV-01, 02, 06 |
-| AC-REV-03 | Given GOING_AWAY plans are 15% of active plans in Q (threshold 10%).When the preview opens.Then a prominent data-integrity warning is shown. | FR-REV-02, V-15 |
-| AC-REV-04 | Given a request created by user U.When U tries to approve it.Then the action is not available and the API returns HTTP 403; another CDM or Business user can approve. | FR-REV-04 |
-| AC-REV-05 | Given BPL data changed since the pull.When a reviewer approves.Then approval is blocked with “BPL data changed since the pull. Run a delta re-pull.” | FR-REV-04 |
-| AC-REV-06 | Given BPL unchanged.When a reviewer approves.Then approved_by, approved_at and approved_fingerprint are stored and the request becomes ACTIVATING. | FR-REV-03, 04 |
-| AC-REV-07 | Given a preview.When a reviewer returns it without a reason, then with a reason and target P03.Then the first call is rejected; the second sets RETURNED with current_phase P03, and Phase 02 data and completion are kept. | FR-REV-05 |
+| AC-REV-01 | Given Phase 04 is complete and one BLOCKING check fails.<br>When full validation runs.<br>Then the request stays CONFIGURING, the failure is listed with its rows, and validation_report is stored. | FR-REV-01, FR-EXC-02 |
+| AC-REV-02 | Given Phase 04 is complete and no BLOCKING check fails.<br>When full validation runs.<br>Then the request becomes AWAITING_APPROVAL and the preview shows all content in FR-REV-02, including warnings; it stays available until approved or returned (no expiry). | FR-REV-01, 02, 06 |
+| AC-REV-03 | Given GOING_AWAY plans are 15% of active plans in Q (threshold 10%).<br>When the preview opens.<br>Then a prominent data-integrity warning is shown. | FR-REV-02, V-15 |
+| AC-REV-04 | Given a request created by user U.<br>When U tries to approve it.<br>Then the action is not available and the API returns HTTP 403; another CDM or Business user can approve. | FR-REV-04 |
+| AC-REV-05 | Given BPL data changed since the pull.<br>When a reviewer approves.<br>Then approval is blocked with “BPL data changed since the pull. Run a delta re-pull.” | FR-REV-04 |
+| AC-REV-06 | Given BPL unchanged.<br>When a reviewer approves.<br>Then approved_by, approved_at and approved_fingerprint are stored and the request becomes ACTIVATING. | FR-REV-03, 04 |
+| AC-REV-07 | Given a preview.<br>When a reviewer returns it without a reason, then with a reason and target P03.<br>Then the first call is rejected; the second sets RETURNED with current_phase P03, and Phase 02 data and completion are kept. | FR-REV-05 |
 
 ## 14.10 Activate and reconcile
 
 | ID | Given / When / Then | Covers |
 |---|---|---|
-| AC-ACT-01 | Given an approved setup with 40 NEW plans, 3 renamed and 5 CONFIRMED going-away plans.When activation runs.Then in one transaction the 5 plans get end_date S − 1, the 3 plans get their new names, activated_at is set, and from then the active-plan view returns all 40 NEW plans. | FR-ACT-02, 05 |
-| AC-ACT-02 | Given a setup whose data changed after approval.When activation runs.Then activation stops, the request is FAILED (E4) with cause “Setup changed after approval”, and nothing changes. | FR-ACT-01 |
-| AC-ACT-03 | Given a database error during activation.When activation runs.Then everything rolls back, activated_at is empty, no plan is active and no end date changed; the request is FAILED (E4); Admin retry re-runs activation only. | FR-ACT-03, FR-EXC-03 |
-| AC-ACT-04 | Given a committed activation and the event bus unavailable.When publishing fails.Then activation stays committed and the event is retried until delivered. | FR-ACT-04 |
-| AC-ACT-05 | Given a committed activation.When reconciliation runs.Then checks R-01 to R-05 and C-01 to C-06 run, reconciliation_report is stored, completed_at is set and the request is COMPLETED. | FR-ACT-06 |
-| AC-ACT-06 | Given a setup that reaches COMPLETED, and another that fails with E1.When the scheduler finishes each.Then bss.setup.completed and bss.setup.failed are published with the payloads in section 12. | Section 12 |
-| AC-ACT-07 | Given a downstream service.When it requests active plans for Q.Then it receives only plans with no setup request or an activated setup request. | FR-ACT-05 |
+| AC-ACT-01 | Given an approved setup with 40 NEW plans, 3 renamed and 5 CONFIRMED going-away plans.<br>When activation runs.<br>Then in one transaction the 5 plans get end_date S − 1, the 3 plans get their new names, activated_at is set, and from then the active-plan view returns all 40 NEW plans. | FR-ACT-02, 05 |
+| AC-ACT-02 | Given a setup whose data changed after approval.<br>When activation runs.<br>Then activation stops, the request is FAILED (E4) with cause “Setup changed after approval”, and nothing changes. | FR-ACT-01 |
+| AC-ACT-03 | Given a database error during activation.<br>When activation runs.<br>Then everything rolls back, activated_at is empty, no plan is active and no end date changed; the request is FAILED (E4); Admin retry re-runs activation only. | FR-ACT-03, FR-EXC-03 |
+| AC-ACT-04 | Given a committed activation and the event bus unavailable.<br>When publishing fails.<br>Then activation stays committed and the event is retried until delivered. | FR-ACT-04 |
+| AC-ACT-05 | Given a committed activation.<br>When reconciliation runs.<br>Then checks R-01 to R-05 and C-01 to C-06 run, reconciliation_report is stored, completed_at is set and the request is COMPLETED. | FR-ACT-06 |
+| AC-ACT-06 | Given a setup that reaches COMPLETED, and another that fails with E1.<br>When the scheduler finishes each.<br>Then bss.setup.completed and bss.setup.failed are published with the payloads in section 12. | Section 12 |
+| AC-ACT-07 | Given a downstream service.<br>When it requests active plans for Q.<br>Then it receives only plans with no setup request or an activated setup request. | FR-ACT-05 |
 
 ## 14.11 Exceptions, cancel and delta re-pull
 
 | ID | Given / When / Then | Covers |
 |---|---|---|
-| AC-EXC-01 | Given a FAILED request after E1.When an Admin retries.Then plans tagged with the request are removed, attempt_no increases, the request is PENDING and the next run reads BPL again without duplicating plans. | FR-EXC-01 |
-| AC-EXC-02 | Given a request in CONFIGURING with 40 NEW plans, 3 renamed plans and edited configuration.When an Admin cancels it.Then the 40 plans and their child rows effective S and the 3 name rows effective S are deleted, the request is CANCELLED, and a cancel report lists the configuration rows changed during the setup. | FR-EXC-04 |
-| AC-EXC-03 | Given a request ACTIVATING or COMPLETED.When an Admin tries to cancel.Then the call is rejected with HTTP 409. | FR-EXC-04 |
-| AC-EXC-04 | Given a request in CONFIGURING whose BPL now has one new plan, drops one NEW plan, drops one continuing plan and renames one plan.When an Admin runs a delta re-pull.Then the new plan is loaded as NEW, the dropped NEW plan is deleted, the dropped continuing plan becomes a MISSING_FROM_BPL proposal, the rename is handled, other plans keep their mappings, and the request is MAPPING with current_phase P03. | FR-EXC-05 |
+| AC-EXC-01 | Given a FAILED request after E1.<br>When an Admin retries.<br>Then plans tagged with the request are removed, attempt_no increases, the request is PENDING and the next run reads BPL again without duplicating plans. | FR-EXC-01 |
+| AC-EXC-02 | Given a request in CONFIGURING with 40 NEW plans, 3 renamed plans and edited configuration.<br>When an Admin cancels it.<br>Then the 40 plans and their child rows effective S and the 3 name rows effective S are deleted, the request is CANCELLED, and a cancel report lists the configuration rows changed during the setup. | FR-EXC-04 |
+| AC-EXC-03 | Given a request ACTIVATING or COMPLETED.<br>When an Admin tries to cancel.<br>Then the call is rejected with HTTP 409. | FR-EXC-04 |
+| AC-EXC-04 | Given a request in CONFIGURING whose BPL now has one new plan, drops one NEW plan, drops one continuing plan and renames one plan.<br>When an Admin runs a delta re-pull.<br>Then the new plan is loaded as NEW, the dropped NEW plan is deleted, the dropped continuing plan becomes a MISSING_FROM_BPL proposal, the rename is handled, other plans keep their mappings, and the request is MAPPING with current_phase P03. | FR-EXC-05 |
 
 ## 14.12 Uploads
 
 | ID | Given / When / Then | Covers |
 |---|---|---|
-| AC-UPL-01 | Given a ZIP CSV with a valid row, an existing row, an unknown carrier and a 4-digit ZIP.When it is uploaded.Then the results are accepted, skipped, rejected (unknown carrier) and rejected (invalid ZIP), and a result file can be downloaded. | FR-UPL-01, 03 |
-| AC-UPL-02 | Given an .xlsx file, a CSV missing a required column, or any upload while the request is AWAITING_APPROVAL or the run lock is held.When it is uploaded.Then it is rejected before any row is processed. | FR-UPL-03 |
-| AC-UPL-03 | Given a bundle plan CSV with a missing bundle in one row.When it is uploaded while the request is CONFIGURING.Then valid rows are added effective S and the bad row is rejected with its reason. | FR-UPL-02 |
+| AC-UPL-01 | Given a ZIP CSV with a valid row, an existing row, an unknown carrier and a 4-digit ZIP.<br>When it is uploaded.<br>Then the results are accepted, skipped, rejected (unknown carrier) and rejected (invalid ZIP), and a result file can be downloaded. | FR-UPL-01, 03 |
+| AC-UPL-02 | Given an .xlsx file, a CSV missing a required column, or any upload while the request is AWAITING_APPROVAL or the run lock is held.<br>When it is uploaded.<br>Then it is rejected before any row is processed. | FR-UPL-03 |
+| AC-UPL-03 | Given a bundle plan CSV with a missing bundle in one row.<br>When it is uploaded while the request is CONFIGURING.<br>Then valid rows are added effective S and the bad row is rejected with its reason. | FR-UPL-02 |
 
 ## 14.13 Audit and access
 
 | ID | Given / When / Then | Covers |
 |---|---|---|
-| AC-AUD-01 | Given any setup action in this document.When it succeeds.Then one audit row records actor, role, time, setup request, table, key and old and new values. | FR-AUD-01 |
-| AC-AUD-02 | Given the application database user.When it tries to update or delete an audit row.Then the database refuses. | FR-AUD-02 |
-| AC-AUD-03 | Given audit rows for several setups.When a user filters by setup request and table.Then only matching rows are shown with old and new values side by side. | FR-AUD-03 |
-| AC-AUD-04 | Given each role in section 5.When they attempt every action in the permission matrix (including the window screen, create request, retry and cancel).Then allowed actions succeed; all others are hidden in the UI, return HTTP 403 from the API and are audited. | Section 5, FR-RW-06 |
+| AC-AUD-01 | Given any setup action in this document.<br>When it succeeds.<br>Then one audit row records actor, role, time, setup request, table, key and old and new values. | FR-AUD-01 |
+| AC-AUD-02 | Given the application database user.<br>When it tries to update or delete an audit row.<br>Then the database refuses. | FR-AUD-02 |
+| AC-AUD-03 | Given audit rows for several setups.<br>When a user filters by setup request and table.<br>Then only matching rows are shown with old and new values side by side. | FR-AUD-03 |
+| AC-AUD-04 | Given each role in section 5.<br>When they attempt every action in the permission matrix (including the window screen, create request, retry and cancel).<br>Then allowed actions succeed; all others are hidden in the UI, return HTTP 403 from the API and are audited. | Section 5, FR-RW-06 |
 
 ## 14.14 APIs, migration and non-functional
 
 | ID | Given / When / Then | Covers |
 |---|---|---|
-| AC-API-01 | Given any endpoint in section 11.When it is called with valid and invalid input.Then it has an OpenAPI 3.0 definition, returns standard status codes, paginates lists, and returns RFC 7807 errors. | FR-API-01 |
-| AC-API-02 | Given a migrated legacy operation running beside the legacy one.When responses for the same inputs are compared.Then there are no unexplained differences, sizes and times are within limits, and the legacy operation is retired only after callers move. | FR-API-02, 03 |
-| AC-API-03 | Given the Setup code base.When it is scanned.Then there are no direct PeopleSoft table reads; remaining reads go through an owning API or a named read-only facade. | FR-API-04 |
-| AC-MIG-01 | Given legacy setup data.When migration runs.Then 100% of required records load, migrated plans have no setup request ID, open end dates are 9999-12-31, and row counts, key sets, foreign keys and sampled checksums reconcile. | FR-MIG-01, 02, 03 |
-| AC-NFR-01 | Given about 3,000 BPL plans.When the load runs.Then it completes within the agreed limit (default 30 minutes). | NFR-01 |
-| AC-NFR-02 | Given a restart of the service during a load or activation.When the service comes back.Then no partial data remains and the request is FAILED with a retry path. | NFR-05, FR-SCH-05 |
+| AC-API-01 | Given any endpoint in section 11.<br>When it is called with valid and invalid input.<br>Then it has an OpenAPI 3.0 definition, returns standard status codes, paginates lists, and returns RFC 7807 errors. | FR-API-01 |
+| AC-API-02 | Given a migrated legacy operation running beside the legacy one.<br>When responses for the same inputs are compared.<br>Then there are no unexplained differences, sizes and times are within limits, and the legacy operation is retired only after callers move. | FR-API-02, 03 |
+| AC-API-03 | Given the Setup code base.<br>When it is scanned.<br>Then there are no direct PeopleSoft table reads; remaining reads go through an owning API or a named read-only facade. | FR-API-04 |
+| AC-MIG-01 | Given legacy setup data.<br>When migration runs.<br>Then 100% of required records load, migrated plans have no setup request ID, open end dates are 9999-12-31, and row counts, key sets, foreign keys and sampled checksums reconcile. | FR-MIG-01, 02, 03 |
+| AC-NFR-01 | Given about 3,000 BPL plans.<br>When the load runs.<br>Then it completes within the agreed limit (default 30 minutes). | NFR-01 |
+| AC-NFR-02 | Given a restart of the service during a load or activation.<br>When the service comes back.<br>Then no partial data remains and the request is FAILED with a retry path. | NFR-05, FR-SCH-05 |
 
 # 15. Open items and build defaults
 

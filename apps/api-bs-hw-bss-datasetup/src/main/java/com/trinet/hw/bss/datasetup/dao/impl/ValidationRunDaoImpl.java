@@ -6,6 +6,7 @@ import com.trinet.hw.bss.datasetup.dto.RunSummary;
 import com.trinet.hw.bss.datasetup.model.CheckResult;
 import com.trinet.hw.bss.datasetup.model.CheckResult.Result;
 import com.trinet.hw.bss.datasetup.model.Evaluated;
+import com.trinet.hw.bss.datasetup.model.Report;
 import com.trinet.hw.bss.datasetup.model.Rule.Trigger;
 import com.trinet.hw.bss.datasetup.model.Stage;
 import com.trinet.hw.bss.datasetup.repository.ValidationRunRepository;
@@ -47,5 +48,10 @@ public class ValidationRunDaoImpl implements ValidationRunDao {
     @Override
     public Optional<RunDetail> detail(Long runId) {
         return runs.detail(runId);
+    }
+
+    @Override
+    public Optional<Report> latestReport(Long setupId, Trigger trigger) {
+        return runs.latestRunId(setupId, trigger).flatMap(runs::detail).map(RunDetail::report);
     }
 }

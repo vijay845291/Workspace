@@ -8,6 +8,5 @@ bss:
   setup:
     scheduler:
       enabled: false
-    snapshot-dir: ./target/test-snapshots
     bpl:
       mock-fixture-location: classpath:mock-bpl-test/

@@ -38,7 +38,7 @@ Seven generic agents (developers) in `.claude/agents/`, each with its skills pre
 ## Rules
 1. **Approval gates.** Never start a phase until the previous one is `approved` in `STATUS.md`; only the user approves. When the user is discussing or asking, change nothing until they say to apply.
 2. **Facts over assumptions.** Follow the answered facts in `questions.md`. Anything else not in the documents is an assumption: log it there with its impact. Mock data uses confirmed facts only.
-3. **Traceability.** BR-nn / FR-nn (PRD), P-nn and E-nn (E2E), D-nn, Q-nn and rule IDs link everything.
+3. **Traceability.** BR-nn / FR-nn (PRD), P-nn and E-nn (E2E), D-nn, Q-nn and rule IDs link everything, but every document reads on its own (D-35): write the rule, requirement or open item in plain words and put the ID only as a tag at the end, e.g. "… is refused. [FR-02]". Never a bare "(FR-01–03)".
 4. **Plain wording.** Define terms once; no private shorthand (write "the first day of the new plan year", not "S").
 5. **Data model.** DBML only (`db/`), no diagram images. Numeric `id` keys, numeric foreign keys. Every change is recorded in `docs/BSS Database Review.md` and validated with `@dbml/core`; regenerate the SQL.
 6. **Code.** `coding-standards.md` applies to every change; finish with its review checklist or `/check-standards <backend|ui|changes>`. Tests follow `project.yml > testing`.

@@ -46,10 +46,8 @@ public final class URLConstants {
     /** Reports of a setup: preview before approval, stored validation, reconciliation, cancellation. */
     public static final class Reports {
         public static final String ROOT = BASE + "/reports";
-        public static final String PREVIEW = "/preview";
-        public static final String VALIDATION = "/validation";
-        public static final String RECONCILIATION = "/reconciliation";
-        public static final String CANCELLATION = "/cancellation";
+        /** preview, validation, reconciliation or cancellation. */
+        public static final String REPORT = "/{type}";
 
         private Reports() {}
     }
@@ -80,17 +78,11 @@ public final class URLConstants {
         private CarrierMapping() {}
     }
 
-    /** Phase 03: new, continuing and going-away plans of a setup (FR-10 to FR-13). */
+    /** Phase 03: the plans of a setup in one list, filtered by classification (FR-10 to FR-13). */
     public static final class PlanMapping {
         public static final String ROOT = BASE + "/plan-mapping";
-        public static final String SUMMARY = "/summary";
-        public static final String NEW = "/new";
-        public static final String NEW_PLAN = "/new/{planCode}";
-        public static final String BASE_PLANS_IMPORT = "/new/base-plans/import";
-        public static final String CONTINUE = "/continue";
-        public static final String CONTINUE_PLAN = "/continue/{planCode}";
-        public static final String GOING_AWAY = "/going-away";
-        public static final String GOING_AWAY_PLAN = "/going-away/{planCode}";
+        public static final String PLAN = "/{planCode}";
+        public static final String BASE_PLANS_IMPORT = "/base-plans/import";
 
         private PlanMapping() {}
     }
@@ -110,10 +102,9 @@ public final class URLConstants {
         public static final String ROOT = BASE + "/rules";
         public static final String RULE_SETS = "/rule-sets";
         public static final String RULE_SET = "/rule-sets/{ruleSetId}";
-        public static final String FLAGS = "/rule-sets/{ruleSetId}/flags";
-        public static final String FLAG = "/rule-sets/{ruleSetId}/flags/{flagId}";
-        public static final String CONFIGS = "/rule-sets/{ruleSetId}/configs";
-        public static final String CONFIG = "/rule-sets/{ruleSetId}/configs/{configId}";
+        /** Flags and configs of a rule set, told apart by {@code kind}. */
+        public static final String ENTRIES = "/rule-sets/{ruleSetId}/entries";
+        public static final String ENTRY = "/rule-sets/{ruleSetId}/entries/{entryId}";
         public static final String CARRIER_RULES = "/carrier-rules";
         public static final String CARRIER_RULE = "/carrier-rules/{carrierRuleId}";
         public static final String PRIMARY_CARRIERS = "/carrier-rules/{carrierRuleId}/primary-carriers";
@@ -148,13 +139,10 @@ public final class URLConstants {
         private LifeDisability() {}
     }
 
-    /** Phase 04: excess options and voluntary plan types of a rule set (FR-19). */
+    /** Phase 04: supplements of a rule set, by type: excess options and voluntary plan types (FR-19). */
     public static final class Supplements {
         public static final String ROOT = BASE + "/supplements";
-        public static final String EXCESS_OPTIONS = "/excess-options";
-        public static final String EXCESS_OPTION = "/excess-options/{optionId}";
-        public static final String VOLUNTARY_PLAN_TYPES = "/voluntary-plan-types";
-        public static final String VOLUNTARY_PLAN_TYPE = "/voluntary-plan-types/{typeId}";
+        public static final String BY_ID = "/{supplementId}";
 
         private Supplements() {}
     }
@@ -166,19 +154,16 @@ public final class URLConstants {
         private Offering() {}
     }
 
-    /** Read-only Plans screen: the live plans of one exchange, quarter and plan year (FR-46). */
-    public static final class LivePlans {
-        public static final String ROOT = BASE + "/live-plans";
+    /**
+     * Plans of a quarter for read-only screens and downstream services (FR-30, FR-46): with {@code exchange} and
+     * {@code planYear} the live quarter on its plan-year start date; with {@code asOf} (default today) the active plans on that
+     * date. Service accounts may use only the date form.
+     */
+    public static final class Plans {
+        public static final String ROOT = BASE + "/plans";
         public static final String BY_CODE = "/{planCode}";
 
-        private LivePlans() {}
-    }
-
-    /** Downstream consumers and service accounts: active plans of a quarter on a date (FR-30). */
-    public static final class ActivePlans {
-        public static final String ROOT = BASE + "/active-plans";
-
-        private ActivePlans() {}
+        private Plans() {}
     }
 
     /** The validation rule library (FR-42). */

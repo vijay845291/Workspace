@@ -6,7 +6,6 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.SerializationFeature;
 import com.trinet.hw.bss.datasetup.model.GoingAwayEntry;
 import com.trinet.hw.bss.datasetup.model.LoadSummary;
-import com.trinet.hw.bss.datasetup.model.Report;
 import jakarta.persistence.AttributeConverter;
 import jakarta.persistence.Converter;
 import java.util.List;
@@ -53,11 +52,6 @@ public final class JsonConverters {
     @Converter
     public static class Summary extends Base<LoadSummary> {
         public Summary() { super(new TypeReference<>() {}); }
-    }
-
-    @Converter
-    public static class CheckReport extends Base<Report> {
-        public CheckReport() { super(new TypeReference<>() {}); }
     }
 
     public static String write(Object value) {

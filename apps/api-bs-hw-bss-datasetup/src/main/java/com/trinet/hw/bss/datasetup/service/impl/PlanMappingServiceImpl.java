@@ -5,13 +5,12 @@ import com.trinet.hw.bss.datasetup.dao.PlanDao;
 import com.trinet.hw.bss.datasetup.dto.BaseMapping;
 import com.trinet.hw.bss.datasetup.dto.BaseMappingChange;
 import com.trinet.hw.bss.datasetup.dto.BasePlanUpdate;
-import com.trinet.hw.bss.datasetup.dto.PlanBulkChange;
 import com.trinet.hw.bss.datasetup.dto.PlanChange;
 import com.trinet.hw.bss.datasetup.dto.PlanRow;
-import com.trinet.hw.bss.datasetup.dto.plan.ContinuingPlanView;
-import com.trinet.hw.bss.datasetup.dto.plan.GoingAwayPlanView;
-import com.trinet.hw.bss.datasetup.dto.plan.NewPlanView;
 import com.trinet.hw.bss.datasetup.dto.RowOutcome;
+import com.trinet.hw.bss.datasetup.dto.plan.PlanMappingBulkChange;
+import com.trinet.hw.bss.datasetup.dto.plan.PlanMappingChange;
+import com.trinet.hw.bss.datasetup.dto.plan.PlanMappingRow;
 import com.trinet.hw.bss.datasetup.entity.SetupRequest;
 import com.trinet.hw.bss.datasetup.exception.ApiException;
 import com.trinet.hw.bss.datasetup.exception.ErrorCode;
@@ -42,11 +41,11 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
-import java.util.Set;
 import java.util.TreeSet;
 import java.util.function.Function;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -74,55 +73,87 @@ public class PlanMappingServiceImpl implements PlanMappingService {
 
     @Override
     @Transactional
-    public NewPlanView changeNewPlan(Long setupId, String planCode, PlanChange c) {
+    public PlanMappingRow change(Long setupId, String planCode, PlanMappingChange c) {
         var r = workflow.requireEditable(setupId, Phase.P03);
-        if (!c.changesSomething()) throw ApiException.field("planCode", "Send at least one field to change");
-        requireNewPlans(r.getLoadSummary(), List.of(planCode));
-        changeNewPlan(r, planCode, c);
-        if (c.baseMapping() != null) changeBaseMapping(r, planCode, c.baseMapping());
-        return planQuery.newPlans(setupId, List.of(planCode)).get(0);
-    }
-
-    @Override
-    @Transactional
-    public List<NewPlanView> changeNewPlans(Long setupId, PlanBulkChange c) {
-        var r = workflow.requireEditable(setupId, Phase.P03);
-        requireNewPlans(r.getLoadSummary(), c.planCodes());
-        if (c.offeringCarrierId() != null) assignCarrier(r, c.planCodes(), c.offeringCarrierId());
-        var base = c.baseMapping();
-        if (base != null) {
-            setBasePlans(r, c.planCodes().stream()
-                    .map(code -> new BasePlanUpdate(code, base.basePlanCode().trim(), base.basePlanDescription().trim())).toList());
+        if (c.isEmpty()) throw ApiException.field("planCode", "Send at least one field to change");
+        requireFits(c, classificationOf(r, planCode), planCode);
+        if (c.hasNewPlanFields()) {
+            changeNewPlan(r, planCode, c.newPlanChange());
+            if (c.baseMapping() != null) changeBaseMapping(r, planCode, c.baseMapping());
         }
-        return planQuery.newPlans(setupId, c.planCodes());
+        if (c.newName() != null) rename(r, planCode, c.newName().isBlank() ? null : c.newName());
+        if (c.goingAway() != null) goingAway(setupId, List.of(planCode), c.goingAway());
+        return planQuery.planMapping(setupId, List.of(planCode)).get(0);
     }
 
     @Override
     @Transactional
-    public ContinuingPlanView rename(Long setupId, String planCode, String newName) {
+    public List<PlanMappingRow> changeMany(Long setupId, PlanMappingBulkChange bulk) {
         var r = workflow.requireEditable(setupId, Phase.P03);
-        rename(r, planCode, newName);
-        return planQuery.continuingPlan(setupId, planCode);
+        var c = bulk.changes();
+        var codes = bulk.planCodes();
+        if (Stream.of(c.name(), c.planCategoryCode(), c.widelyAvailable(), c.bundleExclusive(), c.associatedPlanCode(), c.regions(), c.newName())
+                .anyMatch(Objects::nonNull)) {
+            throw ApiException.field("changes", "For many plans send only offeringCarrierId, baseMapping or goingAway; other fields change one plan at a time");
+        }
+        var forNewPlans = c.offeringCarrierId() != null || c.baseMapping() != null;
+        if (forNewPlans == (c.goingAway() != null)) {
+            throw ApiException.field("changes", "Send either offeringCarrierId and baseMapping (new plans) or goingAway");
+        }
+        if (forNewPlans) {
+            requireNewPlans(r.getLoadSummary(), codes);
+            if (c.offeringCarrierId() != null) assignCarrier(r, codes, c.offeringCarrierId());
+            var base = c.baseMapping();
+            if (base != null) {
+                if (isBlank(base.basePlanCode()) || isBlank(base.basePlanDescription())) {
+                    throw ApiException.field("changes.baseMapping", "Base plan code and description are required for many plans");
+                }
+                if (base.offeringPlanDescription() != null) {
+                    throw ApiException.field("changes.baseMapping.offeringPlanDescription", "The regional description changes one plan at a time");
+                }
+                setBasePlans(r, codes.stream()
+                        .map(code -> new BasePlanUpdate(code, base.basePlanCode().trim(), base.basePlanDescription().trim())).toList());
+            }
+        } else {
+            goingAway(setupId, codes, c.goingAway());
+        }
+        return planQuery.planMapping(setupId, codes);
     }
 
-    @Override
-    @Transactional
-    public List<GoingAwayPlanView> endPlans(Long setupId, Collection<String> planCodes, String reason) {
-        addGoingAway(setupId, planCodes, reason);
-        return planQuery.goingAwayPlans(setupId, planCodes);
+    /** END adds continuing plans to the going-away list; CONFIRM, KEEP and RESET decide entries; REMOVE takes hand-ended plans off. */
+    private void goingAway(Long setupId, Collection<String> codes, PlanMappingChange.GoingAwayChange g) {
+        switch (g.action()) {
+            case END -> addGoingAway(setupId, codes, g.reason());
+            case CONFIRM -> decideGoingAway(setupId, codes, Decision.CONFIRMED, g.reason());
+            case KEEP -> decideGoingAway(setupId, codes, Decision.KEPT, g.reason());
+            case RESET -> decideGoingAway(setupId, codes, Decision.PENDING, null);
+            case REMOVE -> codes.forEach(code -> removeManualEntry(setupId, code));
+        }
     }
 
-    @Override
-    @Transactional
-    public List<GoingAwayPlanView> decide(Long setupId, Collection<String> planCodes, Decision decision, String reason) {
-        decideGoingAway(setupId, planCodes, decision, reason);
-        return planQuery.goingAwayPlans(setupId, planCodes);
+    /** A plan on the going-away list is GOING_AWAY whatever the load said; 404 when the code is not a plan of the setup. */
+    private static PlanMappingRow.Classification classificationOf(SetupRequest r, String planCode) {
+        if (r.getGoingAwayPlans().stream().anyMatch(e -> e.planCode().equals(planCode))) return PlanMappingRow.Classification.GOING_AWAY;
+        var c = r.getLoadSummary() == null ? null : r.getLoadSummary().classification().get(planCode);
+        if (c == null) throw ApiException.notFound("Plan " + planCode + " of this setup").with("plans", List.of(planCode));
+        return PlanMappingRow.Classification.of(c);
     }
 
-    @Override
-    @Transactional
-    public void removeGoingAway(Long setupId, String planCode) {
-        removeManualEntry(setupId, planCode);
+    /** The fields sent must fit the plan's classification; the message names what the plan takes. */
+    private static void requireFits(PlanMappingChange c, PlanMappingRow.Classification cls, String planCode) {
+        var action = c.goingAway() == null ? null : c.goingAway().action();
+        var problem = switch (cls) {
+            case NEW -> c.newName() != null || action != null
+                    ? "a new plan takes carrier, name, category, flags, associated plan, regions and base plan; newName and goingAway are not for new plans"
+                    : null;
+            case CONTINUING, RENAMED -> c.hasNewPlanFields()
+                    ? "a continuing plan takes only newName or goingAway END"
+                    : action != null && action != PlanMappingChange.Action.END ? "a continuing plan can only be ended (goingAway END)" : null;
+            case GOING_AWAY -> c.hasNewPlanFields() || c.newName() != null
+                    ? "a going-away plan takes only goingAway"
+                    : action == PlanMappingChange.Action.END ? "the plan is already going away; use CONFIRM, KEEP, RESET or REMOVE" : null;
+        };
+        if (problem != null) throw ApiException.field("planCode", planCode + " is " + cls + ": " + problem).with("plans", List.of(planCode));
     }
 
     /** All or none: codes outside the setup give 404, plans that are not new plans of the setup give 400; both list the plans. */

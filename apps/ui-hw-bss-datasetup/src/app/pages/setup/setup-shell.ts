@@ -35,7 +35,7 @@ import { tabOf, tabOfRule } from './setup-tabs';
                 @if (facade.moving()) { <span class="small muted">updating automatically…</span> }
               </div>
               <div class="row small muted" style="gap: 6px 20px">
-                <span>Setup #{{ s.id }}@if (s.attemptNo > 1) { · attempt {{ s.attemptNo }} }</span>
+                <span>Setup #{{ s.id }}</span>
                 <span>Starts <strong style="color: var(--text)">{{ s.planYearStart | day }}</strong> · ends {{ s.planYearEnd | day }}</span>
                 @if (s.bplPulledAt) { <span>BPL pulled {{ s.bplPulledAt | day }}</span> }
                 <span>Created by {{ s.createdBy }}</span>

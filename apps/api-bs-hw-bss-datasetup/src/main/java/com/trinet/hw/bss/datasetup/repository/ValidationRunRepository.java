@@ -62,16 +62,28 @@ public class ValidationRunRepository {
                     .addValue("run", runId).addValue("rule", c.checkId()).addValue("version", e.rule().version())
                     .addValue("severity", c.severity().name()).addValue("result", c.result().name())
                     .addValue("count", c.rowCount()).addValue("rows", c.rows().isEmpty() ? null : json(c.rows()))
+                    .addValue("expected", c.expected() == null ? null : truncate(json(c.expected()), 1000))
+                    .addValue("actual", c.actual() == null ? null : truncate(json(c.actual()), 1000))
                     .addValue("message", e.message() == null ? null : truncate(e.message(), 1000)).addValue("ms", e.durationMs());
         }).toArray(SqlParameterSource[]::new);
         jdbc.batchUpdate("""
-                INSERT INTO validation_result (run_id, rule_id, rule_version, severity, result, row_count, sample_rows, message, duration_ms)
-                VALUES (:run, :rule, :version, :severity, :result, :count, :rows, :message, :ms)""", batch);
+                INSERT INTO validation_result (run_id, rule_id, rule_version, severity, result, row_count, sample_rows, expected, actual,
+                    message, duration_ms)
+                VALUES (:run, :rule, :version, :severity, :result, :count, :rows, :expected, :actual, :message, :ms)""", batch);
     }
 
     public List<RunSummary> forSetup(Long setupId, int limit) {
         return jdbc.query("SELECT * FROM validation_run WHERE setup_request_id = :id ORDER BY started_at DESC, id DESC LIMIT :limit",
                 new MapSqlParameterSource("id", setupId).addValue("limit", limit), (rs, i) -> summary(rs));
+    }
+
+    /** The setup's most recent stored run of this trigger. */
+    public Optional<Long> latestRunId(Long setupId, Trigger trigger) {
+        return jdbc.queryForList("""
+                SELECT id FROM validation_run
+                WHERE setup_request_id = :id AND trigger_type = :trigger
+                ORDER BY started_at DESC, id DESC
+                LIMIT 1""", new MapSqlParameterSource("id", setupId).addValue("trigger", trigger.name()), Long.class).stream().findFirst();
     }
 
     public Optional<RunDetail> detail(Long runId) {
@@ -87,7 +99,8 @@ public class ValidationRunRepository {
                         var result = Result.valueOf(rs.getString("result"));
                         var message = rs.getString("message");
                         return new CheckResult(rs.getString("rule_id"), Severity.valueOf(rs.getString("severity")), result, t[0],
-                                message != null ? message : t[1], null, null, rs.getInt("row_count"), rows(rs.getString("sample_rows")));
+                                message != null ? message : t[1], value(rs.getString("expected")), value(rs.getString("actual")),
+                                rs.getInt("row_count"), rows(rs.getString("sample_rows")));
                     });
             return new RunDetail(r, new Report(r.stage().name(), r.startedAt(), checks, r.id()));
         });
@@ -112,6 +125,16 @@ public class ValidationRunRepository {
         if (json == null) return List.of();
         try {
             return mapper.readValue(json, new TypeReference<>() {});
+        } catch (JsonProcessingException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    /** Expected and actual are stored as JSON, so a number stays a number. */
+    private Object value(String json) {
+        if (json == null) return null;
+        try {
+            return mapper.readValue(json, Object.class);
         } catch (JsonProcessingException e) {
             throw new IllegalStateException(e);
         }

@@ -8,17 +8,21 @@ import java.time.LocalDateTime;
 
 /**
  * One setup: one exchange, open-enrollment quarter and plan year moving through the six phases. Related data has its own
- * endpoints (load summary, phase history, carrier mapping, going-away list).
+ * endpoints (load summary, phase history, carrier mapping, going-away list). The return and failure fields come from the
+ * setup's status and status reason; {@code bplPulledAt} from its latest BPL snapshot.
  */
 public record SetupView(Long id, String exchange, String quarter, Integer planYear, LocalDate planYearStart, LocalDate planYearEnd,
-                        RequestStatus status, Phase currentPhase, int attemptNo, String createdBy, LocalDateTime createdAt,
+                        RequestStatus status, Phase currentPhase, String createdBy, LocalDateTime createdAt,
                         LocalDateTime bplPulledAt, String approvedBy, LocalDateTime approvedAt, LocalDateTime activatedAt,
                         LocalDateTime completedAt, Phase returnedToPhase, String returnReason, String failureCause) {
 
-    public static SetupView of(SetupRequest r) {
+    public static SetupView of(SetupRequest r, LocalDateTime bplPulledAt) {
+        var returned = r.getStatus() == RequestStatus.RETURNED;
+        var failed = r.getStatus() == RequestStatus.FAILED;
         return new SetupView(r.getId(), r.getExchangeCode(), r.getOpenEnrollmentQuarter(), r.getPlanYear(),
-                r.getPlanYearStartDate(), r.getPlanYearEndDate(), r.getStatus(), r.getCurrentPhase(), r.getAttemptNo(),
-                r.getCreatedBy(), r.getCreatedAt(), r.getBplPulledAt(), r.getApprovedBy(), r.getApprovedAt(),
-                r.getActivatedAt(), r.getCompletedAt(), r.getReturnedToPhase(), r.getReturnReason(), r.getFailureCause());
+                r.getPlanYearStartDate(), r.getPlanYearEndDate(), r.getStatus(), r.getCurrentPhase(),
+                r.getCreatedBy(), r.getCreatedAt(), bplPulledAt, r.getApprovedBy(), r.getApprovedAt(),
+                r.getActivatedAt(), r.getCompletedAt(), returned ? r.getCurrentPhase() : null,
+                returned ? r.getStatusReason() : null, failed ? r.getStatusReason() : null);
     }
 }

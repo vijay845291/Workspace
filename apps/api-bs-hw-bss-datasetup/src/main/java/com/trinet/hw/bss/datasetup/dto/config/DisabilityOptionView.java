@@ -9,8 +9,8 @@ import java.util.List;
 /** A disability option (FR-19): the plans it is made of, and where and how it is offered. */
 public record DisabilityOptionView(Long id, String description, String region, Boolean standalone, String offeredGroupTypeCode,
                                    Long displaySequence, LocalDate effectiveFrom, LocalDate effectiveTo, RowStatus status,
-                                   List<Plan> plans) {
+                                   List<OptionPlan> plans) {
 
-    public record Plan(Long id, BenefitTypeRef benefitType, PlanRef plan, String description, String shortDescription,
+    public record OptionPlan(Long id, BenefitTypeRef benefitType, PlanRef plan, String description, String shortDescription,
                        Boolean employeePaid, Boolean primaryPlan, Boolean taxFree) {}
 }

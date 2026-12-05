@@ -2,9 +2,10 @@ package com.trinet.hw.bss.datasetup.service.impl;
 
 import com.trinet.hw.bss.datasetup.client.BplClient;
 import com.trinet.hw.bss.datasetup.client.BplClient.BplException;
-import com.trinet.hw.bss.datasetup.client.SnapshotStore;
+import com.trinet.hw.bss.datasetup.dao.BplSnapshotDao;
 import com.trinet.hw.bss.datasetup.dao.PlanDao;
 import com.trinet.hw.bss.datasetup.dao.SetupRequestDao;
+import com.trinet.hw.bss.datasetup.dao.ValidationRunDao;
 import com.trinet.hw.bss.datasetup.dto.CancelReport;
 import com.trinet.hw.bss.datasetup.dto.PlanRow;
 import com.trinet.hw.bss.datasetup.dto.PlanView;
@@ -16,6 +17,7 @@ import com.trinet.hw.bss.datasetup.exception.ErrorCode;
 import com.trinet.hw.bss.datasetup.helper.ConfigResources;
 import com.trinet.hw.bss.datasetup.helper.ResourceDef;
 import com.trinet.hw.bss.datasetup.model.AuditAction;
+import com.trinet.hw.bss.datasetup.model.BplPull;
 import com.trinet.hw.bss.datasetup.model.CheckResult;
 import com.trinet.hw.bss.datasetup.model.LoadSummary;
 import com.trinet.hw.bss.datasetup.model.LoadSummary.Classification;
@@ -31,13 +33,13 @@ import com.trinet.hw.bss.datasetup.service.FingerprintService;
 import com.trinet.hw.bss.datasetup.service.LoadService;
 import com.trinet.hw.bss.datasetup.service.ValidationService;
 import com.trinet.hw.bss.datasetup.service.WorkflowService;
+import com.trinet.hw.bss.datasetup.util.Hashes;
 import java.time.Clock;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -68,6 +70,8 @@ public class WorkflowServiceImpl implements WorkflowService {
     private final ValidationService engine;
     private final FingerprintService fingerprints;
     private final PlanDao plans;
+    private final ValidationRunDao runs;
+    private final BplSnapshotDao snapshots;
     private final BplClient bpl;
     private final LoadService loads;
     private final AuditService audit;
@@ -122,15 +126,12 @@ public class WorkflowServiceImpl implements WorkflowService {
         }
         requireNoBlocking(engine.run(r, Stage.of(phase), Trigger.PHASE, null, true), phase);
         if (phase == Phase.P04) {
-            var report = engine.run(r, Stage.P05, Trigger.FULL, null, true);
-            r.setValidationReport(report);
-            requireNoBlocking(report, Phase.P05);
+            requireNoBlocking(engine.run(r, Stage.P05, Trigger.FULL, null, true), Phase.P05);
         }
         var next = Phase.values()[phase.ordinal() + 1];
         audit.record(id, "setup_request", id, AuditAction.PHASE, Map.of("phase", phase), Map.of("phase", next, "completed", phase));
         r.setCurrentPhase(next);
-        r.setReturnedToPhase(null);
-        r.setReturnReason(null);
+        r.setStatusReason(null);
         changeStatus(r, switch (next) {
             case P03 -> RequestStatus.MAPPING;
             case P04 -> RequestStatus.CONFIGURING;
@@ -148,7 +149,7 @@ public class WorkflowServiceImpl implements WorkflowService {
                 .collect(Collectors.toMap(PlanRow::code, PlanRow::name));
         var renamed = summary.renamedTo().entrySet().stream()
                 .map(e -> new RenamedPlan(e.getKey(), current.get(e.getKey()), e.getValue())).toList();
-        var report = r.getValidationReport() != null ? r.getValidationReport() : engine.run(r, Stage.P05, Trigger.MANUAL, null, false);
+        var report = runs.latestReport(id, Trigger.FULL).orElseGet(() -> engine.run(r, Stage.P05, Trigger.MANUAL, null, false));
         var comparisons = report.checks().stream().filter(c -> c.checkId().startsWith("CMP-")).toList();
         var warnings = report.checks().stream().filter(c -> c.result() == CheckResult.Result.WARN).toList();
         var share = report.checks().stream().filter(c -> c.checkId().equals("PLN-06")).findFirst().orElse(null);
@@ -161,14 +162,16 @@ public class WorkflowServiceImpl implements WorkflowService {
     @Override
     @Transactional(readOnly = true)
     public Report validationReport(Long id) {
-        return Optional.ofNullable(get(id).getValidationReport())
+        get(id);
+        return runs.latestReport(id, Trigger.FULL)
                 .orElseThrow(() -> ApiException.notFound("Validation report of setup " + id));
     }
 
     @Override
     @Transactional(readOnly = true)
     public Report reconciliationReport(Long id) {
-        return Optional.ofNullable(get(id).getReconciliationReport())
+        get(id);
+        return runs.latestReport(id, Trigger.ACTIVATION)
                 .orElseThrow(() -> ApiException.notFound("Reconciliation report of setup " + id));
     }
 
@@ -183,8 +186,7 @@ public class WorkflowServiceImpl implements WorkflowService {
         }
         requireReason(reason);
         r.setCurrentPhase(target);
-        r.setReturnedToPhase(target);
-        r.setReturnReason(reason);
+        r.setStatusReason(reason);
         audit.record(id, "setup_request", id, AuditAction.PHASE, Map.of("phase", Phase.P05), Map.of("phase", target, "reason", reason));
         changeStatus(r, RequestStatus.RETURNED);
         return r;
@@ -203,12 +205,14 @@ public class WorkflowServiceImpl implements WorkflowService {
         }
         String sha;
         try {
-            sha = SnapshotStore.sha256(bpl.fetch(r.getExchangeCode(), r.getOpenEnrollmentQuarter()).raw());
+            sha = Hashes.sha256(bpl.fetch(r.getExchangeCode(), r.getOpenEnrollmentQuarter()).raw());
         } catch (BplException e) {
             throw new ApiException(ErrorCode.BPL_UNAVAILABLE, e.getMessage());
         }
-        if (!sha.equals(r.getBplPayloadSha256())) {
-            throw new ApiException(ErrorCode.BPL_CHANGED, "BPL data changed after the pull on %s; an Admin must re-pull".formatted(r.getBplPulledAt()));
+        var pull = snapshots.latestPull(id);
+        if (pull.isEmpty() || !sha.equals(pull.get().sha256())) {
+            throw new ApiException(ErrorCode.BPL_CHANGED, "BPL data changed after the pull on %s; an Admin must re-pull"
+                    .formatted(pull.map(BplPull::pulledAt).orElse(null)));
         }
         return tx.execute(s -> {
             var setup = get(id);
@@ -235,7 +239,7 @@ public class WorkflowServiceImpl implements WorkflowService {
     public SetupRequest retry(Long id) {
         var r = get(id);
         requireStatus(r, RequestStatus.FAILED);
-        r.setFailureCause(null);
+        r.setStatusReason(null);
         if (r.getActivatedAt() != null) {
             // activated but reconciliation did not finish: resume it
             changeStatus(r, RequestStatus.ACTIVATING);
@@ -250,11 +254,9 @@ public class WorkflowServiceImpl implements WorkflowService {
             r.setApprovedAt(null);
             r.setApprovedFingerprint(null);
             var report = engine.run(r, Stage.P05, Trigger.FULL, null, true);
-            r.setValidationReport(report);
             if (report.hasBlockingFailure()) {
                 r.setCurrentPhase(Phase.P04);
-                r.setReturnedToPhase(Phase.P04);
-                r.setReturnReason("Data changed after approval and validation now fails");
+                r.setStatusReason("Data changed after approval and validation now fails");
                 changeStatus(r, RequestStatus.RETURNED);
             } else {
                 r.setCurrentPhase(Phase.P05);
@@ -265,8 +267,6 @@ public class WorkflowServiceImpl implements WorkflowService {
         removeSetupData(r);
         r.setLoadSummary(null);
         r.setGoingAwayPlans(new ArrayList<>());
-        r.setValidationReport(null);
-        r.setAttemptNo(r.getAttemptNo() + 1);
         r.setCurrentPhase(Phase.P01);
         changeStatus(r, RequestStatus.PENDING);
         return r;

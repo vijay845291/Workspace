@@ -13,8 +13,8 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 
 /**
- * Publishes hw-bss-setup-{activated|completed|failed} with the TDD 8.3 envelope.
- * Writes to the log until the MSK producer (KafkaTemplate) is wired for DCP environments.
+ * Writes the setup log records hw-bss-setup-{activated|completed|failed} with the TDD 8.3 envelope, one JSON line each.
+ * There is no event bus (D-38): consumers read the active-plan view through the API, and monitoring alerts on failed.
  */
 @Slf4j
 @Component

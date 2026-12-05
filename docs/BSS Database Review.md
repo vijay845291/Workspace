@@ -3,9 +3,9 @@
 | | |
 |---|---|
 | **Current model** | v29 (`BSS Master Setup Final.sql` / the v29 DBML): 25 tables |
-| **Proposed model** | `BSS Master Setup v4.dbml`: 36 tables (30 business tables + 6 setup-workflow tables). `BSS Master Setup v4.sql` is the same model as MySQL DDL. |
+| **Proposed model** | `BSS Master Setup v4.dbml`: 37 tables (30 business tables + 7 setup-workflow tables). `BSS Master Setup v4.sql` is the same model as MySQL DDL. |
 | **Status** | Proposal. All design decisions are taken (section 3); four column details need a yes/no (section 12). Nothing changes in the database until the model is confirmed. |
-| **Last updated** | 2026-11-27 |
+| **Last updated** | 2026-12-05 (D-39: BPL snapshots in the database, table `bpl_snapshot`; D-40: setup_request trimmed to 21 columns) |
 
 ---
 
@@ -17,7 +17,7 @@
 | Renamed | 2 | `offering_benefit_plan_regions` → `offering_benefit_plan_region`; `bundle_life_disability_default_plan` → `bundle_default_plan` |
 | Split / replaced | 1 | `offering_base_benefit_plan_mapping` → `base_benefit_plan` + `base_benefit_plan_member` |
 | New business tables | 6 | `benefit_plan`, `base_benefit_plan`, `base_benefit_plan_member`, `bpl_carrier`, `state`, `region` |
-| New setup-workflow tables | 6 | `renewal_window`, `setup_request`, `audit_log`, `validation_rule`, `validation_run`, `validation_result` |
+| New setup-workflow tables | 7 | `renewal_window`, `setup_request`, `bpl_snapshot`, `audit_log`, `validation_rule`, `validation_run`, `validation_result` |
 | Removed without replacement | 0 | — |
 
 **Rules that now hold for every table**
@@ -75,6 +75,8 @@ renewal_window / setup_request ─ exchange bundle + cohort + plan year
 | 9 | Lookup tables | `benefit_type`, `bpl_carrier`, `state` and `region`. State is loaded once; regions are added automatically by the BPL load (BPL stays the source). NAICS and plan category stay plain columns with a fixed type and a check. |
 | 10 | Bundle content | Bundle plans, life/disability defaults, bundle disability options, NAICS defaults and both supplement tables point to `cohort_bundle`. |
 | 11 | Base plans | Split into `base_benefit_plan` and `base_benefit_plan_member`. A base plan has dates (it can retire), and its description is changed in place (rarely, every few years). |
+| 12 | BPL snapshots (D-39, 2026-12-05) | The BPL response of every load and re-pull is kept in the database in `bpl_snapshot`, stored exactly as received with its SHA-256, in the same transaction as the load. No files and no S3. `setup_request.bpl_payload_location` is removed; `bpl_pulled_at` and `bpl_payload_sha256` stay on the setup as the latest pull. |
+| 13 | setup_request columns (D-40, 2026-12-05) | Only what is not stored elsewhere stays. One `status_reason` replaces `return_reason` and `failure_cause` (earlier reasons are in `audit_log`). Removed: `returned_to_phase` (equals `current_phase` while RETURNED), `bpl_pulled_at` and `bpl_payload_sha256` (the latest `bpl_snapshot` row), `validation_report` and `reconciliation_report` (the latest FULL and ACTIVATION runs), `renewal_window_id` (never read; the scope identifies the window) and `attempt_no` (in the phase history). `validation_result` gains `expected` and `actual`, so a stored run is a complete report. 29 columns → 21. |
 
 ---
 
@@ -299,13 +301,14 @@ Two changes apply to every table and are not repeated below:
 | `state` | `id`, `code char(2)`, `name` | PK `id`; unique `code` |
 | `region` | `id`, `state_id`, `parent_region_id`, `code`, `name` | PK `id`; FK state, FK parent region; unique (`state_id`, `code`) |
 | `renewal_window` | `id`, `exchange_bundle_id`, `cohort_id`, `plan_year`, `open_date`, `close_date` | FK bundle, FK cohort; unique (`exchange_bundle_id`, `cohort_id`, `plan_year`) |
-| `setup_request` | `id`, `renewal_window_id`, `exchange_bundle_id`, `cohort_id`, plan year and S, status, phase, BPL hash, JSON summaries and reports, approval and activation stamps, `open_key` | FK window, bundle, cohort; unique `open_key` (one open setup per scope) |
+| `setup_request` | `id`, `exchange_bundle_id`, `cohort_id`, plan year, plan-year start and end dates, status, phase, `status_reason`, going-away list and load summary (JSON), approval stamps and fingerprint, activation and completion times, `open_key` | FK bundle, cohort; unique `open_key` (one open setup per scope) |
+| `bpl_snapshot` | `id`, `setup_request_id`, `pulled_at`, `payload_sha256`, `payload` (text, as received) | FK setup request; unique (`setup_request_id`, `pulled_at`); insert-only (D-39) |
 | `audit_log` | `id`, `setup_request_id`, table, key, action, old and new value (JSON), actor, role, time | FK setup request |
 | `validation_rule` | `id`, `rule_id`, `version`, area, title, fix hint, severity, stages, kind, `sql_text`, owner, status, approval stamps | unique (`rule_id`, `version`) |
 | `validation_run` | `id`, `setup_request_id`, trigger, stage, area, who, when, outcome, counts | FK setup request |
-| `validation_result` | `id`, `run_id`, `validation_rule_id`, severity, result, row count, sample rows (JSON), message, duration | FK run, FK the exact rule version |
+| `validation_result` | `id`, `run_id`, `validation_rule_id`, severity, result, row count, sample rows (JSON), expected, actual, message, duration | FK run, FK the exact rule version |
 
-The six workflow tables came from `BSS Setup Workflow Additions V3.sql`. In v4 they point to the exchange bundle and the cohort, not to text exchange and quarter codes.
+The six workflow tables came from `BSS Setup Workflow Additions V3.sql`; `bpl_snapshot` was added by D-39. In v4 they point to the exchange bundle and the cohort, not to text exchange and quarter codes.
 
 ---
 

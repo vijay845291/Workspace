@@ -43,59 +43,6 @@ paths:
             '*/*':
               schema:
                 $ref: "#/components/schemas/CarrierRuleView"
-  /v1/setup/plan-mapping/going-away/{planCode}:
-    put:
-      tags:
-      - plan-mapping-controller
-      operationId: decide
-      parameters:
-      - name: planCode
-        in: path
-        required: true
-        schema:
-          type: string
-          maxLength: 24
-          minLength: 0
-      - name: setupId
-        in: query
-        required: true
-        schema:
-          type: integer
-          format: int64
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/GoingAwayDecisionRequest"
-        required: true
-      responses:
-        "200":
-          description: OK
-          content:
-            '*/*':
-              schema:
-                $ref: "#/components/schemas/GoingAwayPlanView"
-    delete:
-      tags:
-      - plan-mapping-controller
-      operationId: remove
-      parameters:
-      - name: planCode
-        in: path
-        required: true
-        schema:
-          type: string
-          maxLength: 24
-          minLength: 0
-      - name: setupId
-        in: query
-        required: true
-        schema:
-          type: integer
-          format: int64
-      responses:
-        "204":
-          description: No Content
   /v1/setup/bundle/{bundleId}/quarters/{quarterId}/naics-codes:
     put:
       tags:
@@ -453,11 +400,11 @@ paths:
             '*/*':
               schema:
                 $ref: "#/components/schemas/CheckResult"
-  /v1/setup/supplements/voluntary-plan-types:
+  /v1/setup/supplements:
     get:
       tags:
       - supplement-controller
-      operationId: voluntaryPlanTypes
+      operationId: list_3
       parameters:
       - name: setupId
         in: query
@@ -489,6 +436,14 @@ paths:
         schema:
           type: integer
           format: int64
+      - name: type
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - EXCESS
+          - VOLUNTARY
       responses:
         "200":
           description: OK
@@ -497,11 +452,11 @@ paths:
               schema:
                 type: array
                 items:
-                  $ref: "#/components/schemas/VoluntaryPlanTypeView"
+                  $ref: "#/components/schemas/SupplementView"
     post:
       tags:
       - supplement-controller
-      operationId: createVoluntaryPlanType
+      operationId: create_3
       parameters:
       - name: setupId
         in: query
@@ -513,7 +468,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/VoluntaryPlanTypeRequest"
+              $ref: "#/components/schemas/SupplementRequest"
         required: true
       responses:
         "201":
@@ -521,76 +476,7 @@ paths:
           content:
             '*/*':
               schema:
-                $ref: "#/components/schemas/VoluntaryPlanTypeView"
-  /v1/setup/supplements/excess-options:
-    get:
-      tags:
-      - supplement-controller
-      operationId: excessOptions
-      parameters:
-      - name: setupId
-        in: query
-        required: false
-        schema:
-          type: integer
-          format: int64
-      - name: exchange
-        in: query
-        required: false
-        schema:
-          type: string
-      - name: quarter
-        in: query
-        required: false
-        schema:
-          type: string
-      - name: planYear
-        in: query
-        required: false
-        schema:
-          type: integer
-          format: int32
-          maximum: 9999
-          minimum: 1000
-      - name: ruleSetId
-        in: query
-        required: false
-        schema:
-          type: integer
-          format: int64
-      responses:
-        "200":
-          description: OK
-          content:
-            '*/*':
-              schema:
-                type: array
-                items:
-                  $ref: "#/components/schemas/ExcessOptionView"
-    post:
-      tags:
-      - supplement-controller
-      operationId: createExcessOption
-      parameters:
-      - name: setupId
-        in: query
-        required: true
-        schema:
-          type: integer
-          format: int64
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/ExcessOptionRequest"
-        required: true
-      responses:
-        "201":
-          description: Created
-          content:
-            '*/*':
-              schema:
-                $ref: "#/components/schemas/ExcessOptionView"
+                $ref: "#/components/schemas/SupplementView"
   /v1/setup/rules/rule-sets:
     get:
       tags:
@@ -654,11 +540,11 @@ paths:
             '*/*':
               schema:
                 $ref: "#/components/schemas/RuleSetView"
-  /v1/setup/rules/rule-sets/{ruleSetId}/flags:
+  /v1/setup/rules/rule-sets/{ruleSetId}/entries:
     post:
       tags:
       - rules-controller
-      operationId: addFlag
+      operationId: addEntry
       parameters:
       - name: ruleSetId
         in: path
@@ -676,7 +562,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/RuleFlagRequest"
+              $ref: "#/components/schemas/RuleEntryRequest"
         required: true
       responses:
         "201":
@@ -684,38 +570,7 @@ paths:
           content:
             '*/*':
               schema:
-                $ref: "#/components/schemas/Flag"
-  /v1/setup/rules/rule-sets/{ruleSetId}/configs:
-    post:
-      tags:
-      - rules-controller
-      operationId: addConfig
-      parameters:
-      - name: ruleSetId
-        in: path
-        required: true
-        schema:
-          type: integer
-          format: int64
-      - name: setupId
-        in: query
-        required: true
-        schema:
-          type: integer
-          format: int64
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/RuleConfigRequest"
-        required: true
-      responses:
-        "201":
-          description: Created
-          content:
-            '*/*':
-              schema:
-                $ref: "#/components/schemas/Config"
+                $ref: "#/components/schemas/RuleEntryView"
   /v1/setup/rules/carrier-rules:
     get:
       tags:
@@ -796,7 +651,7 @@ paths:
             '*/*':
               schema:
                 $ref: "#/components/schemas/CarrierRuleView"
-  /v1/setup/plan-mapping/new/base-plans/import:
+  /v1/setup/plan-mapping/base-plans/import:
     post:
       tags:
       - plan-mapping-controller
@@ -826,103 +681,11 @@ paths:
             '*/*':
               schema:
                 $ref: "#/components/schemas/UploadResult"
-  /v1/setup/plan-mapping/going-away:
-    get:
-      tags:
-      - plan-mapping-controller
-      operationId: goingAway
-      parameters:
-      - name: setupId
-        in: query
-        required: true
-        schema:
-          type: integer
-          format: int64
-      - name: decision
-        in: query
-        required: false
-        schema:
-          type: string
-          enum:
-          - PENDING
-          - CONFIRMED
-          - KEPT
-      - name: search
-        in: query
-        required: false
-        schema:
-          type: string
-          maxLength: 100
-          minLength: 0
-      - name: pageable
-        in: query
-        required: true
-        schema:
-          $ref: "#/components/schemas/Pageable"
-      responses:
-        "200":
-          description: OK
-          content:
-            '*/*':
-              schema:
-                $ref: "#/components/schemas/PageResponseGoingAwayPlanView"
-    post:
-      tags:
-      - plan-mapping-controller
-      operationId: endPlans
-      parameters:
-      - name: setupId
-        in: query
-        required: true
-        schema:
-          type: integer
-          format: int64
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/EndPlansRequest"
-        required: true
-      responses:
-        "201":
-          description: Created
-          content:
-            '*/*':
-              schema:
-                type: array
-                items:
-                  $ref: "#/components/schemas/GoingAwayPlanView"
-    patch:
-      tags:
-      - plan-mapping-controller
-      operationId: decideMany
-      parameters:
-      - name: setupId
-        in: query
-        required: true
-        schema:
-          type: integer
-          format: int64
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/GoingAwayDecisionRequest"
-        required: true
-      responses:
-        "200":
-          description: OK
-          content:
-            '*/*':
-              schema:
-                type: array
-                items:
-                  $ref: "#/components/schemas/GoingAwayPlanView"
   /v1/setup/life-disability/options:
     get:
       tags:
       - life-disability-controller
-      operationId: list_3
+      operationId: list_4
       parameters:
       - name: setupId
         in: query
@@ -960,7 +723,7 @@ paths:
     post:
       tags:
       - life-disability-controller
-      operationId: create_3
+      operationId: create_4
       parameters:
       - name: setupId
         in: query
@@ -1011,12 +774,12 @@ paths:
           content:
             '*/*':
               schema:
-                $ref: "#/components/schemas/Plan"
+                $ref: "#/components/schemas/OptionPlan"
   /v1/setup/cohort:
     get:
       tags:
       - cohort-controller
-      operationId: list_4
+      operationId: list_5
       parameters:
       - name: setupId
         in: query
@@ -1054,7 +817,7 @@ paths:
     post:
       tags:
       - cohort-controller
-      operationId: create_4
+      operationId: create_5
       parameters:
       - name: setupId
         in: query
@@ -1110,7 +873,7 @@ paths:
     get:
       tags:
       - carrier-controller
-      operationId: list_5
+      operationId: list_6
       parameters:
       - name: setupId
         in: query
@@ -1153,7 +916,7 @@ paths:
     post:
       tags:
       - carrier-controller
-      operationId: create_5
+      operationId: create_6
       parameters:
       - name: setupId
         in: query
@@ -1271,7 +1034,7 @@ paths:
     get:
       tags:
       - bundle-controller
-      operationId: list_6
+      operationId: list_7
       parameters:
       - name: setupId
         in: query
@@ -1309,7 +1072,7 @@ paths:
     post:
       tags:
       - bundle-controller
-      operationId: create_6
+      operationId: create_7
       parameters:
       - name: setupId
         in: query
@@ -1485,7 +1248,7 @@ paths:
     get:
       tags:
       - benefit-type-controller
-      operationId: list_7
+      operationId: list_8
       parameters:
       - name: setupId
         in: query
@@ -1505,7 +1268,7 @@ paths:
     post:
       tags:
       - benefit-type-controller
-      operationId: create_7
+      operationId: create_8
       parameters:
       - name: setupId
         in: query
@@ -1594,18 +1357,26 @@ paths:
             '*/*':
               schema:
                 $ref: "#/components/schemas/Rule"
-  /v1/setup/supplements/voluntary-plan-types/{typeId}:
+  /v1/setup/supplements/{supplementId}:
     delete:
       tags:
       - supplement-controller
-      operationId: removeVoluntaryPlanType
+      operationId: remove
       parameters:
-      - name: typeId
+      - name: supplementId
         in: path
         required: true
         schema:
           type: integer
           format: int64
+      - name: type
+        in: query
+        required: true
+        schema:
+          type: string
+          enum:
+          - EXCESS
+          - VOLUNTARY
       - name: setupId
         in: query
         required: true
@@ -1618,14 +1389,22 @@ paths:
     patch:
       tags:
       - supplement-controller
-      operationId: changeVoluntaryPlanType
+      operationId: change_1
       parameters:
-      - name: typeId
+      - name: supplementId
         in: path
         required: true
         schema:
           type: integer
           format: int64
+      - name: type
+        in: query
+        required: true
+        schema:
+          type: string
+          enum:
+          - EXCESS
+          - VOLUNTARY
       - name: setupId
         in: query
         required: true
@@ -1636,7 +1415,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/VoluntaryPlanTypeRequest"
+              $ref: "#/components/schemas/SupplementRequest"
         required: true
       responses:
         "200":
@@ -1644,63 +1423,12 @@ paths:
           content:
             '*/*':
               schema:
-                $ref: "#/components/schemas/VoluntaryPlanTypeView"
-  /v1/setup/supplements/excess-options/{optionId}:
-    delete:
-      tags:
-      - supplement-controller
-      operationId: removeExcessOption
-      parameters:
-      - name: optionId
-        in: path
-        required: true
-        schema:
-          type: integer
-          format: int64
-      - name: setupId
-        in: query
-        required: true
-        schema:
-          type: integer
-          format: int64
-      responses:
-        "204":
-          description: No Content
-    patch:
-      tags:
-      - supplement-controller
-      operationId: changeExcessOption
-      parameters:
-      - name: optionId
-        in: path
-        required: true
-        schema:
-          type: integer
-          format: int64
-      - name: setupId
-        in: query
-        required: true
-        schema:
-          type: integer
-          format: int64
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/ExcessOptionRequest"
-        required: true
-      responses:
-        "200":
-          description: OK
-          content:
-            '*/*':
-              schema:
-                $ref: "#/components/schemas/ExcessOptionView"
-  /v1/setup/rules/rule-sets/{ruleSetId}/flags/{flagId}:
+                $ref: "#/components/schemas/SupplementView"
+  /v1/setup/rules/rule-sets/{ruleSetId}/entries/{entryId}:
     delete:
       tags:
       - rules-controller
-      operationId: removeFlag
+      operationId: removeEntry
       parameters:
       - name: ruleSetId
         in: path
@@ -1708,12 +1436,20 @@ paths:
         schema:
           type: integer
           format: int64
-      - name: flagId
+      - name: entryId
         in: path
         required: true
         schema:
           type: integer
           format: int64
+      - name: kind
+        in: query
+        required: true
+        schema:
+          type: string
+          enum:
+          - FLAG
+          - CONFIG
       - name: setupId
         in: query
         required: true
@@ -1726,7 +1462,7 @@ paths:
     patch:
       tags:
       - rules-controller
-      operationId: changeFlag
+      operationId: changeEntry
       parameters:
       - name: ruleSetId
         in: path
@@ -1734,12 +1470,20 @@ paths:
         schema:
           type: integer
           format: int64
-      - name: flagId
+      - name: entryId
         in: path
         required: true
         schema:
           type: integer
           format: int64
+      - name: kind
+        in: query
+        required: true
+        schema:
+          type: string
+          enum:
+          - FLAG
+          - CONFIG
       - name: setupId
         in: query
         required: true
@@ -1750,7 +1494,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/RuleFlagRequest"
+              $ref: "#/components/schemas/RuleEntryRequest"
         required: true
       responses:
         "200":
@@ -1758,70 +1502,7 @@ paths:
           content:
             '*/*':
               schema:
-                $ref: "#/components/schemas/Flag"
-  /v1/setup/rules/rule-sets/{ruleSetId}/configs/{configId}:
-    delete:
-      tags:
-      - rules-controller
-      operationId: removeConfig
-      parameters:
-      - name: ruleSetId
-        in: path
-        required: true
-        schema:
-          type: integer
-          format: int64
-      - name: configId
-        in: path
-        required: true
-        schema:
-          type: integer
-          format: int64
-      - name: setupId
-        in: query
-        required: true
-        schema:
-          type: integer
-          format: int64
-      responses:
-        "204":
-          description: No Content
-    patch:
-      tags:
-      - rules-controller
-      operationId: changeConfig
-      parameters:
-      - name: ruleSetId
-        in: path
-        required: true
-        schema:
-          type: integer
-          format: int64
-      - name: configId
-        in: path
-        required: true
-        schema:
-          type: integer
-          format: int64
-      - name: setupId
-        in: query
-        required: true
-        schema:
-          type: integer
-          format: int64
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/RuleConfigRequest"
-        required: true
-      responses:
-        "200":
-          description: OK
-          content:
-            '*/*':
-              schema:
-                $ref: "#/components/schemas/Config"
+                $ref: "#/components/schemas/RuleEntryView"
   /v1/setup/rules/carrier-rules/{carrierRuleId}:
     get:
       tags:
@@ -1915,11 +1596,11 @@ paths:
             '*/*':
               schema:
                 $ref: "#/components/schemas/CarrierRuleView"
-  /v1/setup/plan-mapping/new:
+  /v1/setup/plan-mapping:
     get:
       tags:
       - plan-mapping-controller
-      operationId: newPlans
+      operationId: list_9
       parameters:
       - name: setupId
         in: query
@@ -1927,6 +1608,31 @@ paths:
         schema:
           type: integer
           format: int64
+      - name: classification
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - NEW
+          - CONTINUING
+          - RENAMED
+          - GOING_AWAY
+      - name: withoutCarrier
+        in: query
+        required: false
+        schema:
+          type: boolean
+          default: false
+      - name: decision
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - PENDING
+          - CONFIRMED
+          - KEPT
       - name: search
         in: query
         required: false
@@ -1934,12 +1640,6 @@ paths:
           type: string
           maxLength: 100
           minLength: 0
-      - name: withoutCarrier
-        in: query
-        required: false
-        schema:
-          type: boolean
-          default: false
       - name: pageable
         in: query
         required: true
@@ -1951,11 +1651,11 @@ paths:
           content:
             '*/*':
               schema:
-                $ref: "#/components/schemas/PageResponseNewPlanView"
+                $ref: "#/components/schemas/PlanMappingList"
     patch:
       tags:
       - plan-mapping-controller
-      operationId: changeNewPlans
+      operationId: changeMany
       parameters:
       - name: setupId
         in: query
@@ -1967,7 +1667,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/PlanBulkChange"
+              $ref: "#/components/schemas/PlanMappingBulkChange"
         required: true
       responses:
         "200":
@@ -1977,12 +1677,12 @@ paths:
               schema:
                 type: array
                 items:
-                  $ref: "#/components/schemas/NewPlanView"
-  /v1/setup/plan-mapping/new/{planCode}:
+                  $ref: "#/components/schemas/PlanMappingRow"
+  /v1/setup/plan-mapping/{planCode}:
     get:
       tags:
       - plan-mapping-controller
-      operationId: newPlan
+      operationId: get_1
       parameters:
       - name: planCode
         in: path
@@ -2003,11 +1703,11 @@ paths:
           content:
             '*/*':
               schema:
-                $ref: "#/components/schemas/NewPlanView"
+                $ref: "#/components/schemas/PlanMappingRow"
     patch:
       tags:
       - plan-mapping-controller
-      operationId: changeNewPlan
+      operationId: change_2
       parameters:
       - name: planCode
         in: path
@@ -2026,7 +1726,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/PlanChange"
+              $ref: "#/components/schemas/PlanMappingChange"
         required: true
       responses:
         "200":
@@ -2034,69 +1734,12 @@ paths:
           content:
             '*/*':
               schema:
-                $ref: "#/components/schemas/NewPlanView"
-  /v1/setup/plan-mapping/continue/{planCode}:
-    get:
-      tags:
-      - plan-mapping-controller
-      operationId: continuingPlan
-      parameters:
-      - name: planCode
-        in: path
-        required: true
-        schema:
-          type: string
-          maxLength: 24
-          minLength: 0
-      - name: setupId
-        in: query
-        required: true
-        schema:
-          type: integer
-          format: int64
-      responses:
-        "200":
-          description: OK
-          content:
-            '*/*':
-              schema:
-                $ref: "#/components/schemas/ContinuingPlanView"
-    patch:
-      tags:
-      - plan-mapping-controller
-      operationId: rename
-      parameters:
-      - name: planCode
-        in: path
-        required: true
-        schema:
-          type: string
-          maxLength: 24
-          minLength: 0
-      - name: setupId
-        in: query
-        required: true
-        schema:
-          type: integer
-          format: int64
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/RenameRequest"
-        required: true
-      responses:
-        "200":
-          description: OK
-          content:
-            '*/*':
-              schema:
-                $ref: "#/components/schemas/ContinuingPlanView"
+                $ref: "#/components/schemas/PlanMappingRow"
   /v1/setup/life-disability/options/{optionId}:
     get:
       tags:
       - life-disability-controller
-      operationId: get_1
+      operationId: get_2
       parameters:
       - name: optionId
         in: path
@@ -2158,7 +1801,7 @@ paths:
     patch:
       tags:
       - life-disability-controller
-      operationId: change_1
+      operationId: change_3
       parameters:
       - name: optionId
         in: path
@@ -2247,7 +1890,7 @@ paths:
           content:
             '*/*':
               schema:
-                $ref: "#/components/schemas/Plan"
+                $ref: "#/components/schemas/OptionPlan"
   /v1/setup/cohort/{cohortId}:
     delete:
       tags:
@@ -2272,7 +1915,7 @@ paths:
     patch:
       tags:
       - cohort-controller
-      operationId: change_2
+      operationId: change_4
       parameters:
       - name: cohortId
         in: path
@@ -2366,7 +2009,7 @@ paths:
     get:
       tags:
       - carrier-controller
-      operationId: get_2
+      operationId: get_3
       parameters:
       - name: carrierId
         in: path
@@ -2410,7 +2053,7 @@ paths:
     patch:
       tags:
       - carrier-controller
-      operationId: change_3
+      operationId: change_5
       parameters:
       - name: carrierId
         in: path
@@ -2441,7 +2084,7 @@ paths:
     get:
       tags:
       - bundle-controller
-      operationId: get_3
+      operationId: get_4
       parameters:
       - name: bundleId
         in: path
@@ -2503,7 +2146,7 @@ paths:
     patch:
       tags:
       - bundle-controller
-      operationId: change_4
+      operationId: change_6
       parameters:
       - name: bundleId
         in: path
@@ -2660,7 +2303,7 @@ paths:
     get:
       tags:
       - setup-controller
-      operationId: get_4
+      operationId: get_5
       parameters:
       - name: setupId
         in: path
@@ -2828,12 +2471,17 @@ paths:
       responses:
         "204":
           description: No Content
-  /v1/setup/reports/validation:
+  /v1/setup/reports/{type}:
     get:
       tags:
       - report-controller
-      operationId: validation
+      operationId: report
       parameters:
+      - name: type
+        in: path
+        required: true
+        schema:
+          type: string
       - name: setupId
         in: query
         required: true
@@ -2842,99 +2490,46 @@ paths:
           format: int64
       responses:
         "200":
-          description: OK
+          description: "Preview for preview, Report for validation and reconciliation,\
+            \ CancelReport for cancellation"
           content:
             '*/*':
               schema:
-                $ref: "#/components/schemas/Report"
-  /v1/setup/reports/reconciliation:
+                type: string
+                oneOf:
+                - $ref: "#/components/schemas/Preview"
+                - $ref: "#/components/schemas/Report"
+                - $ref: "#/components/schemas/CancelReport"
+  /v1/setup/plans:
     get:
       tags:
-      - report-controller
-      operationId: reconciliation
+      - plan-controller
+      operationId: list_10
       parameters:
-      - name: setupId
+      - name: quarter
         in: query
         required: true
         schema:
-          type: integer
-          format: int64
-      responses:
-        "200":
-          description: OK
-          content:
-            '*/*':
-              schema:
-                $ref: "#/components/schemas/Report"
-  /v1/setup/reports/preview:
-    get:
-      tags:
-      - report-controller
-      operationId: preview
-      parameters:
-      - name: setupId
+          type: string
+      - name: exchange
         in: query
-        required: true
+        required: false
+        schema:
+          type: string
+      - name: planYear
+        in: query
+        required: false
         schema:
           type: integer
-          format: int64
-      responses:
-        "200":
-          description: OK
-          content:
-            '*/*':
-              schema:
-                $ref: "#/components/schemas/Preview"
-  /v1/setup/reports/cancellation:
-    get:
-      tags:
-      - report-controller
-      operationId: cancellation
-      parameters:
-      - name: setupId
+          format: int32
+          maximum: 9999
+          minimum: 1000
+      - name: asOf
         in: query
-        required: true
+        required: false
         schema:
-          type: integer
-          format: int64
-      responses:
-        "200":
-          description: OK
-          content:
-            '*/*':
-              schema:
-                $ref: "#/components/schemas/CancelReport"
-  /v1/setup/plan-mapping/summary:
-    get:
-      tags:
-      - plan-mapping-controller
-      operationId: summary
-      parameters:
-      - name: setupId
-        in: query
-        required: true
-        schema:
-          type: integer
-          format: int64
-      responses:
-        "200":
-          description: OK
-          content:
-            '*/*':
-              schema:
-                $ref: "#/components/schemas/PlanMappingSummary"
-  /v1/setup/plan-mapping/continue:
-    get:
-      tags:
-      - plan-mapping-controller
-      operationId: continuingPlans
-      parameters:
-      - name: setupId
-        in: query
-        required: true
-        schema:
-          type: integer
-          format: int64
+          type: string
+          format: date
       - name: search
         in: query
         required: false
@@ -2942,12 +2537,6 @@ paths:
           type: string
           maxLength: 100
           minLength: 0
-      - name: renamed
-        in: query
-        required: false
-        schema:
-          type: boolean
-          default: false
       - name: pageable
         in: query
         required: true
@@ -2959,7 +2548,51 @@ paths:
           content:
             '*/*':
               schema:
-                $ref: "#/components/schemas/PageResponseContinuingPlanView"
+                $ref: "#/components/schemas/PageResponseOfferedPlanView"
+  /v1/setup/plans/{planCode}:
+    get:
+      tags:
+      - plan-controller
+      operationId: get_6
+      parameters:
+      - name: planCode
+        in: path
+        required: true
+        schema:
+          type: string
+          maxLength: 24
+          minLength: 0
+      - name: quarter
+        in: query
+        required: true
+        schema:
+          type: string
+      - name: exchange
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: planYear
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          maximum: 9999
+          minimum: 1000
+      - name: asOf
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/OfferedPlanView"
   /v1/setup/offering:
     get:
       tags:
@@ -2981,92 +2614,11 @@ paths:
             '*/*':
               schema:
                 $ref: "#/components/schemas/Offerings"
-  /v1/setup/live-plans:
-    get:
-      tags:
-      - live-plan-controller
-      operationId: list_8
-      parameters:
-      - name: exchange
-        in: query
-        required: true
-        schema:
-          type: string
-      - name: quarter
-        in: query
-        required: true
-        schema:
-          type: string
-      - name: planYear
-        in: query
-        required: true
-        schema:
-          type: integer
-          format: int32
-          maximum: 9999
-          minimum: 1000
-      - name: search
-        in: query
-        required: false
-        schema:
-          type: string
-          maxLength: 100
-          minLength: 0
-      - name: pageable
-        in: query
-        required: true
-        schema:
-          $ref: "#/components/schemas/Pageable"
-      responses:
-        "200":
-          description: OK
-          content:
-            '*/*':
-              schema:
-                $ref: "#/components/schemas/PageResponseOfferedPlanView"
-  /v1/setup/live-plans/{planCode}:
-    get:
-      tags:
-      - live-plan-controller
-      operationId: get_5
-      parameters:
-      - name: planCode
-        in: path
-        required: true
-        schema:
-          type: string
-          maxLength: 24
-          minLength: 0
-      - name: exchange
-        in: query
-        required: true
-        schema:
-          type: string
-      - name: quarter
-        in: query
-        required: true
-        schema:
-          type: string
-      - name: planYear
-        in: query
-        required: true
-        schema:
-          type: integer
-          format: int32
-          maximum: 9999
-          minimum: 1000
-      responses:
-        "200":
-          description: OK
-          content:
-            '*/*':
-              schema:
-                $ref: "#/components/schemas/OfferedPlanView"
   /v1/setup/carrier-mapping:
     get:
       tags:
       - carrier-mapping-controller
-      operationId: list_9
+      operationId: list_11
       parameters:
       - name: setupId
         in: query
@@ -3146,42 +2698,6 @@ paths:
             '*/*':
               schema:
                 $ref: "#/components/schemas/PageResponseAuditEntry"
-  /v1/setup/active-plans:
-    get:
-      tags:
-      - active-plan-controller
-      operationId: list_10
-      parameters:
-      - name: quarter
-        in: query
-        required: true
-        schema:
-          type: string
-      - name: asOf
-        in: query
-        required: false
-        schema:
-          type: string
-          format: date
-      - name: search
-        in: query
-        required: false
-        schema:
-          type: string
-          maxLength: 100
-          minLength: 0
-      - name: pageable
-        in: query
-        required: true
-        schema:
-          $ref: "#/components/schemas/Pageable"
-      responses:
-        "200":
-          description: OK
-          content:
-            '*/*':
-              schema:
-                $ref: "#/components/schemas/PageResponseOfferedPlanView"
   /v1/setup/carrier/{carrierId}/availability/{rowId}:
     delete:
       tags:
@@ -3291,58 +2807,6 @@ components:
           format: int64
         quarter:
           type: string
-    GoingAwayDecisionRequest:
-      type: object
-      properties:
-        planCodes:
-          type: array
-          items:
-            type: string
-          uniqueItems: true
-        decision:
-          type: string
-          enum:
-          - PENDING
-          - CONFIRMED
-          - KEPT
-        reason:
-          type: string
-          maxLength: 1000
-          minLength: 0
-      required:
-      - decision
-    GoingAwayPlanView:
-      type: object
-      properties:
-        code:
-          type: string
-        name:
-          type: string
-        benefitType:
-          $ref: "#/components/schemas/BenefitTypeRef"
-        carrier:
-          $ref: "#/components/schemas/CarrierRef"
-        source:
-          type: string
-          enum:
-          - MISSING_FROM_BPL
-          - MANUAL
-        decision:
-          type: string
-          enum:
-          - PENDING
-          - CONFIRMED
-          - KEPT
-        reason:
-          type: string
-        decidedBy:
-          type: string
-        decidedAt:
-          type: string
-          format: date-time
-        endsOn:
-          type: string
-          format: date
     NaicsCodesRequest:
       type: object
       properties:
@@ -3562,9 +3026,6 @@ components:
           - P04
           - P05
           - P06
-        attemptNo:
-          type: integer
-          format: int32
         createdBy:
           type: string
         createdAt:
@@ -3873,12 +3334,21 @@ components:
           $ref: "#/components/schemas/RuleInput"
       required:
       - setupId
-    VoluntaryPlanTypeRequest:
+    SupplementRequest:
       type: object
       properties:
+        type:
+          type: string
+          enum:
+          - EXCESS
+          - VOLUNTARY
         offeringRuleSetId:
           type: integer
           format: int64
+        code:
+          type: string
+          maxLength: 20
+          minLength: 0
         benefitTypeCode:
           type: string
           maxLength: 10
@@ -3890,14 +3360,21 @@ components:
         displayOrder:
           type: integer
           format: int32
-    VoluntaryPlanTypeView:
+    SupplementView:
       type: object
       properties:
         id:
           type: integer
           format: int64
+        type:
+          type: string
+          enum:
+          - EXCESS
+          - VOLUNTARY
         ruleSet:
           $ref: "#/components/schemas/RuleSetRef"
+        code:
+          type: string
         benefitType:
           $ref: "#/components/schemas/BenefitTypeRef"
         description:
@@ -3905,44 +3382,6 @@ components:
         displayOrder:
           type: integer
           format: int32
-        effectiveFrom:
-          type: string
-          format: date
-        effectiveTo:
-          type: string
-          format: date
-        status:
-          type: string
-          enum:
-          - ACTIVE
-          - FUTURE
-          - EXPIRED
-    ExcessOptionRequest:
-      type: object
-      properties:
-        offeringRuleSetId:
-          type: integer
-          format: int64
-        optionCode:
-          type: string
-          maxLength: 20
-          minLength: 0
-        excessOptionDescription:
-          type: string
-          maxLength: 255
-          minLength: 0
-    ExcessOptionView:
-      type: object
-      properties:
-        id:
-          type: integer
-          format: int64
-        ruleSet:
-          $ref: "#/components/schemas/RuleSetRef"
-        code:
-          type: string
-        description:
-          type: string
         effectiveFrom:
           type: string
           format: date
@@ -4039,27 +3478,19 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/Config"
-    RuleFlagRequest:
+    RuleEntryRequest:
       type: object
       properties:
-        ruleKey:
+        kind:
+          type: string
+          enum:
+          - FLAG
+          - CONFIG
+        key:
           type: string
           maxLength: 255
           minLength: 0
-        ruleValue:
-          type: boolean
-        description:
-          type: string
-          maxLength: 255
-          minLength: 0
-    RuleConfigRequest:
-      type: object
-      properties:
-        configKey:
-          type: string
-          maxLength: 255
-          minLength: 0
-        configValue:
+        value:
           type: string
           maxLength: 255
           minLength: 0
@@ -4067,6 +3498,35 @@ components:
           type: string
           maxLength: 255
           minLength: 0
+    RuleEntryView:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        kind:
+          type: string
+          enum:
+          - FLAG
+          - CONFIG
+        key:
+          type: string
+        value:
+          type: string
+        description:
+          type: string
+        effectiveFrom:
+          type: string
+          format: date
+        effectiveTo:
+          type: string
+          format: date
+        status:
+          type: string
+          enum:
+          - ACTIVE
+          - FUTURE
+          - EXPIRED
     CarrierRuleRequest:
       type: object
       properties:
@@ -4132,19 +3592,6 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/RowResult"
-    EndPlansRequest:
-      type: object
-      properties:
-        planCodes:
-          type: array
-          items:
-            type: string
-          minItems: 1
-          uniqueItems: true
-        reason:
-          type: string
-          maxLength: 1000
-          minLength: 0
     DisabilityOptionRequest:
       type: object
       properties:
@@ -4197,7 +3644,27 @@ components:
         plans:
           type: array
           items:
-            $ref: "#/components/schemas/Plan"
+            $ref: "#/components/schemas/OptionPlan"
+    OptionPlan:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        benefitType:
+          $ref: "#/components/schemas/BenefitTypeRef"
+        plan:
+          $ref: "#/components/schemas/PlanRef"
+        description:
+          type: string
+        shortDescription:
+          type: string
+        employeePaid:
+          type: boolean
+        primaryPlan:
+          type: boolean
+        taxFree:
+          type: boolean
     DisabilityOptionPlanRequest:
       type: object
       properties:
@@ -4489,98 +3956,6 @@ components:
           - DRAFT
           - APPROVED
           - RETIRED
-    BaseMappingBulkChange:
-      type: object
-      properties:
-        basePlanCode:
-          type: string
-          maxLength: 32
-          minLength: 0
-        basePlanDescription:
-          type: string
-          maxLength: 255
-          minLength: 0
-    PlanBulkChange:
-      type: object
-      properties:
-        planCodes:
-          type: array
-          items:
-            type: string
-          minItems: 1
-          uniqueItems: true
-        offeringCarrierId:
-          type: integer
-          format: int64
-        baseMapping:
-          $ref: "#/components/schemas/BaseMappingBulkChange"
-    BasePlan:
-      type: object
-      properties:
-        code:
-          type: string
-        description:
-          type: string
-        offeringPlanDescription:
-          type: string
-    NewPlanView:
-      type: object
-      properties:
-        code:
-          type: string
-        name:
-          type: string
-        benefitType:
-          $ref: "#/components/schemas/BenefitTypeRef"
-        situs:
-          type: string
-        category:
-          type: string
-        widelyAvailable:
-          type: boolean
-        bundleExclusive:
-          type: boolean
-        associatedPlanCode:
-          type: string
-        bplCarrier:
-          type: string
-        carrier:
-          $ref: "#/components/schemas/CarrierRef"
-        carrierSource:
-          type: string
-          enum:
-          - OTHER_QUARTER
-          - SINGLE_MAPPING
-          - AVAILABILITY_STATE
-          - UNRESOLVED
-          - MANUAL
-        regions:
-          type: array
-          items:
-            $ref: "#/components/schemas/PlanRegion"
-        basePlan:
-          $ref: "#/components/schemas/BasePlan"
-        status:
-          type: string
-          enum:
-          - ACTIVE
-          - PENDING
-        effectiveFrom:
-          type: string
-          format: date
-    PlanRegion:
-      type: object
-      properties:
-        region:
-          type: string
-          maxLength: 10
-          minLength: 0
-        subRegion:
-          type: string
-          maxLength: 10
-          minLength: 0
-        mandatory:
-          type: boolean
     BaseMappingChange:
       type: object
       properties:
@@ -4597,7 +3972,37 @@ components:
           type: string
           maxLength: 255
           minLength: 0
-    PlanChange:
+    GoingAwayChange:
+      type: object
+      properties:
+        action:
+          type: string
+          enum:
+          - END
+          - CONFIRM
+          - KEEP
+          - RESET
+          - REMOVE
+        reason:
+          type: string
+          maxLength: 1000
+          minLength: 0
+      required:
+      - action
+    PlanMappingBulkChange:
+      type: object
+      properties:
+        planCodes:
+          type: array
+          items:
+            type: string
+          minItems: 1
+          uniqueItems: true
+        changes:
+          $ref: "#/components/schemas/PlanMappingChange"
+      required:
+      - changes
+    PlanMappingChange:
       type: object
       properties:
         offeringCarrierId:
@@ -4626,42 +4031,133 @@ components:
             $ref: "#/components/schemas/PlanRegion"
         baseMapping:
           $ref: "#/components/schemas/BaseMappingChange"
-    RenameRequest:
-      type: object
-      properties:
         newName:
           type: string
           maxLength: 255
           minLength: 0
-    ContinuingPlanView:
+        goingAway:
+          $ref: "#/components/schemas/GoingAwayChange"
+    PlanRegion:
+      type: object
+      properties:
+        region:
+          type: string
+          maxLength: 10
+          minLength: 0
+        subRegion:
+          type: string
+          maxLength: 10
+          minLength: 0
+        mandatory:
+          type: boolean
+    BasePlanMapping:
+      type: object
+      properties:
+        code:
+          type: string
+        description:
+          type: string
+        offeringPlanDescription:
+          type: string
+    ContinuingDetails:
+      type: object
+      properties:
+        newName:
+          type: string
+        previousBplCarrier:
+          type: string
+        nameHistory:
+          type: array
+          items:
+            $ref: "#/components/schemas/NameRow"
+    GoingAwayDetails:
+      type: object
+      properties:
+        source:
+          type: string
+          enum:
+          - MISSING_FROM_BPL
+          - MANUAL
+        decision:
+          type: string
+          enum:
+          - PENDING
+          - CONFIRMED
+          - KEPT
+        reason:
+          type: string
+        decidedBy:
+          type: string
+        decidedAt:
+          type: string
+          format: date-time
+        endsOn:
+          type: string
+          format: date
+    NewPlanDetails:
+      type: object
+      properties:
+        category:
+          type: string
+        widelyAvailable:
+          type: boolean
+        bundleExclusive:
+          type: boolean
+        associatedPlanCode:
+          type: string
+        carrierSource:
+          type: string
+          enum:
+          - OTHER_QUARTER
+          - SINGLE_MAPPING
+          - AVAILABILITY_STATE
+          - UNRESOLVED
+          - MANUAL
+        regions:
+          type: array
+          items:
+            $ref: "#/components/schemas/PlanRegion"
+        basePlan:
+          $ref: "#/components/schemas/BasePlanMapping"
+    PlanMappingRow:
       type: object
       properties:
         code:
           type: string
         name:
           type: string
-        newName:
+        classification:
           type: string
+          enum:
+          - NEW
+          - CONTINUING
+          - RENAMED
+          - GOING_AWAY
         benefitType:
           $ref: "#/components/schemas/BenefitTypeRef"
         situs:
           type: string
         bplCarrier:
           type: string
-        previousBplCarrier:
-          type: string
         carrier:
           $ref: "#/components/schemas/CarrierRef"
+        status:
+          type: string
+          enum:
+          - ACTIVE
+          - PENDING
         effectiveFrom:
           type: string
           format: date
         effectiveTo:
           type: string
           format: date
-        nameHistory:
-          type: array
-          items:
-            $ref: "#/components/schemas/NameRow"
+        newPlan:
+          $ref: "#/components/schemas/NewPlanDetails"
+        continuing:
+          $ref: "#/components/schemas/ContinuingDetails"
+        goingAway:
+          $ref: "#/components/schemas/GoingAwayDetails"
     Pageable:
       type: object
       properties:
@@ -5034,7 +4530,51 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/AuditEntry"
-    ContinuingPlans:
+    OfferedPlanView:
+      type: object
+      properties:
+        code:
+          type: string
+        quarter:
+          type: string
+        name:
+          type: string
+        benefitType:
+          $ref: "#/components/schemas/BenefitTypeRef"
+        carrier:
+          $ref: "#/components/schemas/CarrierRef"
+        situs:
+          type: string
+        category:
+          type: string
+        widelyAvailable:
+          type: boolean
+        bundleExclusive:
+          type: boolean
+        associatedPlanCode:
+          type: string
+        effectiveFrom:
+          type: string
+          format: date
+        effectiveTo:
+          type: string
+          format: date
+        regions:
+          type: array
+          items:
+            $ref: "#/components/schemas/PlanRegion"
+        basePlan:
+          $ref: "#/components/schemas/BasePlanRef"
+    PageResponseOfferedPlanView:
+      type: object
+      properties:
+        content:
+          type: array
+          items:
+            $ref: "#/components/schemas/OfferedPlanView"
+        page:
+          $ref: "#/components/schemas/PageInfo"
+    ContinuingPlanCounts:
       type: object
       properties:
         total:
@@ -5043,7 +4583,7 @@ components:
         renamed:
           type: integer
           format: int32
-    GoingAway:
+    GoingAwayCounts:
       type: object
       properties:
         total:
@@ -5058,7 +4598,7 @@ components:
         kept:
           type: integer
           format: int32
-    NewPlans:
+    NewPlanCounts:
       type: object
       properties:
         total:
@@ -5067,42 +4607,26 @@ components:
         withoutCarrier:
           type: integer
           format: int32
-    PlanMappingSummary:
+    PlanMappingCounts:
       type: object
       properties:
         newPlans:
-          $ref: "#/components/schemas/NewPlans"
+          $ref: "#/components/schemas/NewPlanCounts"
         continuingPlans:
-          $ref: "#/components/schemas/ContinuingPlans"
+          $ref: "#/components/schemas/ContinuingPlanCounts"
         goingAway:
-          $ref: "#/components/schemas/GoingAway"
-    PageResponseNewPlanView:
+          $ref: "#/components/schemas/GoingAwayCounts"
+    PlanMappingList:
       type: object
       properties:
         content:
           type: array
           items:
-            $ref: "#/components/schemas/NewPlanView"
+            $ref: "#/components/schemas/PlanMappingRow"
         page:
           $ref: "#/components/schemas/PageInfo"
-    PageResponseGoingAwayPlanView:
-      type: object
-      properties:
-        content:
-          type: array
-          items:
-            $ref: "#/components/schemas/GoingAwayPlanView"
-        page:
-          $ref: "#/components/schemas/PageInfo"
-    PageResponseContinuingPlanView:
-      type: object
-      properties:
-        content:
-          type: array
-          items:
-            $ref: "#/components/schemas/ContinuingPlanView"
-        page:
-          $ref: "#/components/schemas/PageInfo"
+        counts:
+          $ref: "#/components/schemas/PlanMappingCounts"
     Activation:
       type: object
       properties:
@@ -5176,50 +4700,6 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/LiveOfferingTile"
-    OfferedPlanView:
-      type: object
-      properties:
-        code:
-          type: string
-        quarter:
-          type: string
-        name:
-          type: string
-        benefitType:
-          $ref: "#/components/schemas/BenefitTypeRef"
-        carrier:
-          $ref: "#/components/schemas/CarrierRef"
-        situs:
-          type: string
-        category:
-          type: string
-        widelyAvailable:
-          type: boolean
-        bundleExclusive:
-          type: boolean
-        associatedPlanCode:
-          type: string
-        effectiveFrom:
-          type: string
-          format: date
-        effectiveTo:
-          type: string
-          format: date
-        regions:
-          type: array
-          items:
-            $ref: "#/components/schemas/PlanRegion"
-        basePlan:
-          $ref: "#/components/schemas/BasePlanRef"
-    PageResponseOfferedPlanView:
-      type: object
-      properties:
-        content:
-          type: array
-          items:
-            $ref: "#/components/schemas/OfferedPlanView"
-        page:
-          $ref: "#/components/schemas/PageInfo"
     CarrierMappingView:
       type: object
       properties:

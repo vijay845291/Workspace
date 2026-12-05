@@ -1,6 +1,7 @@
 package com.trinet.hw.bss.datasetup.service.impl;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import com.trinet.hw.bss.datasetup.dao.BplSnapshotDao;
 import com.trinet.hw.bss.datasetup.dao.PlanDao;
 import com.trinet.hw.bss.datasetup.dao.RenewalWindowDao;
 import com.trinet.hw.bss.datasetup.dao.SetupRequestDao;
@@ -15,6 +16,7 @@ import com.trinet.hw.bss.datasetup.entity.SetupRequest;
 import com.trinet.hw.bss.datasetup.exception.ApiException;
 import com.trinet.hw.bss.datasetup.exception.ErrorCode;
 import com.trinet.hw.bss.datasetup.model.AuditAction;
+import com.trinet.hw.bss.datasetup.model.BplPull;
 import com.trinet.hw.bss.datasetup.model.LoadSummary;
 import com.trinet.hw.bss.datasetup.model.LoadSummary.Classification;
 import com.trinet.hw.bss.datasetup.model.LoadSummary.Issue;
@@ -50,6 +52,7 @@ public class SetupRequestServiceImpl implements SetupRequestService {
     private final WorkflowService workflow;
     private final AuditService audit;
     private final PlanDao plans;
+    private final BplSnapshotDao snapshots;
     private final Clock clock;
 
     @Override
@@ -68,7 +71,6 @@ public class SetupRequestServiceImpl implements SetupRequestService {
                 });
 
         var r = new SetupRequest();
-        r.setRenewalWindowId(window.getId());
         r.setExchangeCode(req.exchange());
         r.setOpenEnrollmentQuarter(req.quarter());
         r.setPlanYear(req.planYear());
@@ -76,20 +78,22 @@ public class SetupRequestServiceImpl implements SetupRequestService {
         r.setPlanYearEndDate(requests.cohortPlanYearEnd(req.quarter(), req.planYearStart())
                 .orElse(req.planYearStart().plusYears(1).minusDays(1)));
         requests.create(r);
-        audit.record(r.getId(), "setup_request", r.getId(), AuditAction.CREATE, null, SetupView.of(r));
-        return SetupView.of(r);
+        audit.record(r.getId(), "setup_request", r.getId(), AuditAction.CREATE, null, SetupView.of(r, null));
+        return SetupView.of(r, null);
     }
 
     @Override
     @Transactional(readOnly = true)
     public Page<SetupView> search(String exchange, String quarter, Integer planYear, RequestStatus status, Pageable pageable) {
-        return requests.search(exchange, quarter, planYear, status, pageable).map(SetupView::of);
+        var page = requests.search(exchange, quarter, planYear, status, pageable);
+        var pulledAt = snapshots.latestPulledAt(page.getContent().stream().map(SetupRequest::getId).toList());
+        return page.map(r -> SetupView.of(r, pulledAt.get(r.getId())));
     }
 
     @Override
     @Transactional(readOnly = true)
     public SetupView get(Long id) {
-        return SetupView.of(require(id));
+        return view(require(id));
     }
 
     @Override
@@ -99,7 +103,7 @@ public class SetupRequestServiceImpl implements SetupRequestService {
         var summary = Objects.requireNonNullElseGet(r.getLoadSummary(), LoadSummary::empty);
         var withoutCarrier = (int) plans.plans(r.getOpenEnrollmentQuarter(), summary.codesOf(Classification.NEW)).stream()
                 .filter(p -> p.offeringCarrierId() == null).count();
-        return new LoadSummaryView(r.getBplPulledAt(), summary.getCounts(), summary.newBenefitTypes(), summary.unmappedBplCarriers(),
+        return new LoadSummaryView(snapshots.latestPull(id).map(BplPull::pulledAt).orElse(null), summary.getCounts(), summary.newBenefitTypes(), summary.unmappedBplCarriers(),
                 withoutCarrier, summary.issues().stream().map(i -> new LoadSummaryView.Issue(i.getId(), i.code(), i.planCode(), i.message())).toList());
     }
 
@@ -120,6 +124,10 @@ public class SetupRequestServiceImpl implements SetupRequestService {
 
     private static String text(JsonNode node, String field) {
         return node == null || !node.hasNonNull(field) ? null : node.get(field).asText();
+    }
+
+    private SetupView view(SetupRequest r) {
+        return SetupView.of(r, snapshots.latestPull(r.getId()).map(BplPull::pulledAt).orElse(null));
     }
 
     @Override
@@ -150,7 +158,7 @@ public class SetupRequestServiceImpl implements SetupRequestService {
                 yield workflow.resolveIssue(id, t.issueId().substring(0, separator), t.issueId().substring(separator + 1), t.reason());
             }
         };
-        return SetupView.of(setup);
+        return view(setup);
     }
 
     private static void requireFieldsOf(WorkflowEvent event, TransitionRequest t) {

@@ -161,7 +161,7 @@ def steps_panel(x, y, w, title, steps, fs=13, wrap=None):
 
 # --------------------------------------------------------------------------- E2E: conceptual solution
 def conceptual():
-    W, H = 1400, 980
+    W, H = 1400, 920
     b = []
     b.append(text(W / 2, 40, "BSS Data Setup", 30, "normal", INK, "middle"))
     b.append(text(W / 2, 72, "Conceptual solution: yearly benefit-plan setup for each exchange and OE quarter", 14, "normal", GREY, "middle"))
@@ -200,16 +200,21 @@ def conceptual():
     # arrows BPL -> container, container -> consumers
     b.append(arrow([(220, 435), (248, 435)], "black", ["plans, carriers,", "benefit types"], (125, 352), lanchor="middle"))
     b.append(arrow([(1150, 445), (1178, 445)], "black"))
-    b.append(lines(1278, 548, ["activated event;", "active plans read", "through the Setup API"], 12, "normal", GREY))
-    # data stores
-    stores = [["Offering", "benefit plans"], ["Offering", "carriers"], ["Benefit types", "and mapping"], ["Bundles and", "default plans"],
-              ["Offering rules", "and configs"], ["Setup requests", "and history"], ["Audit log"], ["BPL snapshots", "and uploads"]]
-    cw_, ch_ = 140, 92
-    for i, s in enumerate(stores):
-        r, k = divmod(i, 4)
-        x = 220 + k * 250 - (0 if r == 0 else 0) + (125 if r == 1 else 0) - 60
-        y = 730 + r * 118
-        b.append(cylinder(x + 60, y, cw_, ch_, s))
+    b.append(lines(1278, 568, ["read the active plans", "through the Setup API;", "a setup's plans appear", "once it is activated"], 12, "normal", GREY))
+    # what the setup keeps: three business-level stores, not tables
+    stores = [
+        ("Benefit plan offering", ["plans, carriers, bundles, rules", "by exchange and quarter;", "dated by plan year"], "Aurora MySQL"),
+        ("Setup records", ["requests, approvals, check results,", "the BPL response of each pull", "and every change (audit)"], "Aurora MySQL"),
+    ]
+    sw3, sh3, gap3 = 400, 120, 100
+    top = Y + CH + 62
+    b.append(text(125, top + sh3 / 2 - 10, "What the", 15, "bold", INK, "middle"))
+    b.append(text(125, top + sh3 / 2 + 10, "setup keeps", 15, "bold", INK, "middle"))
+    for i, (name, rows, where) in enumerate(stores):
+        x = X + i * (sw3 + gap3)
+        b.append(arrow([(x + sw3 / 2, Y + CH + 2), (x + sw3 / 2, top - 2)], "black", both=True))
+        b.append(cylinder(x, top, sw3, sh3, [name] + rows, fs=12.5))
+        b.append(text(x + sw3 / 2, top + sh3 + 18, where, 12, "normal", GREY, "middle"))
     return svg(W, H, b)
 
 
@@ -287,8 +292,6 @@ def logical_future():
         b.append(box(ax + 20, ay + 62 + i * 36, aw - 40, 30, [s], "white", NEW_LINE, 12.5, first_bold=False))
     b.append(box(930, 160, 160, 80, ["BPL Plan API", "(api-bs-hw-", "benplanlib-plan)"]))
     b.append(cylinder(590, 480, 240, 110, ["Aurora MySQL", "BSS setup schema", "+ active-plan view"]))
-    b.append(cylinder(300, 480, 170, 100, ["S3", "BPL snapshots", "and uploads"], "white", BLACK))
-    b.append(box(910, 330, 180, 80, ["DCP Event Bus", "(MSK)", "hw-bss-setup-*"], INT_FILL, INT_LINE))
     b.append(box(1130, 360, 240, 140, ["Consumers (read only)", "BSS Transactional API", "(main consumer)", "Plan Mapping API", "Bundle Management API"]))
     # PEO
     b.append(region(250, 690, 860, 150, "PEO"))
@@ -300,29 +303,20 @@ def logical_future():
     b.append(circle_no(524, 186, 1, INT_FILL, INK))
     b.append(arrow([(860, 200), (928, 200)], "black"))
     b.append(circle_no(895, 176, 2, INT_FILL, INK))
-    b.append(arrow([(600, 390), (600, 420), (385, 420), (385, 478)], "black"))
-    b.append(circle_no(470, 420, 3, INT_FILL, INK))
     b.append(arrow([(710, 390), (710, 478)], "black", both=True))
-    b.append(circle_no(735, 434, 4, INT_FILL, INK))
-    b.append(arrow([(860, 370), (908, 370)], "black"))
-    b.append(circle_no(884, 346, 5, INT_FILL, INK))
-    b.append(arrow([(1090, 380), (1128, 380)], "black"))
-    b.append(circle_no(1110, 420, 6, INT_FILL, INK))
+    b.append(circle_no(735, 434, 3, INT_FILL, INK))
     b.append(arrow([(1250, 360), (1250, 300), (862, 300)], "black"))
-    b.append(circle_no(1000, 300, 7, INT_FILL, INK))
+    b.append(circle_no(1000, 300, 4, INT_FILL, INK))
     b.append(arrow([(800, 390), (800, 430), (1060, 430), (1060, 620), (870, 620), (870, 738)], "black"))
-    b.append(circle_no(870, 680, 8))
+    b.append(circle_no(870, 680, 5))
     b.append(arrow([(440, 738), (440, 650), (580, 650), (580, 392)], "grey", dash=True))
     b.append(text(452, 672, "Setup APIs move to DCP, then retire", 12, "normal", GREY))
     p, h = steps_panel(30, 870, 1340, "Steps", [
         ((1, INT_FILL, INK), "Setup users work in the BSS Data Setup UI, which calls the Setup API (REST). Every change is audited with old and new values."),
         ((2, INT_FILL, INK), "The scheduler reads plans, carriers, benefit types, regions and base plans from the BPL Plan API (read only) and checks the whole response."),
-        ((3, INT_FILL, INK), "The BPL response is stored in S3 with its SHA-256; uploads and their row results are stored there too."),
-        ((4, INT_FILL, INK), "Plans, mappings and plan-year configuration are written to the BSS setup schema. New plans carry the setup request and stay hidden until activation."),
-        ((5, INT_FILL, INK), "After approval and activation the API publishes setup activated, completed or failed events."),
-        ((6, INT_FILL, INK), "Plan Mapping and Bundle Management receive the activated event."),
-        ((7, INT_FILL, INK), "The BSS transactional service, the main consumer, calls the Setup API (GET /plans) for active plans by state, region and bundle. The API reads only the active-plan view, so a setup's plans appear together at activation."),
-        (8, "Comparison reads plan-to-employee data through a temporary PeopleSoft read facade instead of direct table reads."),
+        ((3, INT_FILL, INK), "Plans, mappings and plan-year configuration are written to the BSS setup schema, together with the BPL response and its SHA-256 in the same transaction. New plans carry the setup request and stay hidden until activation."),
+        ((4, INT_FILL, INK), "The BSS transactional service (the main consumer), Plan Mapping and Bundle Management call the Setup API (GET /v1/setup/plans?asOf=) for the active plans of a quarter on a date; filters by state, region and bundle are planned. The API reads only the active-plan view, so a setup's plans appear together the moment activation commits and no event bus is needed."),
+        (5, "Comparison reads plan-to-employee data through a temporary PeopleSoft read facade instead of direct table reads."),
     ])
     b.append(p)
     return svg(W, int(870 + h + 30), b)
@@ -333,7 +327,7 @@ def component():
     W, H = 1580, 990
     b = []
     b.append(legend(30, 770, [("line", "red", "HTTP request / write"), ("line", "green", "HTTP response / read"),
-                               ("line", "blue", "Publish"), ("line", "purple", "Subscribe"), ("line", "black", "User I/O")], "", 250))
+                               ("line", "black", "User I/O")], "", 250))
     # users
     b.append(f'<rect x="30" y="330" width="170" height="270" rx="12" fill="white" stroke="{BLACK}" stroke-width="1.5"/>')
     for i, s in enumerate(["Admin", "CDM", "Business", "Reviewer"]):
@@ -350,17 +344,12 @@ def component():
     for i, s in enumerate(["Scheduler (ShedLock)", "Validation engine"]):
         b.append(f'<rect x="{650 + i * 140}" y="400" width="128" height="34" fill="#595959" stroke="{BLACK}"/>' + text(714 + i * 140, 418, s, 11.5, "normal", "white", "middle"))
     b.append(f'<rect x="650" y="446" width="268" height="34" fill="#595959" stroke="{BLACK}"/>' + text(784, 464, "Workflow · mapping · activation · audit", 11.5, "normal", "white", "middle"))
-    b.append(f'<rect x="560" y="140" width="420" height="120" fill="#f2f2f2" stroke="{BLACK}" stroke-width="1.5"/>')
-    b.append(text(770, 162, "DCP Event Bus (MSK)", 16, "normal", INK, "middle"))
-    b.append(f'<rect x="590" y="185" width="360" height="56" fill="#fff2cc" stroke="{BLACK}"/>')
-    b.append(lines(770, 213, ["hw-bss-setup-activated · -completed · -failed"], 12.5, "normal"))
     b.append(box(1140, 150, 360, 190, ["", "", "", "", ""], first_bold=False))
     b.append(text(1320, 172, "Consumers", 14, "bold", INK, "middle"))
     for i, s in enumerate(["BSS Transactional API (main consumer)", "Plan Mapping API (api-bs-hw-benplanlib-mapping)", "Bundle Mgmt API (api-bs-hw-bss-benbundle)"]):
         b.append(box(1160, 192 + i * 46, 320, 36, [s], fs=12, first_bold=False))
     b.append(cylinder(690, 590, 170, 100, ["Aurora MySQL", "BSS setup schema"]))
     b.append(text(775, 708, "incl. v_offering_benefit_plan_active", 11.5, "normal", GREY, "middle"))
-    b.append(cylinder(400, 590, 150, 96, ["S3 bucket", "BPL snapshots,", "uploads"], "white", BLACK))
     # PEO
     b.append(region(900, 760, 650, 200, "PEO", "#fdf8e7"))
     b.append(box(930, 830, 250, 74, ["PeopleSoft read facade", "(temporary, CMP-07)"]))
@@ -371,15 +360,12 @@ def component():
     b.append(arrow([(588, 455), (502, 455)], "green"))
     b.append(arrow([(650, 330), (650, 300), (440, 300), (440, 248)], "red", "Step 3: Read plans, carriers, benefit types (REST)", (548, 300), fs=11.5))
     b.append(arrow([(360, 248), (360, 314), (670, 314), (670, 328)], "green"))
-    b.append(arrow([(660, 500), (660, 540), (475, 540), (475, 588)], "red", ["Step 4: Store snapshot", "and uploads (S3)"], (545, 540), fs=11.5))
-    b.append(arrow([(745, 500), (745, 588)], "red", ["Step 5: Read/", "write (JDBC)"], (812, 548), lanchor="start", fs=11.5))
+    b.append(arrow([(745, 500), (745, 588)], "red", ["Step 4: Read/write,", "BPL snapshot", "included (JDBC)"], (812, 548), lanchor="start", fs=11.5))
     b.append(arrow([(800, 588), (800, 502)], "green"))
-    b.append(arrow([(880, 330), (880, 262)], "blue", ["Step 6: Publish", "setup events"], (920, 296), fs=11.5))
-    b.append(arrow([(980, 200), (1138, 200)], "purple", ["Step 7: Subscribe", "setup-activated"], (1060, 228), fs=11.5))
     b.append(arrow([(1320, 340), (1320, 370), (928, 370)], "red"))
     b.append(arrow([(928, 395), (1280, 395), (1280, 342)], "green"))
-    b.append(lines(1165, 425, ["Step 8: Read active plans by state,", "region and bundle (REST GET /plans)"], 11.5))
-    b.append(arrow([(926, 420), (1010, 420), (1010, 828)], "red", ["Step 9: Read", "plan-to-employee", "data (REST)"], (1002, 560), lanchor="end", fs=11.5))
+    b.append(lines(1165, 425, ["Step 5: Read active plans of a quarter", "on a date (GET /v1/setup/plans?asOf=)"], 11.5))
+    b.append(arrow([(926, 420), (1010, 420), (1010, 828)], "red", ["Step 6: Read", "plan-to-employee", "data (REST)"], (1002, 560), lanchor="end", fs=11.5))
     b.append(arrow([(1040, 828), (1040, 470), (928, 470)], "green"))
     return svg(W, H, b)
 
@@ -493,13 +479,13 @@ def sequence(title, parts, steps, group=None, width=None):
 
 SEQ_PARTS_LOAD = [("user", ["Admin / CDM"], "actor"), ("ui", ["BSS Data Setup UI"], "box"), ("api", ["BSS Data Setup API"], "box"),
                   ("sch", ["Scheduler", "(in the API)"], "box"), ("db", ["Aurora MySQL", "(BSS setup schema)"], "box"),
-                  ("bpl", ["BPL Plan API"], "box"), ("s3", ["S3"], "box"), ("msk", ["DCP Event Bus", "(MSK)"], "box")]
+                  ("bpl", ["BPL Plan API"], "box")]
 
 
 def seq_load():
     return sequence("Sequence 1 – Create a setup and load BPL plans (Phase 01)", SEQ_PARTS_LOAD, [
         ("m", "user", "ui", "Create setup"), ("on", "user"), ("on", "ui"),
-        ("m", "ui", "api", "POST /v1/setups"), ("on", "api"),
+        ("m", "ui", "api", "POST /v1/setup"), ("on", "api"),
         ("m", "api", "db", "Check the window is open; save request"),
         ("r", "api", "ui", "201 Pending (409 if already open)"), ("off", "api"),
         ("r", "ui", "user", "Show setup: Pending"), ("off", "ui"), ("off", "user"),
@@ -510,11 +496,10 @@ def seq_load():
         ("s", "sch", "Validate the full response"),
         ("alt", "BPL unavailable or response invalid (E1)"),
         ("m", "sch", "db", "Set Failed with the cause; nothing loaded"),
-        ("m", "sch", "msk", "Publish hw-bss-setup-failed"),
+        ("s", "sch", "Log setup failed (alert)"),
         ("else", "Response valid"),
-        ("m", "sch", "s3", "Store snapshot and SHA-256"),
         ("s", "sch", "Sort: new, continuing, renamed, going away"),
-        ("m", "sch", "db", "One transaction: save new plans (hidden)"),
+        ("m", "sch", "db", "One transaction: save BPL snapshot and new plans (hidden)"),
         ("m", "sch", "db", "Run intake checks; set Phase 02"),
         ("end",), ("off", "sch"),
     ], group=("api", "sch", "DCP · api-bs-hw-bss-datasetup"))
@@ -525,11 +510,11 @@ def seq_phase():
              ("val", ["Validation engine", "(in the API)"], "box"), ("db", ["Aurora MySQL", "(BSS setup schema)"], "box")]
     return sequence("Sequence 2 – Work a phase and complete it (Phases 02–04)", parts, [
         ("m", "user", "ui", "Edit one plan or a selection"), ("on", "user"), ("on", "ui"),
-        ("m", "ui", "api", "PATCH /v1/plans (goingAway, or one plan)"), ("on", "api"),
+        ("m", "ui", "api", "PATCH /v1/setup/plan-mapping (one plan or many)"), ("on", "api"),
         ("m", "api", "db", "Save changes and audit rows"),
         ("r", "api", "ui", "200 with updated rows"), ("off", "api"),
         ("m", "user", "ui", "Complete phase"),
-        ("m", "ui", "api", "POST /v1/setups/{id}/transitions"), ("on", "api"),
+        ("m", "ui", "api", "POST /v1/setup/{setupId}/transitions"), ("on", "api"),
         ("s", "api", "Check status and phase order"),
         ("m", "api", "val", "Run the phase checks"), ("on", "val"),
         ("m", "val", "db", "Read-only rule queries; save results"),
@@ -541,7 +526,7 @@ def seq_phase():
         ("m", "api", "db", "Save phase complete; move to next phase"),
         ("alt", "Phase 04 completed", "opt"),
         ("m", "api", "val", "Full validation and comparison"),
-        ("m", "api", "db", "Save fingerprint; Awaiting approval"),
+        ("m", "api", "db", "Set Awaiting approval"),
         ("end",),
         ("r", "api", "ui", "200 with the new phase"),
         ("end",), ("off", "api"), ("off", "ui"), ("off", "user"),
@@ -551,10 +536,10 @@ def seq_phase():
 def seq_activate():
     parts = [("user", ["Reviewer"], "actor"), ("ui", ["BSS Data Setup UI"], "box"), ("api", ["BSS Data Setup API"], "box"),
              ("sch", ["Scheduler", "(in the API)"], "box"), ("db", ["Aurora MySQL", "(BSS setup schema)"], "box"),
-             ("bpl", ["BPL Plan API"], "box"), ("msk", ["DCP Event Bus", "(MSK)"], "box"), ("con", ["Consumers"], "box")]
+             ("bpl", ["BPL Plan API"], "box"), ("con", ["Consumers"], "box")]
     return sequence("Sequence 3 – Approve, activate and reconcile (Phases 05–06)", parts, [
         ("m", "user", "ui", "Approve"), ("on", "user"), ("on", "ui"),
-        ("m", "ui", "api", "POST .../transitions APPROVE"), ("on", "api"),
+        ("m", "ui", "api", "POST /v1/setup/{setupId}/transitions APPROVE"), ("on", "api"),
         ("s", "api", "Check role; reviewer is not the requester"),
         ("m", "api", "bpl", "Get current plans"), ("on", "bpl"),
         ("r", "bpl", "api", "Return plans"), ("off", "bpl"),
@@ -569,23 +554,24 @@ def seq_activate():
         ("m", "sch", "db", "One transaction: end going-away plans, apply names, set activated"),
         ("alt", "Fingerprint differs or the transaction fails (E4)"),
         ("m", "sch", "db", "Roll back; set Failed"),
-        ("m", "sch", "msk", "Publish hw-bss-setup-failed"),
+        ("s", "sch", "Log setup failed (alert)"),
         ("else", "Activated"),
-        ("m", "sch", "msk", "Publish hw-bss-setup-activated"), ("on", "msk"),
-        ("m", "msk", "con", "Deliver event"), ("off", "msk"), ("on", "con"),
-        ("m", "con", "api", "GET /plans (active plans only)"), ("off", "con"),
+        ("s", "sch", "Log setup activated"),
         ("m", "sch", "db", "Reconcile with approved; save report; Completed"),
-        ("m", "sch", "msk", "Publish hw-bss-setup-completed"),
+        ("s", "sch", "Log setup completed"),
         ("end",), ("off", "sch"),
+        ("note", "No event bus: consumers read the active-plan view when they need plans", "api", "con"),
+        ("m", "con", "api", "GET /v1/setup/plans?asOf= (active plans only)"), ("on", "con"),
+        ("r", "api", "con", "Plans active on that date"), ("off", "con"),
     ], group=("api", "sch", "DCP · api-bs-hw-bss-datasetup"))
 
 
 def seq_exceptions():
     parts = [("user", ["Admin"], "actor"), ("ui", ["BSS Data Setup UI"], "box"), ("api", ["BSS Data Setup API"], "box"),
-             ("db", ["Aurora MySQL", "(BSS setup schema)"], "box"), ("bpl", ["BPL Plan API"], "box"), ("s3", ["S3"], "box")]
+             ("db", ["Aurora MySQL", "(BSS setup schema)"], "box"), ("bpl", ["BPL Plan API"], "box")]
     return sequence("Sequence 4 – Retry, cancel and re-pull (Admin)", parts, [
         ("m", "user", "ui", "Retry, cancel or re-pull"), ("on", "user"), ("on", "ui"),
-        ("m", "ui", "api", "POST .../transitions {event}"), ("on", "api"),
+        ("m", "ui", "api", "POST /v1/setup/{setupId}/transitions {event}"), ("on", "api"),
         ("alt", "RETRY after a failed load (E1)"),
         ("m", "api", "db", "Remove this setup's plans; attempt + 1; Pending"),
         ("else", "RETRY after a failed activation (E4)"),
@@ -597,8 +583,7 @@ def seq_exceptions():
         ("m", "api", "bpl", "Get plans (under the run lock)"), ("on", "bpl"),
         ("r", "bpl", "api", "Return plans"), ("off", "bpl"),
         ("s", "api", "Compare with the stored snapshot"),
-        ("m", "api", "db", "Apply differences; keep unchanged work; Phase 03"),
-        ("m", "api", "s3", "Replace the snapshot"),
+        ("m", "api", "db", "Apply differences, save new snapshot; Phase 03"),
         ("end",),
         ("r", "api", "ui", "200 with the new status"), ("off", "api"),
         ("r", "ui", "user", "Show status"), ("off", "ui"), ("off", "user"),

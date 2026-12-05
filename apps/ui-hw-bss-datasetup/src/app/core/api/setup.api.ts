@@ -30,7 +30,7 @@ export class SetupApi {
   transition(setupId: number, body: TransitionRequest) { return this.http.post<Setup>(URLS.setup.transitions(setupId), body); }
 
   report<K extends keyof SetupReports>(setupId: number, kind: K) {
-    return this.http.get<SetupReports[K]>(URLS.reports[kind], {
+    return this.http.get<SetupReports[K]>(URLS.reports(kind), {
       params: toParams({ setupId }),
       ...(OPTIONAL_REPORTS.has(kind) ? { context: silent() } : {}),
     });

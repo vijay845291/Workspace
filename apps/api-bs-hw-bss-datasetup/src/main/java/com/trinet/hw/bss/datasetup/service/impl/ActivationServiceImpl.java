@@ -93,7 +93,6 @@ public class ActivationServiceImpl implements ActivationService {
         var payload = tx.execute(s -> {
             var r = requests.findById(id).orElseThrow();
             var report = engine.run(r, Stage.P06, Trigger.ACTIVATION, null, true);
-            r.setReconciliationReport(report);
             r.setCompletedAt(LocalDateTime.now(clock));
             audit.record(id, "setup_request", id, AuditAction.STATUS, Map.of("status", r.getStatus()), Map.of("status", RequestStatus.COMPLETED));
             r.setStatus(RequestStatus.COMPLETED);
@@ -109,7 +108,7 @@ public class ActivationServiceImpl implements ActivationService {
     private void fail(Long id, String cause) {
         tx.executeWithoutResult(s -> {
             var r = requests.findById(id).orElseThrow();
-            r.setFailureCause("Activation failed: " + cause);
+            r.setStatusReason("Activation failed: " + cause);
             audit.record(id, "setup_request", id, AuditAction.STATUS, Map.of("status", r.getStatus()), Map.of("status", RequestStatus.FAILED));
             r.setStatus(RequestStatus.FAILED);
         });
@@ -126,7 +125,7 @@ public class ActivationServiceImpl implements ActivationService {
         stale.forEach(r -> {
             tx.executeWithoutResult(s -> {
                 var setup = requests.findById(r.getId()).orElseThrow();
-                setup.setFailureCause("Load did not finish within " + props.scheduler().staleThreshold());
+                setup.setStatusReason("Load did not finish within " + props.scheduler().staleThreshold());
                 audit.record(setup.getId(), "setup_request", setup.getId(), AuditAction.STATUS,
                         Map.of("status", setup.getStatus()), Map.of("status", RequestStatus.FAILED));
                 setup.setStatus(RequestStatus.FAILED);

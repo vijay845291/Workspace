@@ -1,8 +1,8 @@
 package com.trinet.hw.bss.datasetup.service.impl;
 
 import com.trinet.hw.bss.datasetup.client.BplPayload;
-import com.trinet.hw.bss.datasetup.client.SnapshotStore;
 import com.trinet.hw.bss.datasetup.dao.BenefitTypeDao;
+import com.trinet.hw.bss.datasetup.dao.BplSnapshotDao;
 import com.trinet.hw.bss.datasetup.dao.PlanDao;
 import com.trinet.hw.bss.datasetup.dto.BenefitTypeView;
 import com.trinet.hw.bss.datasetup.dto.NewBenefitType;
@@ -33,7 +33,7 @@ public class BenefitTypeServiceImpl implements BenefitTypeService {
     private final BenefitTypeDao benefitTypes;
     private final PlanDao plans;
     private final WorkflowService workflow;
-    private final SnapshotStore snapshots;
+    private final BplSnapshotDao snapshots;
     private final AuditService audit;
 
     @Override
@@ -78,7 +78,7 @@ public class BenefitTypeServiceImpl implements BenefitTypeService {
         var before = benefitTypes.mappedOf(code).orElse(null);
         benefitTypes.setMapping(code, target);
         var newCodes = r.getLoadSummary().codesOf(Classification.NEW);
-        var affected = snapshots.payload(r.getBplPayloadLocation()).plans().stream()
+        var affected = snapshots.latest(setupRequestId).map(BplPayload::plans).orElse(List.of()).stream()
                 .filter(p -> code.equals(p.benefitTypeCode()) && newCodes.contains(p.planId()))
                 .map(BplPayload.Plan::planId).toList();
         plans.setBenefitType(setupRequestId, affected, target != null ? target : code);

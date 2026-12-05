@@ -533,7 +533,6 @@ Table renewal_window {
 
 Table setup_request {
   id bigint [pk, increment]
-  renewal_window_id bigint [not null]
   exchange_bundle_id bigint [not null, note: 'The FULL_EXCHANGE bundle']
   cohort_id bigint [not null, note: 'The quarter']
   plan_year smallint [not null]
@@ -541,13 +540,7 @@ Table setup_request {
   plan_year_end_date date [not null]
   status varchar(20) [not null, default: 'PENDING']
   current_phase varchar(3) [not null, default: 'P01']
-  returned_to_phase varchar(3)
-  return_reason varchar(1000)
-  failure_cause varchar(1000)
-  attempt_no int [not null, default: 1]
-  bpl_pulled_at datetime
-  bpl_payload_sha256 char(64)
-  bpl_payload_location varchar(500)
+  status_reason varchar(1000) [note: 'Why the setup is RETURNED or FAILED; earlier reasons are in audit_log']
   going_away_plans json
   load_summary json
   approved_by varchar(25)
@@ -555,13 +548,23 @@ Table setup_request {
   approved_fingerprint char(64)
   activated_at datetime
   completed_at datetime
-  validation_report json
-  reconciliation_report json
   open_key varchar(40) [unique]
   created_by varchar(25) [not null]
   created_at datetime [not null]
   updated_by varchar(25)
   updated_at datetime
+}
+
+Table bpl_snapshot {
+  id bigint [pk, increment]
+  setup_request_id bigint [not null]
+  pulled_at datetime [not null]
+  payload_sha256 char(64) [not null]
+  payload text [not null, note: 'The BPL response exactly as received, so its SHA-256 can be recomputed']
+  indexes {
+    (setup_request_id, pulled_at) [unique]
+  }
+  Note: 'One row per BPL load or re-pull (D-39). Kept in the database, not in files or S3; insert-only'
 }
 
 Table audit_log {
@@ -626,6 +629,8 @@ Table validation_result {
   result varchar(8) [not null]
   row_count int [not null, default: 0]
   sample_rows json
+  expected varchar(1000) [note: 'JSON value, so a stored run is a complete report']
+  actual varchar(1000)
   message varchar(1000)
   duration_ms int
 }
@@ -699,9 +704,9 @@ Ref: benefit_type.mapped_benefit_type_id > benefit_type.id
 // 9. Setup workflow
 Ref: renewal_window.exchange_bundle_id > bundle.id
 Ref: renewal_window.cohort_id > cohort.id
-Ref: setup_request.renewal_window_id > renewal_window.id
 Ref: setup_request.exchange_bundle_id > bundle.id
 Ref: setup_request.cohort_id > cohort.id
+Ref: bpl_snapshot.setup_request_id > setup_request.id
 Ref: audit_log.setup_request_id > setup_request.id
 Ref: validation_run.setup_request_id > setup_request.id
 Ref: validation_result.run_id > validation_run.id

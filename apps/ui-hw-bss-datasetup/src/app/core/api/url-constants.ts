@@ -22,12 +22,8 @@ export const URLS = {
     runs: `${BASE}/validation/runs`,
     run: (runId: number) => `${BASE}/validation/runs/${runId}`,
   },
-  reports: {
-    preview: `${BASE}/reports/preview`,
-    validation: `${BASE}/reports/validation`,
-    reconciliation: `${BASE}/reports/reconciliation`,
-    cancellation: `${BASE}/reports/cancellation`,
-  },
+  /** One report path by type: preview, validation, reconciliation or cancellation. */
+  reports: (type: 'preview' | 'validation' | 'reconciliation' | 'cancellation') => `${BASE}/reports/${type}`,
   benefitTypes: {
     root: `${BASE}/benefit-types`,
     mapping: (code: string) => `${BASE}/benefit-types/${enc(code)}/mapping`,
@@ -43,14 +39,9 @@ export const URLS = {
     root: `${BASE}/carrier-mapping`,
   },
   planMapping: {
-    summary: `${BASE}/plan-mapping/summary`,
-    newPlans: `${BASE}/plan-mapping/new`,
-    newPlan: (code: string) => `${BASE}/plan-mapping/new/${enc(code)}`,
-    basePlansImport: `${BASE}/plan-mapping/new/base-plans/import`,
-    continuing: `${BASE}/plan-mapping/continue`,
-    continuingPlan: (code: string) => `${BASE}/plan-mapping/continue/${enc(code)}`,
-    goingAway: `${BASE}/plan-mapping/going-away`,
-    goingAwayPlan: (code: string) => `${BASE}/plan-mapping/going-away/${enc(code)}`,
+    root: `${BASE}/plan-mapping`,
+    plan: (code: string) => `${BASE}/plan-mapping/${enc(code)}`,
+    basePlansImport: `${BASE}/plan-mapping/base-plans/import`,
   },
   cohort: {
     root: `${BASE}/cohort`,
@@ -61,10 +52,9 @@ export const URLS = {
   rules: {
     ruleSets: `${BASE}/rules/rule-sets`,
     ruleSet: (ruleSetId: number) => `${BASE}/rules/rule-sets/${ruleSetId}`,
-    flags: (ruleSetId: number) => `${BASE}/rules/rule-sets/${ruleSetId}/flags`,
-    flag: (ruleSetId: number, flagId: number) => `${BASE}/rules/rule-sets/${ruleSetId}/flags/${flagId}`,
-    configs: (ruleSetId: number) => `${BASE}/rules/rule-sets/${ruleSetId}/configs`,
-    config: (ruleSetId: number, configId: number) => `${BASE}/rules/rule-sets/${ruleSetId}/configs/${configId}`,
+    /** Flags and configs of a rule set, told apart by kind. */
+    entries: (ruleSetId: number) => `${BASE}/rules/rule-sets/${ruleSetId}/entries`,
+    entry: (ruleSetId: number, entryId: number) => `${BASE}/rules/rule-sets/${ruleSetId}/entries/${entryId}`,
     carrierRules: `${BASE}/rules/carrier-rules`,
     carrierRule: (carrierRuleId: number) => `${BASE}/rules/carrier-rules/${carrierRuleId}`,
     primaryCarriers: (carrierRuleId: number) => `${BASE}/rules/carrier-rules/${carrierRuleId}/primary-carriers`,
@@ -88,17 +78,15 @@ export const URLS = {
     plan: (optionId: number, planId: number) => `${BASE}/life-disability/options/${optionId}/plans/${planId}`,
   },
   supplements: {
-    excessOptions: `${BASE}/supplements/excess-options`,
-    excessOption: (optionId: number) => `${BASE}/supplements/excess-options/${optionId}`,
-    voluntaryPlanTypes: `${BASE}/supplements/voluntary-plan-types`,
-    voluntaryPlanType: (typeId: number) => `${BASE}/supplements/voluntary-plan-types/${typeId}`,
+    root: `${BASE}/supplements`,
+    byId: (supplementId: number) => `${BASE}/supplements/${supplementId}`,
   },
   offering: { root: `${BASE}/offering` },
-  livePlans: {
-    root: `${BASE}/live-plans`,
-    byCode: (code: string) => `${BASE}/live-plans/${enc(code)}`,
+  /** Plans of a quarter: with exchange and planYear the live quarter; with asOf the active plans on that date. */
+  plans: {
+    root: `${BASE}/plans`,
+    byCode: (code: string) => `${BASE}/plans/${enc(code)}`,
   },
-  activePlans: { root: `${BASE}/active-plans` },
   validationRules: {
     root: `${BASE}/validation-rules`,
     byId: (ruleId: string) => `${BASE}/validation-rules/${ruleId}`,

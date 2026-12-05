@@ -3,8 +3,8 @@ package com.trinet.hw.bss.datasetup.service.impl;
 import com.trinet.hw.bss.datasetup.client.BplClient;
 import com.trinet.hw.bss.datasetup.client.BplClient.BplException;
 import com.trinet.hw.bss.datasetup.client.BplPayload;
-import com.trinet.hw.bss.datasetup.client.SnapshotStore;
 import com.trinet.hw.bss.datasetup.dao.BenefitTypeDao;
+import com.trinet.hw.bss.datasetup.dao.BplSnapshotDao;
 import com.trinet.hw.bss.datasetup.dao.CarrierDao;
 import com.trinet.hw.bss.datasetup.dao.PlanDao;
 import com.trinet.hw.bss.datasetup.dao.SetupRequestDao;
@@ -15,6 +15,7 @@ import com.trinet.hw.bss.datasetup.event.SetupEvents;
 import com.trinet.hw.bss.datasetup.exception.ApiException;
 import com.trinet.hw.bss.datasetup.exception.ErrorCode;
 import com.trinet.hw.bss.datasetup.model.AuditAction;
+import com.trinet.hw.bss.datasetup.model.BplPull;
 import com.trinet.hw.bss.datasetup.model.GoingAwayEntry;
 import com.trinet.hw.bss.datasetup.model.GoingAwayEntry.Source;
 import com.trinet.hw.bss.datasetup.model.LoadSummary;
@@ -31,6 +32,7 @@ import com.trinet.hw.bss.datasetup.service.ValidationService;
 import com.trinet.hw.bss.datasetup.service.support.CarrierChanges;
 import com.trinet.hw.bss.datasetup.service.support.CarrierSuggester;
 import com.trinet.hw.bss.datasetup.service.support.CarrierSuggester.Suggestion;
+import com.trinet.hw.bss.datasetup.util.Hashes;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.LocalDateTime;
@@ -69,7 +71,7 @@ public class LoadServiceImpl implements LoadService {
 
     private final SetupRequestDao requests;
     private final BplClient bpl;
-    private final SnapshotStore snapshots;
+    private final BplSnapshotDao snapshots;
     private final PlanDao plans;
     private final BenefitTypeDao benefitTypes;
     private final CarrierDao carriers;
@@ -101,11 +103,10 @@ public class LoadServiceImpl implements LoadService {
         var r = requests.findById(id).orElseThrow();
         try {
             var response = fetchValid(r);
-            var snapshot = snapshots.store(id, response.raw());
             tx.executeWithoutResult(s -> {
                 var setup = requests.findById(id).orElseThrow();
                 reconcile(setup, response.payload(), null);
-                record(setup, snapshot);
+                record(setup, response.raw());
                 setup.setCurrentPhase(Phase.P02);
                 changeStatus(setup, RequestStatus.MAPPING);
             });
@@ -148,21 +149,20 @@ public class LoadServiceImpl implements LoadService {
         } catch (BplException e) {
             throw new ApiException(ErrorCode.BPL_UNAVAILABLE, e.getMessage());
         }
-        if (SnapshotStore.sha256(response.raw()).equals(r.getBplPayloadSha256())) {
+        if (snapshots.latestPull(id).map(BplPull::sha256).filter(Hashes.sha256(response.raw())::equals).isPresent()) {
             return r;
         }
-        var previous = snapshots.payload(r.getBplPayloadLocation());
-        var snapshot = snapshots.store(id, response.raw());
+        var previous = snapshots.latest(id).orElse(null);
         return tx.execute(s -> {
             var setup = requests.findById(id).orElseThrow();
             var before = setup.getLoadSummary().getCounts();
             reconcile(setup, response.payload(), previous);
-            record(setup, snapshot);
+            var sha256 = record(setup, response.raw());
             if (setup.getCurrentPhase().compareTo(Phase.P03) > 0) {
                 setup.setCurrentPhase(Phase.P03);
             }
             audit.record(id, "setup_request", id, AuditAction.UPDATE, Map.of("rePull", before),
-                    Map.of("rePull", setup.getLoadSummary().getCounts(), "bplPayloadSha256", snapshot.sha256()));
+                    Map.of("rePull", setup.getLoadSummary().getCounts(), "bplPayloadSha256", sha256));
             if (setup.getStatus() != RequestStatus.MAPPING && setup.getCurrentPhase() == Phase.P03) {
                 changeStatus(setup, RequestStatus.MAPPING);
             }
@@ -349,10 +349,9 @@ public class LoadServiceImpl implements LoadService {
         return response;
     }
 
-    private void record(SetupRequest r, SnapshotStore.Snapshot snapshot) {
-        r.setBplPulledAt(LocalDateTime.now(clock));
-        r.setBplPayloadSha256(snapshot.sha256());
-        r.setBplPayloadLocation(snapshot.location());
+    /** Stores the BPL response in the same transaction as the load, so a rolled-back load leaves no snapshot (D-39). */
+    private String record(SetupRequest r, byte[] rawPayload) {
+        return snapshots.save(r.getId(), rawPayload, LocalDateTime.now(clock));
     }
 
     /** FR-40 — BPL rules and the first plan comparison run right after intake; the result is kept, nothing is blocked. */
@@ -367,7 +366,7 @@ public class LoadServiceImpl implements LoadService {
     private void fail(Long id, String cause) {
         tx.executeWithoutResult(s -> {
             var r = requests.findById(id).orElseThrow();
-            r.setFailureCause(cause);
+            r.setStatusReason(cause);
             changeStatus(r, RequestStatus.FAILED);
         });
         events.publish(SetupEvents.Verb.Failed, Map.of("setupRequestId", id, "exception", "E1", "cause", cause));

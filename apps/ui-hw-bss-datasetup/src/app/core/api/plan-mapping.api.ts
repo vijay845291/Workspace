@@ -1,61 +1,42 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import {
-  BaseMappingBulkChange, ContinuingPlan, Decision, GoingAwayPlan, NewPlan, Page, PlanChange, PlanMappingSummary, UploadResult,
-} from '../models';
+import { map } from 'rxjs';
+import { PlanMappingChange, PlanMappingClassification, PlanMappingList, PlanMappingRow, UploadResult } from '../models';
 import { MAX_PAGE, allPages, csvForm, toParams } from './http';
 import { URLS } from './url-constants';
 
-/** Phase 03 (/setup/plan-mapping): new, continuing and going-away plans of a setup (FR-10 to FR-13). */
+/** Phase 03 (/setup/plan-mapping): the plans of a setup in one list, whatever their classification (FR-10 to FR-13). */
 @Injectable({ providedIn: 'root' })
 export class PlanMappingApi {
   private readonly http = inject(HttpClient);
 
-  summary(setupId: number) { return this.http.get<PlanMappingSummary>(URLS.planMapping.summary, { params: toParams({ setupId }) }); }
+  /** One page of plans with the counts of every classification. */
+  list(setupId: number, filter: { classification?: PlanMappingClassification; withoutCarrier?: boolean } = {}, page = 0, size = 50) {
+    return this.http.get<PlanMappingList>(URLS.planMapping.root, { params: toParams({ setupId, ...filter, page, size }) });
+  }
+  /** Every plan of the setup, page by page. */
+  all(setupId: number) {
+    return allPages((page) => this.list(setupId, {}, page, MAX_PAGE));
+  }
+  /** The counts of every classification, read with the smallest page. */
+  counts(setupId: number) {
+    return this.list(setupId, {}, 0, 1).pipe(map((l) => l.counts));
+  }
+  /** One plan of any classification, with its name history. */
+  get(setupId: number, code: string) {
+    return this.http.get<PlanMappingRow>(URLS.planMapping.plan(code), { params: toParams({ setupId }) });
+  }
 
-  /** Every new plan of the setup, page by page. */
-  allNew(setupId: number) {
-    return allPages((page) => this.http.get<Page<NewPlan>>(URLS.planMapping.newPlans, { params: toParams({ setupId, page, size: MAX_PAGE }) }));
+  /** Only the fields sent change; they must fit the plan's classification. */
+  change(setupId: number, code: string, body: PlanMappingChange) {
+    return this.http.patch<PlanMappingRow>(URLS.planMapping.plan(code), body, { params: toParams({ setupId }) });
   }
-  /** Every continuing plan of the setup, page by page. */
-  allContinuing(setupId: number) {
-    return allPages((page) => this.http.get<Page<ContinuingPlan>>(URLS.planMapping.continuing, { params: toParams({ setupId, page, size: MAX_PAGE }) }));
-  }
-  /** The whole going-away list. */
-  allGoingAway(setupId: number) {
-    return allPages((page) => this.http.get<Page<GoingAwayPlan>>(URLS.planMapping.goingAway, { params: toParams({ setupId, page, size: MAX_PAGE }) }));
-  }
-
-  changeNew(setupId: number, code: string, body: PlanChange) {
-    return this.http.patch<NewPlan>(URLS.planMapping.newPlan(code), body, { params: toParams({ setupId }) });
-  }
-  /** The same carrier and/or base plan for several new plans; all change or none. */
-  changeManyNew(setupId: number, planCodes: string[], change: { offeringCarrierId?: number; baseMapping?: BaseMappingBulkChange }) {
-    return this.http.patch<NewPlan[]>(URLS.planMapping.newPlans, { planCodes, ...change }, { params: toParams({ setupId }) });
+  /** The same change for several plans: carrier and/or base plan for new plans, or one going-away action. All or none. */
+  changeMany(setupId: number, planCodes: string[], changes: PlanMappingChange) {
+    return this.http.patch<PlanMappingRow[]>(URLS.planMapping.root, { planCodes, changes }, { params: toParams({ setupId }) });
   }
   /** Base plan corrections from a CSV file; one result per row. */
   importBasePlans(setupId: number, file: File) {
     return this.http.post<UploadResult>(URLS.planMapping.basePlansImport, csvForm(file), { params: toParams({ setupId }) });
-  }
-
-  /** The name a continuing plan takes from the new plan year; its current name removes the rename. */
-  rename(setupId: number, code: string, newName: string) {
-    return this.http.patch<ContinuingPlan>(URLS.planMapping.continuingPlan(code), { newName }, { params: toParams({ setupId }) });
-  }
-
-  /** Ends continuing plans by hand; they join the going-away list as CONFIRMED. */
-  endPlans(setupId: number, planCodes: string[], reason: string) {
-    return this.http.post<GoingAwayPlan[]>(URLS.planMapping.goingAway, { planCodes, reason }, { params: toParams({ setupId }) });
-  }
-  /** One decision for several entries of the going-away list; all change or none. */
-  decideMany(setupId: number, planCodes: string[], decision: Decision, reason: string | null) {
-    return this.http.patch<GoingAwayPlan[]>(URLS.planMapping.goingAway, { planCodes, decision, reason }, { params: toParams({ setupId }) });
-  }
-  decide(setupId: number, code: string, decision: Decision, reason: string | null) {
-    return this.http.put<GoingAwayPlan>(URLS.planMapping.goingAwayPlan(code), { decision, reason }, { params: toParams({ setupId }) });
-  }
-  /** Takes a plan ended by hand off the list again. */
-  removeGoingAway(setupId: number, code: string) {
-    return this.http.delete<void>(URLS.planMapping.goingAwayPlan(code), { params: toParams({ setupId }) });
   }
 }

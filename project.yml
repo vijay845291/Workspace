@@ -49,6 +49,8 @@ paths:
   prd: docs/source/BSS Data Setup - PRD.docx
   e2e: docs/source/BSS Data Setup - Complex E2E Solution.docx
   tdd: docs/source/BSS Data Setup - Technical Design Document (TDD).docx
+  api_spec: docs/source/BSS Data Setup - API Specification.docx
+  openapi: docs/api/openapi-current.yaml   # generated from the running service (/v3/api-docs.yaml); the contract
   docs_text: docs/text                 # generated Markdown of the Word files (tools/docx_to_md.py)
   prd_changes: docs/PRD V3 - decisions and changes.md
   db_model: db/BSS Master Setup v4.dbml

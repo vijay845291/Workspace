@@ -3,6 +3,7 @@ package com.trinet.hw.bss.datasetup.dao;
 import com.trinet.hw.bss.datasetup.dto.RunDetail;
 import com.trinet.hw.bss.datasetup.dto.RunSummary;
 import com.trinet.hw.bss.datasetup.model.Evaluated;
+import com.trinet.hw.bss.datasetup.model.Report;
 import com.trinet.hw.bss.datasetup.model.Rule.Trigger;
 import com.trinet.hw.bss.datasetup.model.Stage;
 import java.time.LocalDateTime;
@@ -19,4 +20,7 @@ public interface ValidationRunDao {
     List<RunSummary> forSetup(Long setupId, int limit);
 
     Optional<RunDetail> detail(Long runId);
+
+    /** The report of the setup's most recent stored run of this trigger (FULL = validation, ACTIVATION = reconciliation). */
+    Optional<Report> latestReport(Long setupId, Trigger trigger);
 }

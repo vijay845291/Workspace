@@ -21,6 +21,7 @@ import com.trinet.hw.bss.datasetup.config.SetupProperties.MockBehaviour;
 import com.trinet.hw.bss.datasetup.event.SetupEvents;
 import com.trinet.hw.bss.datasetup.service.LoadService;
 import java.nio.charset.StandardCharsets;
+import java.time.Clock;
 import java.time.LocalDate;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -46,6 +47,8 @@ class Phase01LoadTest {
     @Autowired LoadService loads;
     @Autowired MockBplClient bpl;
     @Autowired JdbcTemplate jdbc;
+    /** The service's business clock: window dates are judged in the business timezone, not the machine's. */
+    @Autowired Clock clock;
     @MockitoSpyBean SetupEvents events;
 
     @Test
@@ -71,7 +74,7 @@ class Phase01LoadTest {
 
     @Test
     void createIsRefusedOutsideTheWindowAndForBusinessUsers() throws Exception {
-        var today = LocalDate.now();
+        var today = LocalDate.now(clock);
         createWindow("Q2", 2027, today.minusMonths(2), today.minusMonths(1));
         call("CDM", post("/v1/setup"), request("Q2", 2027))
                 .andExpect(status().isConflict())
@@ -105,33 +108,42 @@ class Phase01LoadTest {
                 .andExpect(jsonPath("$.newBenefitTypes[0]").value("VIS2"))
                 .andExpect(jsonPath("$.unmappedBplCarriers[0]").value("HighMark"))
                 .andExpect(jsonPath("$.plansWithoutCarrier").value(2));
-        call("VIEWER", get("/v1/setup/plan-mapping/going-away").param("setupId", setupId), null)
+        var plans = "/v1/setup/plan-mapping";
+        call("VIEWER", get(plans).param("setupId", setupId).param("classification", "GOING_AWAY"), null)
                 .andExpect(jsonPath("$.content[0].code").value("AE-3999"))
-                .andExpect(jsonPath("$.content[0].decision").value("PENDING"));
-        call("VIEWER", get("/v1/setup/plan-mapping/summary").param("setupId", setupId), null)
-                .andExpect(jsonPath("$.newPlans.total").value(7))
-                .andExpect(jsonPath("$.newPlans.withoutCarrier").value(2))
-                .andExpect(jsonPath("$.continuingPlans.renamed").value(1))
-                .andExpect(jsonPath("$.goingAway.pending").value(1));
-        call("VIEWER", get("/v1/setup/plan-mapping/new").param("setupId", setupId).param("sort", "foo"), null)
+                .andExpect(jsonPath("$.content[0].classification").value("GOING_AWAY"))
+                .andExpect(jsonPath("$.content[0].goingAway.decision").value("PENDING"))
+                .andExpect(jsonPath("$.counts.newPlans.total").value(7))
+                .andExpect(jsonPath("$.counts.newPlans.withoutCarrier").value(2))
+                .andExpect(jsonPath("$.counts.continuingPlans.renamed").value(1))
+                .andExpect(jsonPath("$.counts.goingAway.pending").value(1));
+        call("VIEWER", get(plans).param("setupId", setupId).param("sort", "foo"), null)
                 .andExpect(status().isBadRequest());
+        call("VIEWER", get(plans).param("setupId", setupId), null)
+                .andExpect(jsonPath("$.page.totalElements").value(15));
+        call("VIEWER", get(plans).param("setupId", setupId).param("classification", "NEW").param("withoutCarrier", "true"), null)
+                .andExpect(jsonPath("$.page.totalElements").value(2));
 
-        var newPlans = body(call("VIEWER", get("/v1/setup/plan-mapping/new").param("setupId", setupId), null));
+        var newPlans = body(call("VIEWER", get(plans).param("setupId", setupId).param("classification", "NEW"), null));
         assertThat(newPlans.get("page").get("totalElements").asInt()).isEqualTo(7);
         assertPlan(newPlans, "KP-1101", 1, "AVAILABILITY_STATE");
         // KP-1003 is the Q1 code for the plan Q2 offers as KP-7001 (same type and name): carrier taken from Q2
         assertPlan(newPlans, "KP-1003", 2, "OTHER_QUARTER");
         assertPlan(newPlans, "AE-3101", 3, "SINGLE_MAPPING");
         assertPlan(newPlans, "KP-1102", null, "UNRESOLVED");
-        assertThat(plan(newPlans, "AE-3102").get("associatedPlanCode").asText()).isEqualTo("AE-3101");
+        assertThat(plan(newPlans, "AE-3102").get("newPlan").get("associatedPlanCode").asText()).isEqualTo("AE-3101");
         assertThat(plan(newPlans, "VS-5101").get("benefitType").get("code").asText()).isEqualTo("VIS2");
         assertThat(plan(newPlans, "KP-1101").get("effectiveFrom").asText()).isEqualTo("2027-01-01");
         assertThat(plan(newPlans, "KP-1101").get("status").asText()).isEqualTo("PENDING");
         assertThat(plan(newPlans, "KP-1101").get("carrier").get("name").asText()).isNotBlank();
-        call("VIEWER", get("/v1/setup/plan-mapping/continue").param("setupId", setupId).param("renamed", "true"), null)
+        call("VIEWER", get(plans).param("setupId", setupId).param("classification", "RENAMED"), null)
                 .andExpect(jsonPath("$.page.totalElements").value(1))
                 .andExpect(jsonPath("$.content[0].code").value("KP-1001"))
-                .andExpect(jsonPath("$.content[0].newName").value("Kaiser Gold HMO 2027"));
+                .andExpect(jsonPath("$.content[0].continuing.newName").value("Kaiser Gold HMO 2027"));
+        call("VIEWER", get(plans + "/KP-1001").param("setupId", setupId), null)
+                .andExpect(jsonPath("$.classification").value("RENAMED"))
+                .andExpect(jsonPath("$.continuing.nameHistory").isArray());
+        call("VIEWER", get(plans + "/XX-0000").param("setupId", setupId), null).andExpect(status().isNotFound());
 
         // BR-06: new plans exist but are not active until the setup is activated
         assertThat(count("SELECT COUNT(*) FROM offering_benefit_plan WHERE setup_request_id = ?", id)).isEqualTo(7);
@@ -160,37 +172,47 @@ class Phase01LoadTest {
                 {"event":"COMPLETE_PHASE","phase":"P02"}""").andExpect(status().isOk()).andExpect(jsonPath("$.currentPhase").value("P03"));
     }
 
-    /** WO-12 B1 (design A1, A2): bulk decisions and manual entries, all or nothing, one audit entry per plan. */
+    /** WO-12 B1 (design A1, A2) through the merged plan mapping: going-away actions, all or nothing, one audit entry per plan. */
     private void goingAwayInBulk(long id) throws Exception {
         var setupId = String.valueOf(id);
-        var goingAway = "/v1/setup/plan-mapping/going-away";
-        call("CDM", patch(goingAway).param("setupId", setupId), """
-                {"planCodes":["AE-3999","XX-0000"],"decision":"CONFIRMED"}""").andExpect(status().isNotFound())
+        var plans = "/v1/setup/plan-mapping";
+        call("CDM", patch(plans).param("setupId", setupId), """
+                {"planCodes":["AE-3999","XX-0000"],"changes":{"goingAway":{"action":"CONFIRM"}}}""").andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.plans[0]").value("XX-0000"));
-        call("CDM", patch(goingAway).param("setupId", setupId), """
-                {"planCodes":["AE-3999"],"decision":"KEPT"}""").andExpect(status().isBadRequest())
+        call("CDM", patch(plans).param("setupId", setupId), """
+                {"planCodes":["AE-3999"],"changes":{"goingAway":{"action":"KEEP"}}}""").andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.type").value("urn:bss-setup:error:reason-required"));
-        call("CDM", post(goingAway).param("setupId", setupId), """
-                {"planCodes":["DD-4001","KP-1101"],"reason":"Carrier withdraws"}""").andExpect(status().isBadRequest())
+        call("CDM", patch(plans).param("setupId", setupId), """
+                {"planCodes":["DD-4001","KP-1101"],"changes":{"goingAway":{"action":"END","reason":"Carrier withdraws"}}}""")
+                .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.plans[0]").value("KP-1101"));
-        call("CDM", post(goingAway).param("setupId", setupId), """
-                {"planCodes":["DD-4001","VS-5001"],"reason":"Carrier withdraws"}""").andExpect(status().isCreated())
-                .andExpect(jsonPath("$.length()").value(2))
-                .andExpect(jsonPath("$[0].decision").value("CONFIRMED"))
-                .andExpect(jsonPath("$[0].source").value("MANUAL"))
-                .andExpect(jsonPath("$[0].endsOn").value("2026-12-31"));
-        call("CDM", post(goingAway).param("setupId", setupId), """
-                {"planCodes":["DD-4001"],"reason":"again"}""").andExpect(status().isConflict())
-                .andExpect(jsonPath("$.plans[0]").value("DD-4001"));
-        call("CDM", patch(goingAway).param("setupId", setupId), """
-                {"planCodes":["AE-3999","DD-4001","VS-5001"],"decision":"KEPT","reason":"BPL confirmed the plans continue"}""")
+        call("CDM", patch(plans).param("setupId", setupId), """
+                {"planCodes":["DD-4001","VS-5001"],"changes":{"goingAway":{"action":"END","reason":"Carrier withdraws"}}}""")
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$[?(@.decision == 'KEPT')].code", hasItems("AE-3999", "DD-4001", "VS-5001")));
-        call("CDM", put(goingAway + "/AE-3999").param("setupId", setupId), """
-                {"decision":"PENDING"}""").andExpect(status().isOk())
-                .andExpect(jsonPath("$.decision").value("PENDING"))
-                .andExpect(jsonPath("$.reason").doesNotExist());
-        assertThat(count("SELECT COUNT(*) FROM audit_log WHERE setup_request_id = ? AND entity_table = 'going_away_plans'", id)).isEqualTo(6);
+                .andExpect(jsonPath("$.length()").value(2))
+                .andExpect(jsonPath("$[0].classification").value("GOING_AWAY"))
+                .andExpect(jsonPath("$[0].goingAway.decision").value("CONFIRMED"))
+                .andExpect(jsonPath("$[0].goingAway.source").value("MANUAL"))
+                .andExpect(jsonPath("$[0].goingAway.endsOn").value("2026-12-31"));
+        call("CDM", patch(plans + "/DD-4001").param("setupId", setupId), """
+                {"goingAway":{"action":"END","reason":"again"}}""").andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.plans[0]").value("DD-4001"));
+        call("CDM", patch(plans).param("setupId", setupId), """
+                {"planCodes":["AE-3999","DD-4001","VS-5001"],"changes":{"goingAway":{"action":"KEEP","reason":"BPL confirmed the plans continue"}}}""")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[?(@.goingAway.decision == 'KEPT')].code", hasItems("AE-3999", "DD-4001", "VS-5001")));
+        call("CDM", patch(plans + "/AE-3999").param("setupId", setupId), """
+                {"goingAway":{"action":"RESET"}}""").andExpect(status().isOk())
+                .andExpect(jsonPath("$.goingAway.decision").value("PENDING"))
+                .andExpect(jsonPath("$.goingAway.reason").doesNotExist());
+        // a field that does not fit the classification is refused and named
+        call("CDM", patch(plans + "/AE-3999").param("setupId", setupId), """
+                {"newName":"Not for a going-away plan"}""").andExpect(status().isBadRequest());
+        call("CDM", patch(plans + "/VS-5001").param("setupId", setupId), """
+                {"goingAway":{"action":"REMOVE"}}""").andExpect(status().isOk())
+                .andExpect(jsonPath("$.classification").value("CONTINUING"))
+                .andExpect(jsonPath("$.goingAway").doesNotExist());
+        assertThat(count("SELECT COUNT(*) FROM audit_log WHERE setup_request_id = ? AND entity_table = 'going_away_plans'", id)).isEqualTo(7);
     }
 
     /** WO-12 B3 (design G1, G2): the base-mappings CSV gives a result per row; the bulk PATCH changes all plans or none. */
@@ -206,24 +228,24 @@ class Phase01LoadTest {
                 """;
         var file = new MockMultipartFile("file", "base.csv", "text/csv", csv.getBytes(StandardCharsets.UTF_8));
         var setupId = String.valueOf(id);
-        call("CDM", multipart("/v1/setup/plan-mapping/new/base-plans/import").file(file).param("setupId", setupId), null)
+        call("CDM", multipart("/v1/setup/plan-mapping/base-plans/import").file(file).param("setupId", setupId), null)
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.accepted").value(1))
                 .andExpect(jsonPath("$.skipped").value(1))
                 .andExpect(jsonPath("$.rejected").value(4))
                 .andExpect(jsonPath("$.rows[1].reason").value("No change"))
                 .andExpect(jsonPath("$.rows[4].reason", containsString("already on line 2")));
-        var plans = "/v1/setup/plan-mapping/new";
+        var plans = "/v1/setup/plan-mapping";
         call("CDM", patch(plans).param("setupId", setupId), """
-                {"planCodes":["AE-3101","AE-3001"],"baseMapping":{"basePlanCode":"B-AE-NEW","basePlanDescription":"Aetna PPO 2027"}}""")
+                {"planCodes":["AE-3101","AE-3001"],"changes":{"baseMapping":{"basePlanCode":"B-AE-NEW","basePlanDescription":"Aetna PPO 2027"}}}""")
                 .andExpect(status().isBadRequest()).andExpect(jsonPath("$.plans[0]").value("AE-3001"));
         call("CDM", patch(plans).param("setupId", setupId), """
-                {"planCodes":["AE-3101","AE-3102"],"baseMapping":{"basePlanCode":"B-AE-NEW","basePlanDescription":"Aetna PPO 2027"}}""")
+                {"planCodes":["AE-3101","AE-3102"],"changes":{"baseMapping":{"basePlanCode":"B-AE-NEW","basePlanDescription":"Aetna PPO 2027"}}}""")
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$[1].basePlan.code").value("B-AE-NEW"));
-        var newPlans = body(call("VIEWER", get(plans).param("setupId", setupId), null));
-        assertThat(plan(newPlans, "KP-1101").get("basePlan").get("code").asText()).isEqualTo("B-KP-1101-X");
-        assertThat(plan(newPlans, "AE-3101").get("basePlan").get("description").asText()).isEqualTo("Aetna PPO 2027");
+                .andExpect(jsonPath("$[1].newPlan.basePlan.code").value("B-AE-NEW"));
+        var newPlans = body(call("VIEWER", get(plans).param("setupId", setupId).param("classification", "NEW"), null));
+        assertThat(plan(newPlans, "KP-1101").get("newPlan").get("basePlan").get("code").asText()).isEqualTo("B-KP-1101-X");
+        assertThat(plan(newPlans, "AE-3101").get("newPlan").get("basePlan").get("description").asText()).isEqualTo("Aetna PPO 2027");
     }
 
     /** One endpoint for every workflow event, with today's permissions, field rules and state guards. */
@@ -304,7 +326,7 @@ class Phase01LoadTest {
                 .andExpect(jsonPath("$.tiles[4].status").value("NOT_SET_UP"))
                 .andExpect(jsonPath("$.tiles[4].counts").doesNotExist());
         var q1 = new String[] {"exchange", "TN-III", "quarter", "Q1", "planYear", "2026"};
-        call("VIEWER", scoped(get("/v1/setup/live-plans"), q1), null)
+        call("VIEWER", scoped(get("/v1/setup/plans"), q1), null)
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.page.totalElements").value(8))
                 .andExpect(jsonPath("$.content[0].benefitType.code").exists())
@@ -328,17 +350,36 @@ class Phase01LoadTest {
                 .andExpect(jsonPath("$[0].cohort.quarter").value("Q1"));
         call("VIEWER", scoped(get("/v1/setup/rules/carrier-rules"), q1), null).andExpect(status().isOk());
         call("VIEWER", scoped(get("/v1/setup/life-disability/options"), q1), null).andExpect(status().isOk());
-        call("VIEWER", scoped(get("/v1/setup/supplements/excess-options"), q1), null).andExpect(status().isOk());
-        call("VIEWER", scoped(get("/v1/setup/supplements/voluntary-plan-types"), q1), null).andExpect(status().isOk());
+        // D-37: supplements are one resource told apart by type
+        call("VIEWER", scoped(get("/v1/setup/supplements"), q1), null).andExpect(status().isOk());
+        call("VIEWER", scoped(get("/v1/setup/supplements"), q1).param("type", "VOLUNTARY"), null).andExpect(status().isOk())
+                .andExpect(jsonPath("$[?(@.type != 'VOLUNTARY')]").isEmpty());
+        call("CDM", post("/v1/setup/supplements").param("setupId", "1"), """
+                {"type":"EXCESS","offeringRuleSetId":1,"code":"XS-1","displayOrder":2}""").andExpect(status().isBadRequest());
+        call("CDM", post("/v1/setup/supplements").param("setupId", "1"), """
+                {"offeringRuleSetId":1,"code":"XS-1"}""").andExpect(status().isBadRequest());
+        // D-37: flags and configs are rule set entries told apart by kind
+        call("CDM", post("/v1/setup/rules/rule-sets/1/entries").param("setupId", "1"), """
+                {"kind":"FLAG","key":"REQUIRE_LTD","value":"maybe"}""").andExpect(status().isBadRequest());
+        call("CDM", post("/v1/setup/rules/rule-sets/1/entries").param("setupId", "1"), """
+                {"key":"REQUIRE_LTD","value":"true"}""").andExpect(status().isBadRequest());
         call("VIEWER", get("/v1/setup/bundle"), null).andExpect(status().isBadRequest());
-        call("VIEWER", get("/v1/setup/live-plans").param("exchange", "TN-III").param("quarter", "Q2").param("planYear", "2026"), null)
+        call("VIEWER", get("/v1/setup/plans").param("exchange", "TN-III").param("quarter", "Q2").param("planYear", "2026"), null)
                 .andExpect(status().isNotFound());
+        call("VIEWER", scoped(get("/v1/setup/plans"), q1).param("asOf", "2026-01-01"), null).andExpect(status().isBadRequest());
+        call("VIEWER", get("/v1/setup/plans").param("quarter", "Q1").param("exchange", "TN-III"), null).andExpect(status().isBadRequest());
         call("VIEWER", get("/v1/setup/carrier").param("exchange", "TN-IX").param("quarter", "Q1").param("planYear", "2026"), null)
                 .andExpect(status().isBadRequest());
         // C-6: a service account reads the active plans of a quarter only
-        call("SERVICE", get("/v1/setup/active-plans").param("quarter", "Q1").param("asOf", "2026-01-01"), null)
-                .andExpect(status().isOk()).andExpect(jsonPath("$.page.totalElements").value(8));
-        call("SERVICE", scoped(get("/v1/setup/live-plans"), q1), null).andExpect(status().isForbidden());
+        var active = body(call("SERVICE", get("/v1/setup/plans").param("quarter", "Q1").param("asOf", "2026-01-01"), null)
+                .andExpect(status().isOk()).andExpect(jsonPath("$.page.totalElements").value(8)));
+        var code = active.get("content").get(0).get("code").asText();
+        call("SERVICE", get("/v1/setup/plans/" + code).param("quarter", "Q1").param("asOf", "2026-01-01"), null)
+                .andExpect(status().isOk()).andExpect(jsonPath("$.code").value(code));
+        call("SERVICE", scoped(get("/v1/setup/plans"), q1), null).andExpect(status().isForbidden());
+        call("SERVICE", get("/v1/setup/plans/" + code).param("quarter", "Q1").param("asOf", "2024-01-01"), null).andExpect(status().isNotFound());
+        // D-37: one report path by type
+        call("VIEWER", get("/v1/setup/reports/unknown").param("setupId", "1"), null).andExpect(status().isNotFound());
         // D-34: the old paths are gone
         call("VIEWER", get("/v1/setups"), null).andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.type").value("urn:bss-setup:error:not-found"));
@@ -360,7 +401,7 @@ class Phase01LoadTest {
 
     /** An open TN-III Q1 window for the plan year: from today, two months long (FR-01 allows at most three). */
     private void createWindow(int year) throws Exception {
-        var today = LocalDate.now();
+        var today = LocalDate.now(clock);
         createWindow("Q1", year, today, today.plusMonths(2));
     }
 
@@ -394,7 +435,7 @@ class Phase01LoadTest {
 
     private static void assertPlan(JsonNode page, String code, Integer carrier, String source) {
         var p = plan(page, code);
-        assertThat(p.get("carrierSource").asText()).isEqualTo(source);
+        assertThat(p.get("newPlan").get("carrierSource").asText()).isEqualTo(source);
         if (carrier == null) assertThat(p.has("carrier")).isFalse();
         else assertThat(p.get("carrier").get("id").asInt()).isEqualTo(carrier);
     }

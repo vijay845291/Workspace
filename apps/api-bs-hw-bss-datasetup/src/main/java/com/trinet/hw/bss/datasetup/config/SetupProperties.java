@@ -10,7 +10,6 @@ public record SetupProperties(
         String businessTimezone,
         Scheduler scheduler,
         Bpl bpl,
-        String snapshotDir,
         String eventTopicPrefix,
         Checks checks) {
 

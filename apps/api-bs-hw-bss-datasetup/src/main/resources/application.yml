@@ -8,6 +8,11 @@ spring:
     contexts: demo
   jackson:
     default-property-inclusion: non_null
+  # CSV uploads (TDD 13.5, S4): the largest file accepted; the request may carry a little form overhead
+  servlet:
+    multipart:
+      max-file-size: 10MB
+      max-request-size: 11MB
 
 server:
   servlet:
@@ -25,7 +30,6 @@ bss:
     bpl:
       mock-fixture-location: classpath:mock-bpl/
       mock-behaviour: NORMAL
-    snapshot-dir: ./target/bpl-snapshots
     event-topic-prefix: hw-bss-setup
     checks:
       going-away-warn-percent: 10

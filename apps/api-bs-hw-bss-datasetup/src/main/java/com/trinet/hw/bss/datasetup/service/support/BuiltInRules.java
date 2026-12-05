@@ -109,14 +109,14 @@ public class BuiltInRules {
     // ---------- BPL ----------
 
     private Outcome payloadProblems(RuleContext c, java.util.function.Predicate<String> which) {
-        if (c.setup().getBplPayloadLocation() == null) return Outcome.notRun("No BPL data loaded yet");
+        if (c.payload().get() == null) return Outcome.notRun("No BPL data loaded yet");
         var s = c.setup();
         return Outcome.rows(c.payload().get().problems(s.getExchangeCode(), s.getOpenEnrollmentQuarter()).stream()
                 .filter(which).map(p -> row("problem", p)).toList());
     }
 
     private Outcome everyBplPlanLanded(RuleContext c) {
-        if (c.setup().getBplPayloadLocation() == null) return Outcome.notRun("No BPL data loaded yet");
+        if (c.payload().get() == null) return Outcome.notRun("No BPL data loaded yet");
         var summary = c.summary();
         var returning = summary.issues().stream().filter(i -> i.code().equals("RETURNING_PLAN")).map(i -> i.planCode()).collect(Collectors.toSet());
         var inQuarter = Set.copyOf(jdbc.queryForList("SELECT offering_benefit_plan_code FROM offering_benefit_plan WHERE open_enrollment_quarter = :q",
@@ -151,7 +151,7 @@ public class BuiltInRules {
     }
 
     private Outcome planCountChange(RuleContext c) {
-        if (c.setup().getBplPayloadLocation() == null) return Outcome.notRun("No BPL data loaded yet");
+        if (c.payload().get() == null) return Outcome.notRun("No BPL data loaded yet");
         var current = plans.activePlans(c.setup().getOpenEnrollmentQuarter(), c.setup().dayBeforeStart()).size();
         if (current == 0) return Outcome.notRun("No active plans in the current plan year to compare with");
         var bpl = c.payload().get().plans().size();

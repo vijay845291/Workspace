@@ -1,8 +1,9 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
+import { Observable } from 'rxjs';
 import {
   Bundle, BundlePlan, BundleQuarter, CarrierRule, Cohort, ConfigRowValues, DataScope, DisabilityOption, DisabilityOptionPlan,
-  ExcessOption, Page, RuleConfig, RuleFlag, RuleSet, UploadResult, VoluntaryPlanType,
+  ExcessOption, Page, RuleEntryKind, RuleSet, Supplement, SupplementType, UploadResult, VoluntaryPlanType,
 } from '../models';
 import { MAX_PAGE, allPages, csvForm, toParams } from './http';
 import { URLS } from './url-constants';
@@ -34,18 +35,23 @@ export class PlanYearApi {
   ruleSets(scope: DataScope) { return this.http.get<RuleSet[]>(URLS.rules.ruleSets, { params: toParams({ ...scope }) }); }
   createRuleSet(setupId: number, body: ConfigRowValues) { return this.http.post<RuleSet>(URLS.rules.ruleSets, body, this.setup(setupId)); }
   removeRuleSet(setupId: number, id: number) { return this.http.delete<void>(URLS.rules.ruleSet(id), this.setup(setupId)); }
-  addFlag(setupId: number, ruleSetId: number, body: ConfigRowValues) { return this.http.post<RuleFlag>(URLS.rules.flags(ruleSetId), body, this.setup(setupId)); }
-  changeFlag(setupId: number, ruleSetId: number, id: number, body: ConfigRowValues) {
-    return this.http.patch<RuleFlag>(URLS.rules.flag(ruleSetId, id), body, this.setup(setupId));
+  /** Flags and configs are rule set entries told apart by kind; the form's own field names are translated here. */
+  addFlag(setupId: number, ruleSetId: number, body: ConfigRowValues) {
+    return this.http.post<unknown>(URLS.rules.entries(ruleSetId), entry('FLAG', body, 'ruleKey', 'ruleValue'), this.setup(setupId));
   }
-  removeFlag(setupId: number, ruleSetId: number, id: number) { return this.http.delete<void>(URLS.rules.flag(ruleSetId, id), this.setup(setupId)); }
+  changeFlag(setupId: number, ruleSetId: number, id: number, body: ConfigRowValues) {
+    return this.http.patch<unknown>(URLS.rules.entry(ruleSetId, id), entry('FLAG', body, 'ruleKey', 'ruleValue'), this.kind(setupId, 'FLAG'));
+  }
+  removeFlag(setupId: number, ruleSetId: number, id: number) { return this.http.delete<void>(URLS.rules.entry(ruleSetId, id), this.kind(setupId, 'FLAG')); }
   addConfig(setupId: number, ruleSetId: number, body: ConfigRowValues) {
-    return this.http.post<RuleConfig>(URLS.rules.configs(ruleSetId), body, this.setup(setupId));
+    return this.http.post<unknown>(URLS.rules.entries(ruleSetId), entry('CONFIG', body, 'configKey', 'configValue'), this.setup(setupId));
   }
   changeConfig(setupId: number, ruleSetId: number, id: number, body: ConfigRowValues) {
-    return this.http.patch<RuleConfig>(URLS.rules.config(ruleSetId, id), body, this.setup(setupId));
+    return this.http.patch<unknown>(URLS.rules.entry(ruleSetId, id), entry('CONFIG', body, 'configKey', 'configValue'), this.kind(setupId, 'CONFIG'));
   }
-  removeConfig(setupId: number, ruleSetId: number, id: number) { return this.http.delete<void>(URLS.rules.config(ruleSetId, id), this.setup(setupId)); }
+  removeConfig(setupId: number, ruleSetId: number, id: number) {
+    return this.http.delete<void>(URLS.rules.entry(ruleSetId, id), this.kind(setupId, 'CONFIG'));
+  }
   carrierRules(scope: DataScope) { return this.http.get<CarrierRule[]>(URLS.rules.carrierRules, { params: toParams({ ...scope }) }); }
   createCarrierRule(setupId: number, body: ConfigRowValues) { return this.http.post<CarrierRule>(URLS.rules.carrierRules, body, this.setup(setupId)); }
   changeCarrierRule(setupId: number, id: number, body: ConfigRowValues) {
@@ -110,23 +116,45 @@ export class PlanYearApi {
     return this.http.delete<void>(URLS.lifeDisability.plan(optionId, id), this.setup(setupId));
   }
 
-  // ---------- supplements
-  excessOptions(scope: DataScope) { return this.http.get<ExcessOption[]>(URLS.supplements.excessOptions, { params: toParams({ ...scope }) }); }
+  // ---------- supplements: one resource told apart by type
+  supplements(scope: DataScope, type?: SupplementType) {
+    return this.http.get<Supplement[]>(URLS.supplements.root, { params: toParams({ ...scope, type }) });
+  }
+  excessOptions(scope: DataScope) { return this.supplements(scope, 'EXCESS') as Observable<ExcessOption[]>; }
   createExcessOption(setupId: number, body: ConfigRowValues) {
-    return this.http.post<ExcessOption>(URLS.supplements.excessOptions, body, this.setup(setupId));
+    return this.http.post<Supplement>(URLS.supplements.root, excess(body, true), this.setup(setupId));
   }
   changeExcessOption(setupId: number, id: number, body: ConfigRowValues) {
-    return this.http.patch<ExcessOption>(URLS.supplements.excessOption(id), body, this.setup(setupId));
+    return this.http.patch<Supplement>(URLS.supplements.byId(id), excess(body, false), this.type(setupId, 'EXCESS'));
   }
-  removeExcessOption(setupId: number, id: number) { return this.http.delete<void>(URLS.supplements.excessOption(id), this.setup(setupId)); }
-  voluntaryPlanTypes(scope: DataScope) {
-    return this.http.get<VoluntaryPlanType[]>(URLS.supplements.voluntaryPlanTypes, { params: toParams({ ...scope }) });
-  }
+  removeExcessOption(setupId: number, id: number) { return this.http.delete<void>(URLS.supplements.byId(id), this.type(setupId, 'EXCESS')); }
+  voluntaryPlanTypes(scope: DataScope) { return this.supplements(scope, 'VOLUNTARY') as Observable<VoluntaryPlanType[]>; }
   createVoluntaryPlanType(setupId: number, body: ConfigRowValues) {
-    return this.http.post<VoluntaryPlanType>(URLS.supplements.voluntaryPlanTypes, body, this.setup(setupId));
+    return this.http.post<Supplement>(URLS.supplements.root, { ...body, type: 'VOLUNTARY' }, this.setup(setupId));
   }
   changeVoluntaryPlanType(setupId: number, id: number, body: ConfigRowValues) {
-    return this.http.patch<VoluntaryPlanType>(URLS.supplements.voluntaryPlanType(id), body, this.setup(setupId));
+    return this.http.patch<Supplement>(URLS.supplements.byId(id), body, this.type(setupId, 'VOLUNTARY'));
   }
-  removeVoluntaryPlanType(setupId: number, id: number) { return this.http.delete<void>(URLS.supplements.voluntaryPlanType(id), this.setup(setupId)); }
+  removeVoluntaryPlanType(setupId: number, id: number) { return this.http.delete<void>(URLS.supplements.byId(id), this.type(setupId, 'VOLUNTARY')); }
+
+  private kind(setupId: number, kind: RuleEntryKind) { return { params: toParams({ setupId, kind }) }; }
+  private type(setupId: number, type: SupplementType) { return { params: toParams({ setupId, type }) }; }
+}
+
+/** The form's key and value fields become key and value; a flag's yes/no value is sent as "true" or "false". */
+function entry(kind: RuleEntryKind, body: ConfigRowValues, keyField: string, valueField: string) {
+  const out: Record<string, unknown> = { kind };
+  if (body[keyField] !== undefined) out['key'] = body[keyField];
+  if (body[valueField] !== undefined) out['value'] = body[valueField] === null ? null : String(body[valueField]);
+  if (body['description'] !== undefined) out['description'] = body['description'];
+  return out;
+}
+
+/** The excess option form's optionCode and excessOptionDescription become code and description. */
+function excess(body: ConfigRowValues, create: boolean) {
+  const out: Record<string, unknown> = create ? { type: 'EXCESS' } : {};
+  if (body['offeringRuleSetId'] !== undefined) out['offeringRuleSetId'] = body['offeringRuleSetId'];
+  if (body['optionCode'] !== undefined) out['code'] = body['optionCode'];
+  if (body['excessOptionDescription'] !== undefined) out['description'] = body['excessOptionDescription'];
+  return out;
 }

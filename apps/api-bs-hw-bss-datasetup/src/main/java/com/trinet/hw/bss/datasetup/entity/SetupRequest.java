@@ -4,7 +4,6 @@ import com.trinet.hw.bss.datasetup.entity.converter.JsonConverters;
 import com.trinet.hw.bss.datasetup.model.GoingAwayEntry;
 import com.trinet.hw.bss.datasetup.model.LoadSummary;
 import com.trinet.hw.bss.datasetup.model.Phase;
-import com.trinet.hw.bss.datasetup.model.Report;
 import com.trinet.hw.bss.datasetup.model.RequestStatus;
 import jakarta.persistence.Convert;
 import jakarta.persistence.Entity;
@@ -32,7 +31,6 @@ public class SetupRequest extends AuditedEntity {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
-    private Long renewalWindowId;
     private String exchangeCode;
     private String openEnrollmentQuarter;
     private Integer planYear;
@@ -44,15 +42,8 @@ public class SetupRequest extends AuditedEntity {
     private RequestStatus status = RequestStatus.PENDING;
     @Enumerated(EnumType.STRING)
     private Phase currentPhase = Phase.P01;
-    @Enumerated(EnumType.STRING)
-    private Phase returnedToPhase;
-    private String returnReason;
-    private String failureCause;
-    private int attemptNo = 1;
-
-    private LocalDateTime bplPulledAt;
-    private String bplPayloadSha256;
-    private String bplPayloadLocation;
+    /** Why the setup is RETURNED or FAILED; the audit log keeps every earlier reason. */
+    private String statusReason;
 
     @Convert(converter = JsonConverters.GoingAwayList.class)
     private List<GoingAwayEntry> goingAwayPlans = new ArrayList<>();
@@ -64,11 +55,6 @@ public class SetupRequest extends AuditedEntity {
     private String approvedFingerprint;
     private LocalDateTime activatedAt;
     private LocalDateTime completedAt;
-
-    @Convert(converter = JsonConverters.CheckReport.class)
-    private Report validationReport;
-    @Convert(converter = JsonConverters.CheckReport.class)
-    private Report reconciliationReport;
 
     public LocalDate dayBeforeStart() {
         return planYearStartDate.minusDays(1);

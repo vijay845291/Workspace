@@ -1,27 +1,23 @@
 package com.trinet.hw.bss.datasetup.service;
 
-import com.trinet.hw.bss.datasetup.dto.config.ExcessOptionRequest;
-import com.trinet.hw.bss.datasetup.dto.config.ExcessOptionView;
-import com.trinet.hw.bss.datasetup.dto.config.VoluntaryPlanTypeRequest;
-import com.trinet.hw.bss.datasetup.dto.config.VoluntaryPlanTypeView;
+import com.trinet.hw.bss.datasetup.dto.config.SupplementRequest;
+import com.trinet.hw.bss.datasetup.dto.config.SupplementView;
+import com.trinet.hw.bss.datasetup.dto.config.SupplementView.SupplementType;
 import java.util.List;
 
-/** Phase 04, FR-19: excess options and voluntary plan types of a cohort's rule sets. {@code ruleSetId} filters are optional. */
+/**
+ * Phase 04, FR-19: the supplements of the rule sets, by type (excess options and voluntary plan types). Reads take a setup or
+ * a live quarter and optionally a rule set and a type; writes take the setup they belong to. The fields sent must fit the type.
+ */
 public interface SupplementService {
 
-    List<ExcessOptionView> excessOptions(Long setupId, String exchange, String quarter, Integer planYear, Long ruleSetId);
+    /** {@code type} null: both types, excess options first. */
+    List<SupplementView> supplements(Long setupId, String exchange, String quarter, Integer planYear, Long ruleSetId, SupplementType type);
 
-    ExcessOptionView createExcessOption(Long setupId, ExcessOptionRequest req);
+    SupplementView create(Long setupId, SupplementRequest req);
 
-    ExcessOptionView changeExcessOption(Long setupId, Long optionId, ExcessOptionRequest req);
+    /** The type names the table the id belongs to; a {@code type} in the body must match it. */
+    SupplementView change(Long setupId, SupplementType type, Long supplementId, SupplementRequest req);
 
-    void removeExcessOption(Long setupId, Long optionId);
-
-    List<VoluntaryPlanTypeView> voluntaryPlanTypes(Long setupId, String exchange, String quarter, Integer planYear, Long ruleSetId);
-
-    VoluntaryPlanTypeView createVoluntaryPlanType(Long setupId, VoluntaryPlanTypeRequest req);
-
-    VoluntaryPlanTypeView changeVoluntaryPlanType(Long setupId, Long typeId, VoluntaryPlanTypeRequest req);
-
-    void removeVoluntaryPlanType(Long setupId, Long typeId);
+    void remove(Long setupId, SupplementType type, Long supplementId);
 }
