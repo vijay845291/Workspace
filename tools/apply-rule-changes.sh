@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Applies the WO-12 rule library changes (rules.yml) to a running BSS data setup server through the rule library API
+# Applies rules.yml to the rule library of a running BSS data setup server through the rule library API
 # (decision W-1, option a). For each listed rule: one Admin writes a new version with the rules.yml definition, a second,
 # different Admin approves it (FR-42). Re-runnable: a rule whose live version already matches is skipped, and a draft
 # left by an earlier run that matches is approved. A draft that does not match is reported and left alone.
@@ -14,11 +14,7 @@ rules="$here/../apps/api-bs-hw-bss-datasetup/src/main/resources/validation/rules
 exec python -I - "$rules" "$@" <<'PY'
 import argparse, json, re, sys, urllib.error, urllib.request
 
-# Rules changed by WO-12 (design "Benefit types, carriers and plan mapping" sections 9.1 and 9.2), plus the
-# FND-01 and FND-02 fix hints that now name Phase 02 "Benefit types and carriers" (decision D-29), and the RUL-03 and
-# BUN-03 fix hints that name the grouped Phase 04 screens (decision D-31; COH-02's hint changed with it).
-RULE_IDS = ["FND-01", "FND-02", "FND-07", "BPL-05", "PLN-03", "FND-05", "NAM-01", "REG-01", "BAS-01", "COH-02", "RUL-01", "RUL-02", "RUL-04",
-            "BUN-02", "NAI-01", "DIS-03", "DAT-03", "REC-02", "REC-03", "RUL-03", "BUN-03"]
+# Every rule in rules.yml is compared with its newest version in the library; only rules that differ get a new version.
 FIELDS = ["title", "fix", "severity", "stages", "sql"]
 
 def parse_rules(path):
@@ -77,9 +73,9 @@ def main():
         raise SystemExit("The approver must be a different Admin from the author (FR-42)")
     wanted = parse_rules(a.rules)
     failures = 0
-    for rule_id in RULE_IDS:
+    for rule_id in wanted:
         target = norm(wanted[rule_id])
-        status, view = call(a.base, "GET", "/v1/validation-rules/" + rule_id, a.author)
+        status, view = call(a.base, "GET", "/v1/setup/validation-rules/" + rule_id, a.author)
         if status != 200:
             print(f"{rule_id}: cannot read ({status}) {view}"); failures += 1; continue
         newest = view["rule"]
@@ -93,11 +89,11 @@ def main():
             print(f"{rule_id}: would change " + ", ".join(f for f in FIELDS if norm(newest)[f] != target[f])); continue
         if newest["status"] != "DRAFT":
             body = {f: wanted[rule_id].get(f) for f in FIELDS if norm(newest)[f] != target[f]}
-            status, written = call(a.base, "PATCH", "/v1/validation-rules/" + rule_id, a.author, body)
+            status, written = call(a.base, "PATCH", "/v1/setup/validation-rules/" + rule_id, a.author, body)
             if status != 200:
                 print(f"{rule_id}: new version refused ({status}) {written}"); failures += 1; continue
             print(f"{rule_id}: version {written['version']} written by {a.author} ({', '.join(body)})")
-        status, approved = call(a.base, "PATCH", "/v1/validation-rules/" + rule_id, a.approver, {"status": "APPROVED"})
+        status, approved = call(a.base, "PATCH", "/v1/setup/validation-rules/" + rule_id, a.approver, {"status": "APPROVED"})
         if status != 200:
             print(f"{rule_id}: approval refused ({status}) {approved}"); failures += 1; continue
         print(f"{rule_id}: version {approved['version']} approved by {a.approver}")

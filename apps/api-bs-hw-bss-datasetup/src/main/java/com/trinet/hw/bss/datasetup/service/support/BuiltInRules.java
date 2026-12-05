@@ -12,6 +12,7 @@ import com.trinet.hw.bss.datasetup.util.Exchanges;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
@@ -33,6 +34,7 @@ public class BuiltInRules {
 
     /** Business key of each dated table, used to find overlapping versions (DAT-02). */
     static final Map<String, List<String>> BUSINESS_KEYS = Map.ofEntries(
+            Map.entry("offering_benefit_plan", List.of("offering_benefit_plan_code", "open_enrollment_quarter")),
             Map.entry("offering_rule_set", List.of("cohort_id")),
             Map.entry("offering_rule_flag", List.of("offering_rule_set_id", "rule_key")),
             Map.entry("offering_rule_config", List.of("offering_rule_set_id", "config_key")),
@@ -53,7 +55,7 @@ public class BuiltInRules {
             Map.entry("offering_benefit_plan_regions", List.of("offering_benefit_plan_code", "region", "sub_region")));
 
     /** Tables without an id column: rows are told apart by effective date. */
-    private static final Set<String> NO_ID = Set.of("offering_carrier_name", "offering_base_benefit_plan_mapping");
+    private static final Set<String> NO_ID = Set.of("offering_benefit_plan", "offering_carrier_name", "offering_base_benefit_plan_mapping");
 
     private final NamedParameterJdbcTemplate jdbc;
     private final PlanDao plans;
@@ -85,7 +87,7 @@ public class BuiltInRules {
         rules.put("DAT-02", c -> datedTables(c, this::overlapSql));
         rules.put("DAT-03", this::changedRecordsUseS);
         rules.put("DAT-04", c -> datedTables(c, (table, keys) -> "SELECT " + idOf(table) + " AS record, end_date FROM " + table
-                + " WHERE end_date > DATE '2100-01-01' AND end_date <> DATE '9999-12-31'"));
+                + " WHERE end_date >= DATE '2099-01-01' AND end_date <> DATE '9999-12-31'"));
         rules.put("CMP-01", this::plansAgainstCurrentYear);
         rules.put("CMP-02", this::plansAgainstPreviousQuarter);
         rules.put("CMP-03", c -> Outcome.notRun("Comes with the comparison engine (next step)"));
@@ -288,19 +290,43 @@ public class BuiltInRules {
         var r = c.setup();
         var prev = Exchanges.previous(r.getExchangeCode(), r.getOpenEnrollmentQuarter());
         if (prev.isEmpty()) return Outcome.notRun("No previous quarter for " + r.getExchangeCode() + " " + r.getOpenEnrollmentQuarter());
-        var previous = plans.activePlans(prev.get(), r.getPlanYearStartDate()).stream()
-                .collect(Collectors.toMap(PlanRow::code, PlanRow::name));
-        Map<String, String> next = new LinkedHashMap<>();
+        // Each quarter has its own plan codes, so the same plan is found by benefit type and name (BR-13, BR-14).
+        Map<String, PlanRow> previous = new LinkedHashMap<>();
+        plans.activePlans(prev.get(), r.getPlanYearStartDate()).forEach(p -> previous.putIfAbsent(samePlanKey(p.benefitTypeCode(), p.name()), p));
+        if (previous.isEmpty()) return Outcome.notRun(prev.get() + " has no active plans to compare with");
+        Map<String, PlanRow> next = new LinkedHashMap<>();
         plans.activePlans(r.getOpenEnrollmentQuarter(), r.dayBeforeStart()).stream().filter(p -> !c.confirmed().contains(p.code()))
-                .forEach(p -> next.put(p.code(), c.summary().renamedTo().getOrDefault(p.code(), p.name())));
-        plans.plansOfSetup(r.getId()).forEach(p -> next.put(p.code(), p.name()));
+                .forEach(p -> next.putIfAbsent(samePlanKey(p.benefitTypeCode(), c.summary().renamedTo().getOrDefault(p.code(), p.name())), p));
+        plans.plansOfSetup(r.getId()).forEach(p -> next.putIfAbsent(samePlanKey(p.benefitTypeCode(), p.name()), p));
+        // Differences first, then plans only in the other quarter, then plans only in this one: only the first 500 rows are kept.
         var rows = new ArrayList<Map<String, Object>>();
-        next.forEach((code, name) -> {
-            if (!previous.containsKey(code)) rows.add(row("plan_code", code, "change", "ONLY_IN_" + r.getOpenEnrollmentQuarter()));
-            else if (!previous.get(code).equals(name)) rows.add(row("plan_code", code, "change", "NAME_DIFFERS", "previous", previous.get(code), "this", name));
+        var onlyHere = new ArrayList<Map<String, Object>>();
+        next.forEach((key, p) -> {
+            var o = previous.get(key);
+            if (o == null) {
+                onlyHere.add(row("plan_code", p.code(), "change", "ONLY_IN_" + r.getOpenEnrollmentQuarter()));
+                return;
+            }
+            var differences = new ArrayList<String>();
+            if (!Objects.equals(p.offeringCarrierId(), o.offeringCarrierId())) differences.add("carrier " + o.offeringCarrierId() + " → " + p.offeringCarrierId());
+            if (!Objects.equals(p.situs(), o.situs())) differences.add("situs " + o.situs() + " → " + p.situs());
+            if (!Objects.equals(p.planCategoryCode(), o.planCategoryCode())) differences.add("category " + o.planCategoryCode() + " → " + p.planCategoryCode());
+            if (!Objects.equals(p.widelyAvailable(), o.widelyAvailable())) differences.add("widely available " + o.widelyAvailable() + " → " + p.widelyAvailable());
+            if (!Objects.equals(p.bundleExclusive(), o.bundleExclusive())) differences.add("bundle exclusive " + o.bundleExclusive() + " → " + p.bundleExclusive());
+            if (!differences.isEmpty()) {
+                rows.add(row("plan_code", p.code(), "change", "DIFFERS", "other_plan_code", o.code(), "differences", String.join("; ", differences)));
+            }
         });
-        previous.keySet().stream().filter(code -> !next.containsKey(code)).forEach(code -> rows.add(row("plan_code", code, "change", "ONLY_IN_" + prev.get())));
+        previous.forEach((key, o) -> {
+            if (!next.containsKey(key)) rows.add(row("plan_code", o.code(), "change", "ONLY_IN_" + prev.get()));
+        });
+        rows.addAll(onlyHere);
         return Outcome.rows(rows);
+    }
+
+    /** The same plan in another quarter: benefit type and name, trimmed and ignoring case. */
+    private static String samePlanKey(String benefitType, String name) {
+        return benefitType + "|" + (name == null ? "" : name.trim().toUpperCase(Locale.ROOT));
     }
 
     private Outcome ruleValueChanges(RuleContext c) {

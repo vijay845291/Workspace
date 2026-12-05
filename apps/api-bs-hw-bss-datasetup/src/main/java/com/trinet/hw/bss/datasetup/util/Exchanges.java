@@ -4,6 +4,7 @@ import com.trinet.hw.bss.datasetup.exception.ApiException;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.stream.Stream;
 
 /** PRD Appendix A — exchanges and their OE quarter codes, in order. */
@@ -26,11 +27,18 @@ public final class Exchanges {
 
     private Exchanges() {}
 
-    /** The quarter before {@code quarter} in the exchange's own order (TN-II SY → SM); empty for the first one. */
+    /** Exchanges whose quarters follow each other all year, so the first quarter follows the last one of the previous plan year. */
+    private static final Set<String> YEAR_ROUND = Set.of("TN-III");
+
+    /**
+     * The most recent quarter of the exchange before {@code quarter} (PRD Appendix A): TN-III Q2 → Q1, Q1 → Q4 of the previous
+     * plan year; TN-II SY → SM. Empty for SM and for exchanges with one quarter.
+     */
     public static Optional<String> previous(String exchange, String quarter) {
         var quarters = QUARTERS.getOrDefault(exchange, List.of());
         var i = quarters.indexOf(quarter);
-        return i > 0 ? Optional.of(quarters.get(i - 1)) : Optional.empty();
+        if (i > 0) return Optional.of(quarters.get(i - 1));
+        return i == 0 && quarters.size() > 1 && YEAR_ROUND.contains(exchange) ? Optional.of(quarters.get(quarters.size() - 1)) : Optional.empty();
     }
 
     /** The other quarters of the exchange that {@code quarter} belongs to (quarter codes are never shared between exchanges). */
